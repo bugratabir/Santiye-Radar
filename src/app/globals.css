@@ -1,26 +1,137 @@
+/*
+  VOICE   sade, net, sahaya dayanıklı: güneş altında okunur, iş odaklı
+  IDEA    şantiye panosu + baret turuncusu ikaz etiketi
+  PICTURE nakit ihtiyacı grafiği ve büyük rakamlar ana resim
+  COLOUR  turuncu-beyaz: beyaz zemin, koyu mürekkep, ikaz turuncusu vurgu, yeşil sadece "yolunda"
+  TYPE    Barlow (tabela harfleri) başlıklar + Inter gövde
+*/
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/inter";
+@import "@fontsource/barlow/600.css";
+@import "@fontsource/barlow/700.css";
+
+@custom-variant dark (&:is(.dark *, [data-theme="dark"] *));
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --radius: 0.75rem;
+  --background: #f7f7f8;
+  --foreground: #17191c;
+  --card: #ffffff;
+  --card-foreground: #17191c;
+  --popover: #ffffff;
+  --popover-foreground: #17191c;
+  --primary: #ea580c;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f1f3;
+  --secondary-foreground: #17191c;
+  --muted: #f1f1f3;
+  --muted-foreground: #5d6168;
+  --accent: #fff1e8;
+  --accent-foreground: #9a3412;
+  --destructive: #c62828;
+  --success: #1f7a4d;
+  --warning: #b7791f;
+  --border: #e4e4e7;
+  --input: #d4d4d8;
+  --ring: #ea580c;
+  --sidebar: #ffffff;
+  --chart-1: #ea580c;
+  --chart-2: #2f4858;
+  --chart-3: #8a9a5b;
+  --chart-4: #d9a441;
+  --chart-5: #7b6d8d;
+}
+
+[data-theme="dark"],
+.dark {
+  --background: #141619;
+  --foreground: #f1efeb;
+  --card: #1d2024;
+  --card-foreground: #f1efeb;
+  --popover: #1d2024;
+  --popover-foreground: #f1efeb;
+  --primary: #f26a33;
+  --primary-foreground: #ffffff;
+  --secondary: #2a2e33;
+  --secondary-foreground: #f1efeb;
+  --muted: #262a2f;
+  --muted-foreground: #a3a8ae;
+  --accent: #3a2418;
+  --accent-foreground: #ffb48a;
+  --destructive: #ef5350;
+  --success: #4caf7f;
+  --warning: #e0a948;
+  --border: #33383e;
+  --input: #3d434a;
+  --ring: #f26a33;
+  --sidebar: #191c1f;
+  --chart-1: #f26a33;
+  --chart-2: #7fa7bd;
+  --chart-3: #a9b97a;
+  --chart-4: #e0b65a;
+  --chart-5: #a596b8;
 }
 
 @theme inline {
+  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Barlow", "Inter Variable", system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    min-width: 0;
+  }
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    overflow-x: clip;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+  input, select, textarea {
+    font-size: 16px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.tabular { font-variant-numeric: tabular-nums; }
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

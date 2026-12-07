@@ -1,0 +1,45 @@
+"use client";
+import { AppShell } from "@/components/shell/app-shell";
+import { HashNavSaglayici, useNav, type Ekran } from "@/lib/uygulama";
+import { GirisEkrani } from "./screens/giris";
+import { KurulumEkrani } from "./screens/kurulum";
+import { PanelEkrani } from "./screens/panel";
+import { SantiyelerEkrani } from "./screens/santiyeler";
+import { RaporlarEkrani } from "./screens/raporlar";
+import { RaporEkrani } from "./screens/rapor";
+import { PlanEkrani } from "./screens/plan";
+import { AyarlarEkrani } from "./screens/ayarlar";
+import { BildirimlerEkrani } from "./screens/bildirimler";
+import { HakedisEkrani, KasaEkrani, MenuEkrani, MetrajEkrani, PuantajEkrani, StokEkrani } from "./screens/moduller";
+
+const UYGULAMA: Partial<Record<Ekran, () => React.ReactElement>> = {
+  panel: PanelEkrani,
+  santiyeler: SantiyelerEkrani,
+  raporlar: RaporlarEkrani,
+  rapor: RaporEkrani,
+  plan: PlanEkrani,
+  ayarlar: AyarlarEkrani,
+  bildirimler: BildirimlerEkrani,
+  puantaj: PuantajEkrani,
+  hakedis: HakedisEkrani,
+  stok: StokEkrani,
+  kasa: KasaEkrani,
+  metraj: MetrajEkrani,
+  menu: MenuEkrani,
+};
+
+function Yonlendirici() {
+  const { ekran } = useNav();
+  if (ekran === "kurulum") return <KurulumEkrani />;
+  const E = UYGULAMA[ekran];
+  if (!E) return <GirisEkrani />;
+  return <AppShell><E /></AppShell>;
+}
+
+export function Onizleme() {
+  return (
+    <HashNavSaglayici>
+      <Yonlendirici />
+    </HashNavSaglayici>
+  );
+}

@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ŞantiyeRadar
 
-## Getting Started
+Küçük ve orta ölçekli müteahhitler için şantiye yönetimi ve **gelecek ay nakit tahmini** uygulaması.
+Tek kod tabanı: telefonda PWA (ana ekrana eklenir), bilgisayarda web uygulaması olarak çalışır.
 
-First, run the development server:
+> **Aşama 1:** Tıklanabilir arayüz prototipi. Veritabanı ve AI henüz bağlı değil; tüm veriler `src/lib/ornek-veri.ts` içinde örnek veridir.
+
+## Çalıştırma
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev        # http://localhost:3000
+npm run onizleme   # tek klasörlük tarayıcı önizlemesi üretir (dist-onizleme/)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Yapı
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Yol | Ne var |
+| --- | --- |
+| `src/app/` | Next.js App Router sayfaları (`/giris`, `/kurulum`, `/panel`, `/rapor`, `/plan` …) |
+| `src/app/(uygulama)/layout.tsx` | Kenar menüsü + mobil alt menü olan uygulama kabuğu |
+| `src/components/screens/` | Ekranların kendisi (sayfalar ve önizleme aynı bileşenleri kullanır) |
+| `src/components/ui/` | shadcn/ui tarzı temel bileşenler |
+| `src/lib/hesap.ts` | **Maliyet motoru**: işçi × yevmiye × gün, metraj × birim fiyat (+fire). Kuruş cinsinden tam sayı, AI kullanmaz |
+| `src/lib/uygulama.tsx` | Rol, fiyat kartı ve raporlar için geçici durum; rol bazlı ekran yetkileri |
+| `src/lib/ornek-veri.ts` | Örnek şantiyeler, fiyatlar, raporlar, uyarılar |
+| `public/sw.js`, `src/app/manifest.ts` | PWA iskeleti |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Modüller
 
-## Learn More
+Ana 6 modül: Giriş/şirket kurulumu/roller · Patron paneli · Birim fiyat kartı · Günlük saha raporu · Gelecek ay iş planı ve maliyet tahmini · Bildirimler
 
-To learn more about Next.js, take a look at the following resources:
+Ek modüller (yer tutucu): Puantaj · Taşeron ve hakediş · Malzeme ve stok (irsaliyeden otomatik kayıt) · Kasa ve cari · AI metraj
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Roller: Patron (her şey), Muhasebe (finans ve tahmin, ekip yönetimi yok), Şantiye Şefi (yalnızca kendi şantiyesi, şirket kasası yok).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Sonraki aşamalar
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Supabase: Auth, `company_id` ile çok kiracılı tablolar ve RLS
+2. Şantiye ve günlük rapor kayıtları, fotoğrafların Storage'a yüklenmesi
+3. AI: metin/Excel/XML ayrıştırma, risk yorumu, yönetici özeti, PDF
+4. Sesli giriş, push bildirimleri, çevrimdışı rapor kuyruğu

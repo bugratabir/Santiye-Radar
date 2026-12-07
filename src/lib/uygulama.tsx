@@ -1,0 +1,144 @@
+"use client";
+/**
+ * Uygulama durumu + gezinme soyutlaması.
+ * - Gerçek uygulamada Next.js yönlendirmesi (/panel, /rapor ...) kullanılır.
+ * - Tarayıcı önizlemesinde (tek dosya) aynı ekranlar #panel, #rapor gibi
+ *   adreslerle gezilir. Ekranlar bu farkı bilmez: <AppLink to="panel" />.
+ */
+import * as React from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import type { BirimFiyat } from "./hesap";
+import { BIRIM_FIYATLAR, RAPORLAR, type GunlukRapor, type Rol } from "./ornek-veri";
+
+// ---------- Gezinme ----------
+export type Ekran =
+  | "giris"
+  | "kurulum"
+  | "panel"
+  | "santiyeler"
+  | "raporlar"
+  | "rapor"
+  | "plan"
+  | "ayarlar"
+  | "bildirimler"
+  | "puantaj"
+  | "hakedis"
+  | "stok"
+  | "kasa"
+  | "metraj"
+  | "menu";
+
+type NavDegeri = { ekran: Ekran; git: (e: Ekran) => void; mod: "next" | "hash" };
+const NavCtx = React.createContext<NavDegeri | null>(null);
+
+export function NextNavSaglayici({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const ekran = ((pathname || "/").split("/")[1] || "giris") as Ekran;
+  const deger = React.useMemo<NavDegeri>(() => ({ ekran, git: (e) => router.push("/" + e), mod: "next" }), [ekran, router]);
+  return <NavCtx.Provider value={deger}>{children}</NavCtx.Provider>;
+}
+
+export function HashNavSaglayici({ children }: { children: React.ReactNode }) {
+  const [ekran, setEkran] = React.useState<Ekran>("giris");
+  React.useEffect(() => {
+    const oku = () => {
+      setEkran(((window.location.hash.slice(1) || "giris") as Ekran));
+      window.scrollTo(0, 0);
+    };
+    oku();
+    window.addEventListener("hashchange", oku);
+    return () => window.removeEventListener("hashchange", oku);
+  }, []);
+  const deger = React.useMemo<NavDegeri>(() => ({ ekran, git: (e) => { window.location.hash = e; }, mod: "hash" }), [ekran]);
+  return <NavCtx.Provider value={deger}>{children}</NavCtx.Provider>;
+}
+
+export function useNav() {
+  const v = React.useContext(NavCtx);
+  if (!v) throw new Error("useNav bir NavSaglayici içinde kullanılmalı");
+  return v;
+}
+
+export function AppLink({ to, ...props }: { to: Ekran } & Omit<React.ComponentProps<"a">, "href">) {
+  const { mod } = useNav();
+  if (mod === "hash") return <a href={"#" + to} {...props} />;
+  return <Link href={"/" + to} {...props} />;
+}
+
+// ---------- Uygulama durumu (Aşama 2'de Supabase'e taşınacak) ----------
+type Durum = {
+  rol: Rol;
+  setRol: (r: Rol) => void;
+  fiyatlar: BirimFiyat[];
+  setFiyatlar: (f: BirimFiyat[]) => void;
+  raporlar: GunlukRapor[];
+  raporEkle: (r: GunlukRapor) => void;
+};
+const DurumCtx = React.createContext<Durum | null>(null);
+
+function oku<T>(anahtar: string, varsayilan: T): T {
+  try {
+    const v = window.localStorage.getItem(anahtar);
+    return v ? (JSON.parse(v) as T) : varsayilan;
+  } catch {
+    return varsayilan;
+  }
+}
+function yaz(anahtar: string, deger: unknown) {
+  try {
+    window.localStorage.setItem(anahtar, JSON.stringify(deger));
+  } catch {
+    /* depolama yoksa sessizce geç */
+  }
+}
+
+export function DurumSaglayici({ children }: { children: React.ReactNode }) {
+  const [rol, setRolS] = React.useState<Rol>("patron");
+  const [fiyatlar, setFiyatlarS] = React.useState<BirimFiyat[]>(BIRIM_FIYATLAR);
+  const [raporlar, setRaporlar] = React.useState<GunlukRapor[]>(RAPORLAR);
+
+  React.useEffect(() => {
+    setRolS(oku<Rol>("sr-rol", "patron"));
+    setFiyatlarS(oku<BirimFiyat[]>("sr-fiyatlar", BIRIM_FIYATLAR));
+  }, []);
+
+  const deger = React.useMemo<Durum>(
+    () => ({
+      rol,
+      setRol: (r) => { setRolS(r); yaz("sr-rol", r); },
+      fiyatlar,
+      setFiyatlar: (f) => { setFiyatlarS(f); yaz("sr-fiyatlar", f); },
+      raporlar,
+      raporEkle: (r) => setRaporlar((eski) => [r, ...eski]),
+    }),
+    [rol, fiyatlar, raporlar]
+  );
+  return <DurumCtx.Provider value={deger}>{children}</DurumCtx.Provider>;
+}
+
+export function useDurum() {
+  const v = React.useContext(DurumCtx);
+  if (!v) throw new Error("useDurum DurumSaglayici içinde kullanılmalı");
+  return v;
+}
+
+/** Hangi rol hangi ekranı görebilir (Aşama 2'de RLS ile sunucuda da zorlanacak). */
+export const EKRAN_YETKI: Record<Ekran, Rol[]> = {
+  giris: ["patron", "muhasebe", "sef"],
+  kurulum: ["patron"],
+  panel: ["patron", "muhasebe"],
+  santiyeler: ["patron", "muhasebe", "sef"],
+  raporlar: ["patron", "muhasebe", "sef"],
+  rapor: ["sef", "patron"],
+  plan: ["patron", "muhasebe", "sef"],
+  ayarlar: ["patron", "muhasebe"],
+  bildirimler: ["patron", "muhasebe", "sef"],
+  puantaj: ["patron", "muhasebe", "sef"],
+  hakedis: ["patron", "muhasebe"],
+  stok: ["patron", "muhasebe", "sef"],
+  kasa: ["patron", "muhasebe"],
+  metraj: ["patron", "sef"],
+  menu: ["patron", "muhasebe", "sef"],
+};
