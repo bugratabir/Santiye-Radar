@@ -34,6 +34,9 @@ const ALT_MENU: Record<Rol, Ekran[]> = {
   sef: ["rapor", "puantaj", "plan", "stok"],
 };
 
+/** Seçili menü öğesi: canlı turuncu zemin + net açık turuncu çerçeve (lacivert üstünde). */
+const SECILI = "border-[var(--secim-cizgi)] bg-primary text-primary-foreground shadow-[0_0_0_3px_rgb(253_186_116/0.25)] hover:bg-primary hover:text-primary-foreground";
+
 export const ROL_ANA_EKRAN: Record<Rol, Ekran> = { patron: "panel", muhasebe: "panel", sef: "rapor" };
 
 function RolDegistirici({ className }: { className?: string }) {
@@ -87,7 +90,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[264px_minmax(0,1fr)]">
       {/* Kenar menüsü (masaüstü) */}
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r bg-sidebar lg:flex">
+      <aside className="lacivert sticky top-0 hidden h-dvh flex-col border-r bg-sidebar lg:flex">
         <div className="flex items-center gap-2.5 px-5 pt-5 pb-1">
           <Logo />
           <div className="leading-tight">
@@ -107,14 +110,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     key={o.ekran}
                     to={o.ekran}
                     className={cn(
-                      "flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-                      ekran === o.ekran && "bg-accent text-accent-foreground hover:bg-accent hover:text-accent-foreground"
+                      "flex h-11 items-center gap-3 rounded-lg border-2 border-transparent px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                      ekran === o.ekran && SECILI
                     )}
                   >
                     <o.ikon className="size-5" />
                     {o.ad}
-                    {o.ekran === "bildirimler" && okunmamis > 0 && <span className="ml-auto rounded-full bg-primary px-2 text-xs text-primary-foreground">{okunmamis}</span>}
-                    {o.ekran === "metraj" && <span className="ml-auto rounded bg-primary/10 px-1.5 text-[10px] font-bold text-primary">YENİ</span>}
+                    {o.ekran === "bildirimler" && okunmamis > 0 && <span className={cn("ml-auto rounded-full px-2 text-xs", ekran === o.ekran ? "bg-white text-primary" : "bg-primary text-primary-foreground")}>{okunmamis}</span>}
+                    {o.ekran === "metraj" && <span className={cn("ml-auto rounded px-1.5 text-[10px] font-bold", ekran === o.ekran ? "bg-white text-primary" : "bg-primary/20 text-[#fdba74]")}>YENİ</span>}
                   </AppLink>
                 ))}
               </React.Fragment>
@@ -157,7 +160,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
 
         {/* Alt navigasyon (mobil) */}
-        <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t bg-card lg:hidden" aria-label="Alt menü">
+        <nav className="lacivert pb-safe fixed inset-x-0 bottom-0 z-40 border-t bg-sidebar lg:hidden" aria-label="Alt menü">
           <div className="mx-auto grid max-w-lg" style={{ gridTemplateColumns: `repeat(${alt.length}, minmax(0, 1fr))` }}>
             {alt.map((o) => {
               const aktif = ekran === o.ekran;
@@ -165,9 +168,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <AppLink
                   key={o.ekran}
                   to={o.ekran}
-                  className={cn("flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold text-muted-foreground", aktif && "text-primary")}
+                  className={cn("flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold text-muted-foreground", aktif && "text-white")}
                 >
-                  <span className={cn("grid h-8 w-14 place-items-center rounded-full", aktif && "bg-accent")}>
+                  <span className={cn("grid h-8 w-14 place-items-center rounded-full border-2 border-transparent", aktif && SECILI)}>
                     <o.ikon className="size-5" />
                   </span>
                   {o.kisa ?? o.ad}
