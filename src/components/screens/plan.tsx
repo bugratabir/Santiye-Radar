@@ -2,6 +2,7 @@
 import * as React from "react";
 import { FileSpreadsheet, FileText, FileUp, Loader2, Plus, Sparkles, Trash2, Wand2, HardHat, Package, CalendarRange } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
+import { IscilikEklePenceresi, KalemEklePenceresi } from "@/components/screens/plan-ekle";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -15,6 +16,8 @@ import { useDurum } from "@/lib/uygulama";
 import { fmtKurus, fmtKurusTam, fmtMilyon, fmtTL, planHesapla, KDV_ORANI, type PlanOzeti, type PlanSatiri } from "@/lib/hesap";
 import { metniAyristir } from "@/lib/metin-ayristir";
 import { DEMO_SEF_ID, GELECEK_AY, PLANLAR, SANTIYELER, SIRKET, kullaniciBul, santiyeBul } from "@/lib/ornek-veri";
+
+const AKTIF_SEKME = "data-[state=active]:bg-primary data-[state=active]:text-primary-foreground";
 
 const yeniId = () => "x" + Math.random().toString(36).slice(2, 8);
 
@@ -44,6 +47,9 @@ export function PlanEkrani() {
   const [ai, setAi] = React.useState<"bos" | "yukleniyor" | "hazir">("bos");
   const [pdfAcik, setPdfAcik] = React.useState(false);
   const [sekme, setSekme] = React.useState("manuel");
+  const [kalemAcik, setKalemAcik] = React.useState(false);
+  const [iscilikAcik, setIscilikAcik] = React.useState(false);
+  const [pencereNo, setPencereNo] = React.useState(0); // her açılışta pencere sıfırdan başlasın
 
   React.useEffect(() => { if (rol === "sef") setSantiyeId(sefSantiye); }, [rol, sefSantiye]);
   React.useEffect(() => { setSatirlar(PLANLAR[santiyeId] ?? []); setAi("bos"); }, [santiyeId]);
@@ -67,7 +73,7 @@ export function PlanEkrani() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
         <div className="space-y-4">
-          <Card>
+          <Card className="border-yuzey-border bg-yuzey">
             <CardContent className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="psantiye">Şantiye</Label>
@@ -87,25 +93,25 @@ export function PlanEkrani() {
           </Card>
 
           <Tabs value={sekme} onValueChange={setSekme}>
-            <TabsList>
-              <TabsTrigger value="manuel"><Package />Manuel</TabsTrigger>
-              <TabsTrigger value="metin"><Wand2 />Metinle</TabsTrigger>
-              <TabsTrigger value="excel"><FileSpreadsheet />Excel</TabsTrigger>
-              <TabsTrigger value="xml"><CalendarRange />MS Project / P6</TabsTrigger>
+            <TabsList className="border border-yuzey-border bg-yuzey">
+              <TabsTrigger value="manuel" className={AKTIF_SEKME}><Package />Manuel</TabsTrigger>
+              <TabsTrigger value="metin" className={AKTIF_SEKME}><Wand2 />Metinle</TabsTrigger>
+              <TabsTrigger value="excel" className={AKTIF_SEKME}><FileSpreadsheet />Excel</TabsTrigger>
+              <TabsTrigger value="xml" className={AKTIF_SEKME}><CalendarRange />MS Project / P6</TabsTrigger>
             </TabsList>
 
             <TabsContent value="manuel">
-              <Card>
+              <Card className="border-yuzey-border bg-yuzey">
                 <CardHeader>
                   <CardTitle>Planlanan işler</CardTitle>
                   <CardDescription>Metrajlı kalemler ve yevmiyeli işçilik</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                  {satirlar.length === 0 && <p className="rounded-lg bg-muted p-4 text-sm text-muted-foreground">Henüz iş eklenmedi. Aşağıdan kalem ekleyin veya Excel / metin ile aktarın.</p>}
+                  {satirlar.length === 0 && <p className="rounded-xl border-2 border-dashed border-yuzey-border p-4 text-sm text-muted-foreground">Henüz iş eklenmedi. Aşağıdan kalem ekleyin veya Excel / metin ile aktarın.</p>}
                   {satirlar.map((s, i) => {
                     const sonuc = ozet.satirlar[i];
                     return (
-                      <div key={s.id} className="rounded-xl border p-3">
+                      <div key={s.id} className={s.tip === "metraj" ? "rounded-xl border border-yuzey-border border-l-4 border-l-primary bg-background/70 p-3" : "rounded-xl border border-yuzey-border border-l-4 border-l-celik bg-background/70 p-3"}>
                         {s.tip === "metraj" ? (
                           <div className="grid grid-cols-[minmax(0,1fr)_7.5rem_auto] items-end gap-2">
                             <div className="space-y-1">
@@ -141,14 +147,14 @@ export function PlanEkrani() {
                         )}
                         <div className="mt-2 flex flex-wrap justify-between gap-x-3 text-sm">
                           <span className="text-muted-foreground">{sonuc.miktarMetni} × {fmtTL(sonuc.birimFiyat)}{sonuc.fireOrani > 0 && ` + %${sonuc.fireOrani} fire`}</span>
-                          <span className="font-semibold tabular">{fmtKurus(sonuc.toplamKurus)}</span>
+                          <span className="font-semibold text-accent-foreground tabular">{fmtKurus(sonuc.toplamKurus)}</span>
                         </div>
                       </div>
                     );
                   })}
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <Button variant="outline" size="lg" onClick={() => ekle([{ id: yeniId(), tip: "metraj", kalemId: "beton-c30", miktar: 0 }])}><Plus />Malzeme / metraj ekle</Button>
-                    <Button variant="outline" size="lg" onClick={() => ekle([{ id: yeniId(), tip: "iscilik", isci: 10, gun: 22, yevmiyeKalemId: "yevmiye" }])}><HardHat />İşçilik ekle</Button>
+                    <Button size="xl" onClick={() => { setPencereNo((n) => n + 1); setKalemAcik(true); }}><Plus className="size-5" />Malzeme / metraj ekle</Button>
+                    <Button variant="koyu" size="xl" onClick={() => { setPencereNo((n) => n + 1); setIscilikAcik(true); }}><HardHat className="size-5" />İşçilik ekle</Button>
                   </div>
                 </CardContent>
               </Card>
@@ -162,7 +168,7 @@ export function PlanEkrani() {
 
         {/* Sonuç */}
         <div className="space-y-4 lg:sticky lg:top-6">
-          <Card className="border-primary">
+          <Card className="border-2 border-primary bg-yuzey">
             <CardHeader>
               <CardDescription>{santiyeBul(santiyeId)?.ad} · {GELECEK_AY}</CardDescription>
               <CardTitle className="font-display text-[clamp(32px,5vw,44px)] leading-none font-bold text-primary tabular">{fmtMilyon(ozet.genelToplamKurus / 100)}</CardTitle>
@@ -173,7 +179,7 @@ export function PlanEkrani() {
               <Toplam etiket="Yevmiyeli işçilik" deger={yevmiyeliToplam(ozet)} />
               <Toplam etiket="Bunun fire payı" deger={ozet.fireKurus} soluk />
               {kdv && <Toplam etiket={`KDV (%${KDV_ORANI})`} deger={ozet.kdvKurus} />}
-              <label className="flex items-center justify-between border-t pt-3">
+              <label className="flex items-center justify-between border-t border-yuzey-border pt-3">
                 <span className="font-medium">KDV dahil göster</span>
                 <Switch checked={kdv} onCheckedChange={setKdv} />
               </label>
@@ -181,7 +187,7 @@ export function PlanEkrani() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="border-yuzey-border bg-celik-soft">
             <CardHeader>
               <CardTitle className="flex items-center gap-2"><Sparkles className="size-5 text-primary" />AI yönetici özeti</CardTitle>
               <CardDescription>Fire, eksik kalem ve nakit riskleri</CardDescription>
@@ -193,9 +199,12 @@ export function PlanEkrani() {
             </CardContent>
           </Card>
 
-          <Button size="xl" variant="outline" className="w-full" onClick={() => setPdfAcik(true)}><FileText />PDF raporu oluştur</Button>
+          <Button size="xl" variant="koyu" className="w-full" onClick={() => setPdfAcik(true)}><FileText />PDF raporu oluştur</Button>
         </div>
       </div>
+
+      <KalemEklePenceresi key={`k${pencereNo}`} acik={kalemAcik} onKapat={() => setKalemAcik(false)} onEkle={(x) => ekle([x])} />
+      <IscilikEklePenceresi key={`i${pencereNo}`} acik={iscilikAcik} onKapat={() => setIscilikAcik(false)} onEkle={(x) => ekle([x])} />
 
       <Dialog open={pdfAcik} onOpenChange={setPdfAcik}>
         <DialogContent>
@@ -250,7 +259,7 @@ function MetinSekmesi({ onEkle }: { onEkle: (s: PlanSatiri[]) => void }) {
   const [metin, setMetin] = React.useState("Gelecek ay 2 kat duvar örümü (450 m²), 600 m³ beton dökümü bekleniyor, 72 ton demir gelecek, 100 işçi 22 gün çalışacak.");
   const [sonuc, setSonuc] = React.useState<PlanSatiri[] | null>(null);
   return (
-    <Card>
+    <Card className="border-yuzey-border bg-yuzey">
       <CardHeader>
         <CardTitle>Metinle anlatın</CardTitle>
         <CardDescription>Ne yapılacağını yazın, kalemlere biz ayıralım.</CardDescription>
@@ -261,7 +270,7 @@ function MetinSekmesi({ onEkle }: { onEkle: (s: PlanSatiri[]) => void }) {
         {sonuc && (
           sonuc.length ? (
             <div className="space-y-2">
-              <ul className="divide-y rounded-lg border text-sm">
+              <ul className="divide-y divide-yuzey-border rounded-lg border border-yuzey-border bg-background/70 text-sm">
                 {planHesapla(sonuc, fiyatlar).satirlar.map((s) => (
                   <li key={s.id} className="flex justify-between gap-2 px-3 py-2"><span>{s.aciklama}</span><span className="text-muted-foreground tabular">{s.miktarMetni}</span></li>
                 ))}
@@ -301,13 +310,13 @@ function DosyaSekmesi({ tur, onEkle }: { tur: "excel" | "xml"; onEkle: (s: PlanS
   };
   const ad = tur === "excel" ? "Excel şablonu" : "MS Project / Primavera P6 (.xml)";
   return (
-    <Card>
+    <Card className="border-yuzey-border bg-yuzey">
       <CardHeader>
         <CardTitle>{ad} yükleyin</CardTitle>
         <CardDescription>{tur === "excel" ? "Hazır şablonumuzu doldurup yükleyin: Kalem, Miktar, Birim sütunları." : "İş programınızdaki Ocak görevleri okunur, AI metrajları kalemlere eşler."}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        <label className="flex h-32 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed text-sm font-semibold text-muted-foreground hover:border-primary hover:text-primary">
+        <label className="flex h-32 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-yuzey-border bg-background/70 text-sm font-semibold text-muted-foreground hover:border-primary hover:text-primary">
           <FileUp className="size-7" />
           {dosya ?? "Dosya seçin veya buraya bırakın"}
           <span className="text-xs font-normal">{tur === "excel" ? ".xlsx, .xls, .csv" : ".xml (MSPDI veya P6 XML)"}</span>
@@ -319,14 +328,14 @@ function DosyaSekmesi({ tur, onEkle }: { tur: "excel" | "xml"; onEkle: (s: PlanS
         {dosya && !okunuyor && (
           <div className="space-y-2">
             {tur === "xml" && (
-              <ul className="divide-y rounded-lg border text-sm">
+              <ul className="divide-y divide-yuzey-border rounded-lg border border-yuzey-border bg-background/70 text-sm">
                 {gorevler.map((g) => (
                   <li key={g.ad} className="flex flex-wrap justify-between gap-x-3 px-3 py-2"><span className="font-medium">{g.ad}</span><span className="text-muted-foreground tabular">{g.bas} – {g.bit}</span></li>
                 ))}
               </ul>
             )}
             <div className="text-sm font-semibold">{tur === "xml" ? "Görevlerden çıkarılan kalemler" : "Şablondan okunan satırlar"}</div>
-            <ul className="divide-y rounded-lg border text-sm">
+            <ul className="divide-y divide-yuzey-border rounded-lg border border-yuzey-border bg-background/70 text-sm">
               {planHesapla(EXCEL_ORNEK, fiyatlar).satirlar.map((s) => (
                 <li key={s.id} className="flex justify-between gap-2 px-3 py-2"><span>{s.aciklama}</span><span className="text-muted-foreground tabular">{s.miktarMetni}</span></li>
               ))}

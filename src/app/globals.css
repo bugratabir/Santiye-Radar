@@ -36,6 +36,11 @@
   --input: #d4d4d8;
   --ring: #ea580c;
   --sidebar: #ffffff;
+  --yuzey: #eceef1;
+  --yuzey-border: #d8dce1;
+  --celik: #2f4858;
+  --celik-foreground: #ffffff;
+  --celik-soft: #eaf0f3;
   --chart-1: #ea580c;
   --chart-2: #2f4858;
   --chart-3: #8a9a5b;
@@ -66,6 +71,11 @@
   --input: #3d434a;
   --ring: #f26a33;
   --sidebar: #191c1f;
+  --yuzey: #22262b;
+  --yuzey-border: #3a4047;
+  --celik: #4d7286;
+  --celik-foreground: #ffffff;
+  --celik-soft: #1f272c;
   --chart-1: #f26a33;
   --chart-2: #7fa7bd;
   --chart-3: #a9b97a;
@@ -94,6 +104,11 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-border: var(--border);
+  --color-yuzey: var(--yuzey);
+  --color-yuzey-border: var(--yuzey-border);
+  --color-celik: var(--celik);
+  --color-celik-foreground: var(--celik-foreground);
+  --color-celik-soft: var(--celik-soft);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-sidebar: var(--sidebar);
@@ -134,4 +149,22 @@
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* Koyu lacivert kenar menüsü ve mobil alt menü. İçindeki bileşenler bu tonları kullanır. */
+.lacivert {
+  --sidebar: #12263b;
+  --background: #12263b;
+  --foreground: #ffffff;
+  --card: #1f3d5c;
+  --card-foreground: #ffffff;
+  --secondary: #1a3450;
+  --secondary-foreground: #ffffff;
+  --muted: #1c3956;
+  --muted-foreground: #b4c4d4;
+  --accent: #3a2a1f;
+  --accent-foreground: #ffd2b0;
+  --border: #22405e;
+  --secim-cizgi: #fdba74;
+  color: var(--foreground);
 }
