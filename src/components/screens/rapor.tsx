@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { Camera, CheckCircle2, ImagePlus, Loader2, Mic, Minus, Plus, SquarePen, Trash2 } from "lucide-react";
+import { Boxes, Camera, CheckCircle2, FileText, ImagePlus, Loader2, Mic, Minus, Paperclip, Plus, Sparkles, SquarePen, Trash2 } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -9,7 +9,6 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { AppLink, useDurum } from "@/lib/uygulama";
-import { fmtKurus, gunlukIscilikKurus } from "@/lib/hesap";
 import { boyutMetni, fotoSikistir } from "@/lib/foto-sikistir";
 import { DEMO_SEF_ID, HAVA_ADLARI, SANTIYELER, bugunISO, kullaniciBul, santiyeBul, tarihMetni, type Hava } from "@/lib/ornek-veri";
 import { cn } from "@/lib/utils";
@@ -28,7 +27,10 @@ export function RaporEkrani() {
   const [santiyeId, setSantiyeId] = React.useState(sef?.santiyeId ?? "s1");
   const [tarih, setTarih] = React.useState("");
   const [isci, setIsci] = React.useState(40);
-  const [yevmiye, setYevmiye] = React.useState(varsayilanYevmiye);
+  // Yevmiye formda sorulmaz; maliyet hesabı için birim fiyat kartındaki ortalama kullanılır.
+  const yevmiye = varsayilanYevmiye;
+  const [dosyalar, setDosyalar] = React.useState<{ id: string; ad: string; pdf: boolean }[]>([]);
+  const raporDosyaRef = React.useRef<HTMLInputElement>(null);
   const [not, setNot] = React.useState("");
   const [hava, setHava] = React.useState<Hava>("gunesli");
   const [fotolar, setFotolar] = React.useState<Foto[]>([]);
@@ -86,12 +88,13 @@ export function RaporEkrani() {
       hava,
       not: not || "(not girilmedi)",
       fotoSayisi: fotolar.length,
+      dosyalar: dosyalar.map((d) => d.ad),
     });
     setGonderildi(true);
     window.scrollTo(0, 0);
   };
 
-  const tutar = gunlukIscilikKurus(isci, yevmiye);
+  const stokIpucu = /şap|duvar|sıva|beton/i.test(not);
 
   if (gonderildi) {
     return (
@@ -102,14 +105,24 @@ export function RaporEkrani() {
         <Card className="mt-6 text-left">
           <CardContent className="grid grid-cols-2 gap-4 text-sm">
             <div><div className="text-muted-foreground">İşçi</div><div className="text-lg font-semibold">{isci}</div></div>
-            <div><div className="text-muted-foreground">Günlük işçilik</div><div className="text-lg font-semibold tabular">{fmtKurus(tutar)}</div></div>
+            <div><div className="text-muted-foreground">Rapor dosyası</div><div className="text-lg font-semibold">{dosyalar.length}</div></div>
             <div><div className="text-muted-foreground">Hava</div><div className="text-lg font-semibold">{HAVA_ADLARI[hava]}</div></div>
             <div><div className="text-muted-foreground">Fotoğraf</div><div className="text-lg font-semibold">{fotolar.length}</div></div>
           </CardContent>
         </Card>
+        {stokIpucu && (
+          <div className="mt-4 flex items-start gap-3 rounded-xl border border-turuncu-cizgi bg-turuncu-yuzey p-4 text-left text-sm">
+            <Boxes className="size-6 shrink-0 text-primary" />
+            <div>
+              <div className="font-semibold text-accent-foreground">Otomatik stok takip</div>
+              <p className="text-accent-foreground/85">Rapordaki imalat metrajdan bulundu. Kullanılan malzeme hesaplanıp stoktan düşme önerisi hazırlandı.</p>
+              <AppLink to="stok" className="mt-1 inline-block font-semibold text-primary underline-offset-4 hover:underline">Öneriyi incele</AppLink>
+            </div>
+          </div>
+        )}
         <p className="mt-4 text-sm text-muted-foreground">Patrona bildirim gitti. İyi akşamlar!</p>
         <div className="mt-6 grid gap-2">
-          <Button size="xl" onClick={() => { setGonderildi(false); setFotolar([]); setNot(""); }}>Yeni rapor</Button>
+          <Button size="xl" onClick={() => { setGonderildi(false); setFotolar([]); setDosyalar([]); setNot(""); }}>Yeni rapor</Button>
           <Button asChild size="xl" variant="outline"><AppLink to="raporlar">Raporlarımı gör</AppLink></Button>
         </div>
       </div>
@@ -162,19 +175,13 @@ export function RaporEkrani() {
           </div>
         </div>
 
-        <div className="space-y-2">
-          <Label>Bugün çalışan işçi sayısı</Label>
-          <div className="flex items-center gap-3">
-            <Button type="button" variant="outline" className="size-14 rounded-xl" onClick={() => setIsci(Math.max(0, isci - 1))} aria-label="Azalt"><Minus className="size-6" /></Button>
-            <Input inputMode="numeric" value={isci} onChange={(e) => setIsci(Number(e.target.value.replace(/\D/g, "")) || 0)} className="h-14 flex-1 text-center font-display text-3xl font-bold tabular" aria-label="İşçi sayısı" />
-            <Button type="button" variant="outline" className="size-14 rounded-xl" onClick={() => setIsci(isci + 1)} aria-label="Artır"><Plus className="size-6" /></Button>
+        <div className="flex items-center justify-between gap-3 rounded-xl border bg-card px-4 py-2.5">
+          <Label htmlFor="isci" className="text-sm">Bugün çalışan işçi</Label>
+          <div className="flex items-center gap-1.5">
+            <Button type="button" variant="outline" size="icon" className="size-10" onClick={() => setIsci(Math.max(0, isci - 1))} aria-label="Azalt"><Minus /></Button>
+            <Input id="isci" inputMode="numeric" value={isci} onChange={(e) => setIsci(Number(e.target.value.replace(/\D/g, "")) || 0)} className="h-10 w-16 px-1 text-center font-semibold tabular" />
+            <Button type="button" variant="outline" size="icon" className="size-10" onClick={() => setIsci(isci + 1)} aria-label="Artır"><Plus /></Button>
           </div>
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="yevmiye">Ortalama günlük yevmiye (₺)</Label>
-          <Input id="yevmiye" inputMode="numeric" value={yevmiye} onChange={(e) => setYevmiye(Number(e.target.value.replace(/\D/g, "")) || 0)} className="tabular" />
-          <p className="text-sm text-muted-foreground">Bugünkü işçilik: <span className="font-semibold text-foreground tabular">{fmtKurus(tutar)}</span> ({isci} × {yevmiye.toLocaleString("tr-TR")} ₺)</p>
         </div>
 
         <div className="space-y-2">
@@ -195,6 +202,27 @@ export function RaporEkrani() {
               );
             })}
           </div>
+        </div>
+
+        <div className="space-y-2">
+          <Label>Hazır rapor dosyası (isteğe bağlı)</Label>
+          <input ref={raporDosyaRef} type="file" accept="image/*,application/pdf" multiple hidden
+            onChange={(e) => { const l = Array.from(e.target.files ?? []); setDosyalar((d) => [...d, ...l.map((f) => ({ id: crypto.randomUUID(), ad: f.name, pdf: f.type === "application/pdf" }))]); e.target.value = ""; }} />
+          <button type="button" onClick={() => raporDosyaRef.current?.click()} className="flex h-20 w-full items-center justify-center gap-3 rounded-xl border-2 border-dashed border-turuncu-cizgi bg-turuncu-yuzey text-sm font-semibold text-accent-foreground hover:border-primary">
+            <Paperclip className="size-5" />Kağıt raporun fotoğrafı veya PDF
+          </button>
+          {dosyalar.length > 0 && (
+            <ul className="space-y-1.5">
+              {dosyalar.map((d) => (
+                <li key={d.id} className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
+                  {d.pdf ? <FileText className="size-4 shrink-0 text-primary" /> : <ImagePlus className="size-4 shrink-0 text-primary" />}
+                  <span className="min-w-0 flex-1 truncate">{d.ad}</span>
+                  <button type="button" onClick={() => setDosyalar(dosyalar.filter((x) => x.id !== d.id))} className="grid size-8 place-items-center rounded-md hover:bg-muted" aria-label="Dosyayı kaldır"><Trash2 className="size-4" /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="flex items-start gap-1.5 text-xs text-muted-foreground"><Sparkles className="mt-0.5 size-3.5 shrink-0 text-primary" />Yakında: AI bu dosyayı okuyup özet çıkaracak ve formu kendisi dolduracak.</p>
         </div>
 
         <div className="space-y-2">

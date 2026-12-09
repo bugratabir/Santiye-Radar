@@ -9,7 +9,8 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { BirimFiyat } from "./hesap";
-import { BIRIM_FIYATLAR, RAPORLAR, type GunlukRapor, type Rol } from "./ornek-veri";
+import { BIRIM_FIYATLAR, DEMO_BUGUN, RAPORLAR, SANTIYELER, bugunISO, type GunlukRapor, type Rol, type Santiye } from "./ornek-veri";
+import { IS_PROGRAMLARI, type AylikProgram } from "./is-programi";
 
 // ---------- Gezinme ----------
 export type Ekran =
@@ -20,6 +21,7 @@ export type Ekran =
   | "raporlar"
   | "rapor"
   | "plan"
+  | "isprogrami"
   | "ayarlar"
   | "bildirimler"
   | "puantaj"
@@ -75,6 +77,10 @@ type Durum = {
   setFiyatlar: (f: BirimFiyat[]) => void;
   raporlar: GunlukRapor[];
   raporEkle: (r: GunlukRapor) => void;
+  santiyeler: Santiye[];
+  santiyeEkle: (s: Santiye) => void;
+  programlar: AylikProgram[];
+  programEkle: (p: AylikProgram) => void;
 };
 const DurumCtx = React.createContext<Durum | null>(null);
 
@@ -98,6 +104,8 @@ export function DurumSaglayici({ children }: { children: React.ReactNode }) {
   const [rol, setRolS] = React.useState<Rol>("patron");
   const [fiyatlar, setFiyatlarS] = React.useState<BirimFiyat[]>(BIRIM_FIYATLAR);
   const [raporlar, setRaporlar] = React.useState<GunlukRapor[]>(RAPORLAR);
+  const [santiyeler, setSantiyeler] = React.useState<Santiye[]>(SANTIYELER);
+  const [programlar, setProgramlar] = React.useState<AylikProgram[]>(IS_PROGRAMLARI);
 
   React.useEffect(() => {
     setRolS(oku<Rol>("sr-rol", "patron"));
@@ -112,8 +120,13 @@ export function DurumSaglayici({ children }: { children: React.ReactNode }) {
       setFiyatlar: (f) => { setFiyatlarS(f); yaz("sr-fiyatlar", f); },
       raporlar,
       raporEkle: (r) => setRaporlar((eski) => [r, ...eski]),
+      santiyeler,
+      santiyeEkle: (yeni) => setSantiyeler((eski) => [...eski, yeni]),
+      programlar,
+      // Aynı şantiye + ay için yeni dosya eskisinin yerine geçer
+      programEkle: (p) => setProgramlar((eski) => [...eski.filter((x) => !(x.santiyeId === p.santiyeId && x.ay === p.ay)), p]),
     }),
-    [rol, fiyatlar, raporlar]
+    [rol, fiyatlar, raporlar, santiyeler, programlar]
   );
   return <DurumCtx.Provider value={deger}>{children}</DurumCtx.Provider>;
 }
@@ -122,6 +135,13 @@ export function useDurum() {
   const v = React.useContext(DurumCtx);
   if (!v) throw new Error("useDurum DurumSaglayici içinde kullanılmalı");
   return v;
+}
+
+/** Bugünün tarihi: ilk çizimde sabit örnek tarih, tarayıcıda gerçek tarih. */
+export function useBugun() {
+  const [bugun, setBugun] = React.useState(DEMO_BUGUN);
+  React.useEffect(() => setBugun(bugunISO()), []);
+  return bugun;
 }
 
 /** Hangi rol hangi ekranı görebilir (Aşama 2'de RLS ile sunucuda da zorlanacak). */
@@ -133,6 +153,7 @@ export const EKRAN_YETKI: Record<Ekran, Rol[]> = {
   raporlar: ["patron", "muhasebe", "sef"],
   rapor: ["sef", "patron"],
   plan: ["patron", "muhasebe", "sef"],
+  isprogrami: ["patron", "muhasebe", "sef"],
   ayarlar: ["patron", "muhasebe"],
   bildirimler: ["patron", "muhasebe", "sef"],
   puantaj: ["patron", "muhasebe", "sef"],

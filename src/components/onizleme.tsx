@@ -8,6 +8,7 @@ import { SantiyelerEkrani } from "./screens/santiyeler";
 import { RaporlarEkrani } from "./screens/raporlar";
 import { RaporEkrani } from "./screens/rapor";
 import { PlanEkrani } from "./screens/plan";
+import { IsProgramiEkrani } from "./screens/is-programi";
 import { AyarlarEkrani } from "./screens/ayarlar";
 import { BildirimlerEkrani } from "./screens/bildirimler";
 import { HakedisEkrani, KasaEkrani, MenuEkrani, MetrajEkrani, PuantajEkrani, StokEkrani } from "./screens/moduller";
@@ -18,6 +19,7 @@ const UYGULAMA: Partial<Record<Ekran, () => React.ReactElement>> = {
   raporlar: RaporlarEkrani,
   rapor: RaporEkrani,
   plan: PlanEkrani,
+  isprogrami: IsProgramiEkrani,
   ayarlar: AyarlarEkrani,
   bildirimler: BildirimlerEkrani,
   puantaj: PuantajEkrani,

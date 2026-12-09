@@ -16,8 +16,7 @@ const sayi = (v: string) => Number(v.replace(/\./g, "").replace(",", ".")) || 0;
 const BIRIMLER = ["m³", "m²", "mt", "ton", "kg", "adet", "torba", "takım", "götürü"];
 
 /** Ekranın ortasında açılan pencere: telefonda da alttan değil, ortadan gelir. */
-const ORTA_PENCERE =
-  "inset-x-3 top-1/2 bottom-auto max-h-[88dvh] -translate-y-1/2 rounded-2xl bg-yuzey p-0 data-[state=open]:slide-in-from-bottom-0 data-[state=open]:zoom-in-95 sm:inset-x-auto sm:max-w-lg";
+const ORTA_PENCERE = "max-w-lg bg-yuzey p-0";
 
 type YeniKalem = { ad: string; birim: string; fiyat: string; fire: string; kategori: Kategori };
 
