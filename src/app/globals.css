@@ -41,6 +41,8 @@
   --celik: #2f4858;
   --celik-foreground: #ffffff;
   --celik-soft: #eaf0f3;
+  --turuncu-yuzey: #fff4ea;
+  --turuncu-cizgi: #fbd3b0;
   --chart-1: #ea580c;
   --chart-2: #2f4858;
   --chart-3: #8a9a5b;
@@ -76,6 +78,8 @@
   --celik: #4d7286;
   --celik-foreground: #ffffff;
   --celik-soft: #1f272c;
+  --turuncu-yuzey: #2c1f17;
+  --turuncu-cizgi: #5a3520;
   --chart-1: #f26a33;
   --chart-2: #7fa7bd;
   --chart-3: #a9b97a;
@@ -109,6 +113,8 @@
   --color-celik: var(--celik);
   --color-celik-foreground: var(--celik-foreground);
   --color-celik-soft: var(--celik-soft);
+  --color-turuncu-yuzey: var(--turuncu-yuzey);
+  --color-turuncu-cizgi: var(--turuncu-cizgi);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-sidebar: var(--sidebar);

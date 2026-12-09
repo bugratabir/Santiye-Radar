@@ -4,16 +4,15 @@
  * Aşama 1'de tıklanabilir yer tutucu ekranlardır; veriler örnektir.
  */
 import * as React from "react";
-import { Camera, CheckCircle2, FileUp, Loader2, QrCode, ScanLine, ArrowRight, AlertTriangle, WifiOff } from "lucide-react";
+import { CheckCircle2, FileUp, Loader2, ArrowRight } from "lucide-react";
 import { EkranBasligi, GRUP_ADLARI, MODULLER } from "@/components/shell/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { NativeSelect } from "@/components/ui/select";
-import { Progress } from "@/components/ui/progress";
 import { AppLink, EKRAN_YETKI, useDurum } from "@/lib/uygulama";
 import { fmtKurus, fmtMilyon, fmtSayi, fmtTL, planHesapla, type PlanSatiri } from "@/lib/hesap";
-import { DEMO_SEF_ID, SANTIYELER, kullaniciBul, santiyeBul } from "@/lib/ornek-veri";
+import { SANTIYELER, santiyeBul } from "@/lib/ornek-veri";
 import { cn } from "@/lib/utils";
 import { OrnekVeriNotu } from "./ortak";
 
@@ -46,74 +45,7 @@ export function MenuEkrani() {
 }
 
 // ---------------- Puantaj ----------------
-const ISCILER = [
-  { ad: "Mehmet Öztürk", is: "Kalıpçı ustası", yevmiye: 3600 },
-  { ad: "Ali Çelik", is: "Kalıpçı", yevmiye: 2400 },
-  { ad: "Hüseyin Koç", is: "Demirci ustası", yevmiye: 3600 },
-  { ad: "İbrahim Kurt", is: "Demirci", yevmiye: 2400 },
-  { ad: "Mustafa Şimşek", is: "Duvarcı", yevmiye: 2600 },
-  { ad: "Ramazan Polat", is: "Düz işçi", yevmiye: 2100 },
-  { ad: "Yusuf Erdoğan", is: "Düz işçi", yevmiye: 2100 },
-  { ad: "Osman Aksoy", is: "Operatör", yevmiye: 3200 },
-];
-type Yoklama = "tam" | "yarim" | "yok";
-
-export function PuantajEkrani() {
-  const { rol } = useDurum();
-  const sef = kullaniciBul(DEMO_SEF_ID);
-  const [durum, setDurum] = React.useState<Yoklama[]>(ISCILER.map((_, i) => (i === 6 ? "yok" : i === 5 ? "yarim" : "tam")));
-  const carpan = { tam: 1, yarim: 0.5, yok: 0 };
-  const toplamKurus = ISCILER.reduce((a, w, i) => a + Math.round(w.yevmiye * 100 * carpan[durum[i]]), 0);
-  const gelen = durum.filter((d) => d !== "yok").length;
-  return (
-    <>
-      <EkranBasligi baslik="Puantaj" aciklama={`${rol === "sef" ? santiyeBul(sef?.santiyeId)?.ad : "Kartal Konut Projesi B Blok"} · bugün`} sag={<Button variant="outline"><QrCode />QR ile yoklama</Button>} />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
-        <Card className="py-2">
-          <CardContent className="px-0">
-            <ul className="divide-y">
-              {ISCILER.map((w, i) => (
-                <li key={w.ad} className="flex flex-wrap items-center gap-3 px-5 py-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="font-medium">{w.ad}</div>
-                    <div className="text-xs text-muted-foreground">{w.is} · {fmtTL(w.yevmiye)}/gün</div>
-                  </div>
-                  <div className="grid grid-cols-3 gap-1 rounded-lg bg-secondary p-1">
-                    {(["tam", "yarim", "yok"] as Yoklama[]).map((d) => (
-                      <button key={d} onClick={() => setDurum(durum.map((x, j) => (j === i ? d : x)))}
-                        className={cn("h-10 rounded-md px-3 text-xs font-semibold text-muted-foreground", durum[i] === d && (d === "yok" ? "bg-destructive text-white" : "bg-card text-foreground shadow-sm"))}>
-                        {d === "tam" ? "Geldi" : d === "yarim" ? "Yarım" : "Yok"}
-                      </button>
-                    ))}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-        <div className="space-y-4">
-          <Card>
-            <CardContent className="grid grid-cols-2 gap-4">
-              <div><div className="text-sm text-muted-foreground">Sahada</div><div className="font-display text-3xl font-bold">{gelen} / {ISCILER.length}</div></div>
-              <div><div className="text-sm text-muted-foreground">Bugünkü yevmiye</div><div className="font-display text-3xl font-bold tabular">{fmtKurus(toplamKurus)}</div></div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader><CardTitle>Aralık özeti</CardTitle><CardDescription>Ay sonu yevmiye listesi otomatik çıkar</CardDescription></CardHeader>
-            <CardContent className="space-y-2 text-sm">
-              <div className="flex justify-between"><span>Toplam adam-gün</span><span className="font-semibold">214</span></div>
-              <div className="flex justify-between"><span>Ödenecek yevmiye</span><span className="font-semibold tabular">{fmtTL(541_800)}</span></div>
-              <div className="flex justify-between"><span>Avans verilen</span><span className="font-semibold tabular">{fmtTL(85_000)}</span></div>
-            </CardContent>
-          </Card>
-          <Button size="xl" className="w-full"><CheckCircle2 />Puantajı kaydet</Button>
-          <p className="flex items-center gap-2 text-xs text-muted-foreground"><WifiOff className="size-4" />İnternet yoksa telefona kaydedilir, çekince gönderilir (Aşama 5).</p>
-        </div>
-      </div>
-      <OrnekVeriNotu className="mt-6" />
-    </>
-  );
-}
+export { PuantajEkrani } from "./puantaj";
 
 // ---------------- Taşeron ve Hakediş ----------------
 const HAKEDISLER = [
@@ -164,83 +96,7 @@ export function HakedisEkrani() {
 }
 
 // ---------------- Malzeme ve Stok ----------------
-const STOK = [
-  { ad: "Ø12 nervürlü demir", birim: "ton", miktar: 8.4, min: 10 },
-  { ad: "Ø16 nervürlü demir", birim: "ton", miktar: 14.2, min: 8 },
-  { ad: "Çimento (50 kg)", birim: "torba", miktar: 340, min: 200 },
-  { ad: "Yatay delikli tuğla", birim: "adet", miktar: 6200, min: 10000 },
-  { ad: "Kalıp plywood 18 mm", birim: "plaka", miktar: 210, min: 120 },
-  { ad: "Bağ teli", birim: "kg", miktar: 95, min: 50 },
-];
-const IRSALIYELER = [
-  { tarih: "7 Ara", tedarikci: "Marmara Hazır Beton", kalem: "C30 beton", miktar: "18 m³", santiye: "s1" },
-  { tarih: "6 Ara", tedarikci: "Marmara Hazır Beton", kalem: "C30 beton", miktar: "120 m³", santiye: "s1" },
-  { tarih: "6 Ara", tedarikci: "İzmir Yapı Market", kalem: "Tuğla 13,5'luk", miktar: "12.000 adet", santiye: "s2" },
-  { tarih: "5 Ara", tedarikci: "Kardemir Bayi", kalem: "Ø16 demir", miktar: "12,5 ton", santiye: "s1" },
-];
-
-export function StokEkrani() {
-  const [tarandi, setTarandi] = React.useState<"bos" | "okunuyor" | "hazir">("bos");
-  const tara = () => { setTarandi("okunuyor"); window.setTimeout(() => setTarandi("hazir"), 1400); };
-  return (
-    <>
-      <EkranBasligi baslik="Malzeme ve stok" aciklama="Kartal Konut Projesi B Blok deposu" />
-      <Card className="mb-4 border-primary/40 bg-accent">
-        <CardContent className="flex flex-wrap items-center gap-4">
-          <ScanLine className="size-10 shrink-0 text-primary" />
-          <div className="min-w-0 flex-1">
-            <div className="font-semibold text-accent-foreground">İrsaliye fotoğrafından otomatik kayıt</div>
-            <p className="text-sm text-accent-foreground/80">Gelen irsaliyenin fotoğrafını çekin; tedarikçi, kalem ve miktar okunup stoğa işlensin.</p>
-          </div>
-          <Button size="lg" onClick={tara}>{tarandi === "okunuyor" ? <Loader2 className="animate-spin" /> : <Camera />}İrsaliye çek</Button>
-          {tarandi === "hazir" && (
-            <div className="w-full rounded-lg border bg-card p-3 text-sm">
-              <div className="font-semibold">Okunan: Marmara Hazır Beton · C30 beton · 24 m³ · İrsaliye no 004812</div>
-              <div className="mt-2 flex gap-2"><Button size="sm">Stoğa işle</Button><Button size="sm" variant="outline">Düzelt</Button></div>
-              <p className="mt-2 text-xs text-muted-foreground">Prototip: örnek okuma sonucudur.</p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-      <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-        <Card>
-          <CardHeader><CardTitle>Depodaki malzeme</CardTitle></CardHeader>
-          <CardContent>
-            <ul className="divide-y">
-              {STOK.map((s) => {
-                const az = s.miktar < s.min;
-                return (
-                  <li key={s.ad} className="py-3">
-                    <div className="flex justify-between gap-2 text-sm">
-                      <span className="font-medium">{s.ad}</span>
-                      <span className={cn("font-semibold tabular whitespace-nowrap", az && "text-destructive")}>{fmtSayi(s.miktar)} {s.birim}</span>
-                    </div>
-                    <Progress value={(s.miktar / (s.min * 2)) * 100} className="mt-1.5 h-2" barClassName={az ? "bg-destructive" : "bg-success"} />
-                    {az && <div className="mt-1 flex items-center gap-1 text-xs text-destructive"><AlertTriangle className="size-3.5" />Kritik seviyenin altında ({fmtSayi(s.min)} {s.birim})</div>}
-                  </li>
-                );
-              })}
-            </ul>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader><CardTitle>Son irsaliyeler</CardTitle></CardHeader>
-          <CardContent>
-            <ul className="divide-y text-sm">
-              {IRSALIYELER.map((r, i) => (
-                <li key={i} className="flex items-start justify-between gap-3 py-3">
-                  <div><div className="font-medium">{r.kalem} · {r.miktar}</div><div className="text-xs text-muted-foreground">{r.tedarikci}</div></div>
-                  <span className="shrink-0 text-xs text-muted-foreground">{r.tarih}</span>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-      </div>
-      <OrnekVeriNotu className="mt-6" />
-    </>
-  );
-}
+export { StokEkrani } from "./stok";
 
 // ---------------- Kasa ve Cari ----------------
 const ODEMELER = [

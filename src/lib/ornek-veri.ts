@@ -28,8 +28,12 @@ export type Santiye = {
   konum: string;
   tip: string;
   ilerleme: number; // %
-  sozlesmeBedeli: number; // TL
-  harcanan: number; // TL
+  /** "sozlesme": sözleşme bedeli belli · "kesif": sözleşme yok, keşif tutarı esas alınır */
+  bedelTuru: "sozlesme" | "kesif";
+  sozlesmeBedeli: number; // TL (bedelTuru'na göre sözleşme bedeli veya keşif tutarı)
+  /** "elle": harcama elle girilir · "is-programi": iş programından gün gün hesaplanır */
+  harcamaKaynagi: "elle" | "is-programi";
+  harcanan: number; // TL (elle girilen değer)
   sefId: string;
   durum: Durum;
   bugunIsci: number;
@@ -39,10 +43,10 @@ export type Santiye = {
 };
 
 export const SANTIYELER: Santiye[] = [
-  { id: "s1", ad: "Kartal Konut Projesi B Blok", konum: "İstanbul, Kartal", tip: "Konut · 12 kat · 48 daire", ilerleme: 46, sozlesmeBedeli: 186_000_000, harcanan: 79_400_000, sefId: "u3", durum: "yolunda", bugunIsci: 42, sonRapor: "Bugün 17:42", baslangic: "2026-03-02", bitis: "2027-11-30" },
-  { id: "s2", ad: "Bornova Ofis ve Çarşı", konum: "İzmir, Bornova", tip: "Ticari · 6 kat", ilerleme: 72, sozlesmeBedeli: 94_500_000, harcanan: 71_900_000, sefId: "u4", durum: "dikkat", bugunIsci: 27, sonRapor: "Bugün 18:05", baslangic: "2025-10-14", bitis: "2027-05-31" },
-  { id: "s3", ad: "Çayyolu Villa Sitesi", konum: "Ankara, Çankaya", tip: "Konut · 8 villa", ilerleme: 18, sozlesmeBedeli: 132_000_000, harcanan: 21_300_000, sefId: "u5", durum: "yolunda", bugunIsci: 31, sonRapor: "Dün 18:20", baslangic: "2026-08-03", bitis: "2028-02-28" },
-  { id: "s4", ad: "Nilüfer Okul Ek Binası", konum: "Bursa, Nilüfer", tip: "Kamu · 3 kat · 12 derslik", ilerleme: 91, sozlesmeBedeli: 38_200_000, harcanan: 36_900_000, sefId: "u6", durum: "risk", bugunIsci: 14, sonRapor: "Bugün 16:58", baslangic: "2025-06-09", bitis: "2027-02-15" },
+  { id: "s1", ad: "Kartal Konut Projesi B Blok", konum: "İstanbul, Kartal", tip: "Konut · 12 kat · 48 daire", ilerleme: 46, bedelTuru: "sozlesme", harcamaKaynagi: "is-programi", sozlesmeBedeli: 186_000_000, harcanan: 79_400_000, sefId: "u3", durum: "yolunda", bugunIsci: 42, sonRapor: "Bugün 17:42", baslangic: "2026-03-02", bitis: "2027-11-30" },
+  { id: "s2", ad: "Bornova Ofis ve Çarşı", konum: "İzmir, Bornova", tip: "Ticari · 6 kat", ilerleme: 72, bedelTuru: "sozlesme", harcamaKaynagi: "elle", sozlesmeBedeli: 94_500_000, harcanan: 71_900_000, sefId: "u4", durum: "dikkat", bugunIsci: 27, sonRapor: "Bugün 18:05", baslangic: "2025-10-14", bitis: "2027-05-31" },
+  { id: "s3", ad: "Çayyolu Villa Sitesi", konum: "Ankara, Çankaya", tip: "Konut · 8 villa", ilerleme: 18, bedelTuru: "kesif", harcamaKaynagi: "is-programi", sozlesmeBedeli: 132_000_000, harcanan: 21_300_000, sefId: "u5", durum: "yolunda", bugunIsci: 31, sonRapor: "Dün 18:20", baslangic: "2026-08-03", bitis: "2028-02-28" },
+  { id: "s4", ad: "Nilüfer Okul Ek Binası", konum: "Bursa, Nilüfer", tip: "Kamu · 3 kat · 12 derslik", ilerleme: 91, bedelTuru: "sozlesme", harcamaKaynagi: "elle", sozlesmeBedeli: 38_200_000, harcanan: 36_900_000, sefId: "u6", durum: "risk", bugunIsci: 14, sonRapor: "Bugün 16:58", baslangic: "2025-06-09", bitis: "2027-02-15" },
 ];
 
 export type Kullanici = { id: string; ad: string; eposta: string; rol: Rol; santiyeId?: string; telefon: string; aktif: boolean };
@@ -75,6 +79,8 @@ export const BIRIM_FIYATLAR: BirimFiyat[] = [
 
 /** Gelecek ay (Ocak 2027) iş planları — şantiye bazlı */
 export const GELECEK_AY = "Ocak 2027";
+/** Gelecek Ay Planı ekranındaki maliyetlerin ait olduğu ay (YYYY-MM) */
+export const PLAN_AYI = "2027-01";
 export const TAHMIN_AYLARI = ["Ocak 2027", "Şubat 2027", "Mart 2027"];
 
 export const PLANLAR: Record<string, PlanSatiri[]> = {
@@ -147,9 +153,12 @@ export type GunlukRapor = {
   hava: Hava;
   not: string;
   fotoSayisi: number;
+  /** Kağıt rapor fotoğrafı veya PDF olarak eklenen dosyalar */
+  dosyalar?: string[];
 };
 
 export const RAPORLAR: GunlukRapor[] = [
+  { id: "r10", santiyeId: "s1", tarih: "2026-12-08", saat: "17:50", sefId: "u3", isci: 44, yevmiye: 2400, hava: "gunesli", not: "1. kat ıslak hacimlerde şap döküldü (yaklaşık 40 m²). 4. katta 60 m² iç duvar örüldü. 6. kat kolon kalıpları kuruluyor.", fotoSayisi: 5 },
   { id: "r9", santiyeId: "s2", tarih: "2026-12-07", saat: "18:05", sefId: "u4", isci: 27, yevmiye: 2400, hava: "bulutlu", not: "3. kat iç duvarlar tamamlandı (~140 m²). Sıvacı ekip yarın 2. kata giriyor. Tuğla stoğu 2 gün yeter.", fotoSayisi: 4 },
   { id: "r8", santiyeId: "s1", tarih: "2026-12-07", saat: "17:42", sefId: "u3", isci: 42, yevmiye: 2400, hava: "gunesli", not: "B blok 5. kat döşeme kalıbı %80 bitti. Demirciler yarın başlıyor. 18 m³ grobeton döküldü.", fotoSayisi: 6 },
   { id: "r7", santiyeId: "s4", tarih: "2026-12-07", saat: "16:58", sefId: "u6", isci: 14, yevmiye: 2400, hava: "gunesli", not: "Derslik zeminlerinde şap bitti. Boya ekibi pazartesi başlayacak. Doğrama montajı için ölçü alındı.", fotoSayisi: 3 },
@@ -182,6 +191,9 @@ export const BILDIRIMLER: Bildirim[] = [
 
 export const santiyeBul = (id?: string) => SANTIYELER.find((s) => s.id === id);
 export const kullaniciBul = (id?: string) => KULLANICILAR.find((k) => k.id === id);
+
+/** Sunucuda ve ilk çizimde kullanılan tarih; tarayıcıda gerçek tarihle değişir. */
+export const DEMO_BUGUN = "2026-12-09";
 
 /** Bugünün tarihi (yerel saat), YYYY-MM-DD */
 export function bugunISO() {

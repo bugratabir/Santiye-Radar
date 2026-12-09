@@ -1,0 +1,296 @@
+"use client";
+import * as React from "react";
+import { AlertTriangle, Boxes, Camera, Check, Loader2, PackageMinus, PackagePlus, ScanLine, Sparkles, X } from "lucide-react";
+import { EkranBasligi } from "@/components/shell/app-shell";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/select";
+import { Progress } from "@/components/ui/progress";
+import { fmtSayi } from "@/lib/hesap";
+import { tarihMetni } from "@/lib/ornek-veri";
+import { STOK_BASLANGIC, STOK_ONERILERI, type StokKalemi, type StokOnerisi } from "@/lib/stok";
+import { cn } from "@/lib/utils";
+import { OrnekVeriNotu } from "./ortak";
+
+type Hareket = { id: string; tarih: string; yon: "giris" | "cikis"; kalem: string; miktar: string; aciklama: string; kaynak: "irsaliye" | "manuel" | "otomatik" };
+
+const HAREKETLER: Hareket[] = [
+  { id: "h1", tarih: "7 Ara", yon: "giris", kalem: "C30 beton", miktar: "18 m³", aciklama: "Marmara Hazır Beton", kaynak: "irsaliye" },
+  { id: "h2", tarih: "6 Ara", yon: "giris", kalem: "C30 beton", miktar: "120 m³", aciklama: "Marmara Hazır Beton", kaynak: "irsaliye" },
+  { id: "h3", tarih: "6 Ara", yon: "cikis", kalem: "Bağ teli", miktar: "15 kg", aciklama: "5. kat döşeme demiri", kaynak: "manuel" },
+  { id: "h4", tarih: "5 Ara", yon: "giris", kalem: "Ø16 demir", miktar: "12,5 ton", aciklama: "Kardemir Bayi", kaynak: "irsaliye" },
+];
+const KAYNAK_ADI: Record<Hareket["kaynak"], string> = { irsaliye: "İrsaliye", manuel: "Elle", otomatik: "Otomatik" };
+const sayi = (v: string) => Number(v.replace(/\./g, "").replace(",", ".")) || 0;
+const bugunKisa = () => new Date().toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
+
+export function StokEkrani() {
+  const [stok, setStok] = React.useState<StokKalemi[]>(STOK_BASLANGIC);
+  const [hareketler, setHareketler] = React.useState<Hareket[]>(HAREKETLER);
+  const [oneriler, setOneriler] = React.useState<StokOnerisi[]>(STOK_ONERILERI);
+  const [manuel, setManuel] = React.useState<"giris" | "cikis" | null>(null);
+  const [pencereNo, setPencereNo] = React.useState(0);
+  const [incelenen, setIncelenen] = React.useState<StokOnerisi | null>(null);
+  const [tarandi, setTarandi] = React.useState<"bos" | "okunuyor" | "hazir">("bos");
+  const tara = () => { setTarandi("okunuyor"); window.setTimeout(() => setTarandi("hazir"), 1400); };
+
+  const hareketEkle = (h: Omit<Hareket, "id" | "tarih">) => setHareketler((l) => [{ ...h, id: "h" + Date.now() + Math.random(), tarih: bugunKisa() }, ...l]);
+  const miktarDegistir = (id: string, fark: number) => setStok((l) => l.map((s) => (s.id === id ? { ...s, miktar: Math.max(0, Number((s.miktar + fark).toFixed(2))) } : s)));
+  const ac = (y: "giris" | "cikis") => { setPencereNo((n) => n + 1); setManuel(y); };
+
+  return (
+    <>
+      <EkranBasligi
+        baslik="Malzeme ve stok"
+        aciklama="Kartal Konut Projesi B Blok deposu"
+        sag={
+          <div className="flex gap-2">
+            <Button size="lg" onClick={() => ac("giris")}><PackagePlus />Malzeme girişi</Button>
+            <Button size="lg" variant="koyu" onClick={() => ac("cikis")}><PackageMinus />Malzeme çıkışı</Button>
+          </div>
+        }
+      />
+
+      {/* Otomatik stok takip */}
+      <Card className="mb-4 border-celik/30 bg-celik-soft">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><Boxes className="size-5 text-celik" />Otomatik stok takip</CardTitle>
+          <CardDescription>Saha raporundaki imalat metrajdan bulunur, kullanılan malzeme hesaplanır. Onaylarsanız stoktan düşer.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {oneriler.length === 0 && <p className="rounded-lg bg-card p-3 text-sm text-muted-foreground">Bekleyen öneri yok. Yeni rapor gelince burada görünecek.</p>}
+          {oneriler.map((o) => (
+            <div key={o.id} className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3">
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold">{o.is} · {fmtSayi(o.metraj)} {o.birim}</div>
+                <div className="text-xs text-muted-foreground">{tarihMetni(o.raporTarihi)} raporu · {o.sarfiyat.map((s) => `${fmtSayi(s.miktar)} ${stok.find((k) => k.id === s.stokId)?.birim ?? ""} ${stok.find((k) => k.id === s.stokId)?.ad.split(" ")[0].toLowerCase() ?? ""}`).join(", ")}</div>
+              </div>
+              <Button variant="koyu" onClick={() => setIncelenen(o)}>İncele ve düş</Button>
+            </div>
+          ))}
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Sparkles className="size-3.5 text-primary" />Prototip: örnek rapordan hesaplandı. Aşama 4’te AI rapor metninden işi ve katı kendisi bulacak; miktarlar yine sabit katsayılarla hesaplanır.</p>
+        </CardContent>
+      </Card>
+
+      <Card className="mb-4 border-turuncu-cizgi bg-turuncu-yuzey">
+        <CardContent className="flex flex-wrap items-center gap-4">
+          <ScanLine className="size-10 shrink-0 text-primary" />
+          <div className="min-w-0 flex-1">
+            <div className="font-semibold text-accent-foreground">İrsaliye fotoğrafından kayıt</div>
+            <p className="text-sm text-accent-foreground/80">Fişi varsa fotoğrafını çekin; yoksa yukarıdaki “Malzeme girişi” ile elle ekleyin.</p>
+          </div>
+          <Button size="lg" variant="outline" onClick={tara}>{tarandi === "okunuyor" ? <Loader2 className="animate-spin" /> : <Camera />}İrsaliye çek</Button>
+          {tarandi === "hazir" && (
+            <div className="w-full rounded-lg border bg-card p-3 text-sm">
+              <div className="font-semibold">Okunan: Çimento (50 kg torba) · 200 torba · İrsaliye no 004812</div>
+              <div className="mt-2 flex gap-2">
+                <Button size="sm" onClick={() => { miktarDegistir("cimento", 200); hareketEkle({ yon: "giris", kalem: "Çimento (50 kg torba)", miktar: "200 torba", aciklama: "İrsaliye 004812", kaynak: "irsaliye" }); setTarandi("bos"); }}>Stoğa işle</Button>
+                <Button size="sm" variant="outline" onClick={() => setTarandi("bos")}>Vazgeç</Button>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+        <Card>
+          <CardHeader><CardTitle>Depodaki malzeme</CardTitle></CardHeader>
+          <CardContent>
+            <ul className="divide-y">
+              {stok.map((s) => {
+                const az = s.miktar < s.min;
+                return (
+                  <li key={s.id} className="py-3">
+                    <div className="flex justify-between gap-2 text-sm">
+                      <span className="font-medium">{s.ad}</span>
+                      <span className={cn("font-semibold tabular whitespace-nowrap", az && "text-destructive")}>{fmtSayi(s.miktar)} {s.birim}</span>
+                    </div>
+                    <Progress value={s.min ? (s.miktar / (s.min * 2)) * 100 : 100} className="mt-1.5 h-2" barClassName={az ? "bg-destructive" : "bg-success"} />
+                    {az && <div className="mt-1 flex items-center gap-1 text-xs text-destructive"><AlertTriangle className="size-3.5" />Kritik seviyenin altında ({fmtSayi(s.min)} {s.birim})</div>}
+                  </li>
+                );
+              })}
+            </ul>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle>Son hareketler</CardTitle><CardDescription>Giriş, çıkış ve otomatik düşümler</CardDescription></CardHeader>
+          <CardContent>
+            <ul className="divide-y text-sm">
+              {hareketler.slice(0, 10).map((r) => (
+                <li key={r.id} className="flex items-start gap-3 py-3">
+                  <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", r.yon === "giris" ? "bg-success/12 text-success" : "bg-accent text-primary")}>
+                    {r.yon === "giris" ? <PackagePlus className="size-4" /> : <PackageMinus className="size-4" />}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="font-medium">{r.yon === "giris" ? "+" : "−"}{r.miktar} · {r.kalem}</div>
+                    <div className="text-xs text-muted-foreground">{r.aciklama} · {KAYNAK_ADI[r.kaynak]}</div>
+                  </div>
+                  <span className="shrink-0 text-xs text-muted-foreground">{r.tarih}</span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      </div>
+      <OrnekVeriNotu className="mt-6" />
+
+      <ManuelPencere
+        key={pencereNo}
+        yon={manuel}
+        stok={stok}
+        onKapat={() => setManuel(null)}
+        onKaydet={({ id, yeni, miktar, aciklama }) => {
+          let kalem = stok.find((s) => s.id === id);
+          if (yeni) {
+            kalem = { id: "m" + Date.now(), ad: yeni.ad, birim: yeni.birim, miktar: 0, min: 0 };
+            setStok((l) => [...l, { ...kalem!, miktar }]);
+          } else if (kalem) {
+            miktarDegistir(kalem.id, manuel === "cikis" ? -miktar : miktar);
+          }
+          if (kalem) hareketEkle({ yon: manuel ?? "giris", kalem: kalem.ad, miktar: `${fmtSayi(miktar)} ${kalem.birim}`, aciklama: aciklama || (manuel === "cikis" ? "Elle çıkış" : "Fişsiz giriş"), kaynak: "manuel" });
+          setManuel(null);
+        }}
+      />
+      {incelenen && (
+        <OneriPenceresi
+          oneri={incelenen}
+          stok={stok}
+          onKapat={() => setIncelenen(null)}
+          onOnay={(miktarlar) => {
+            incelenen.sarfiyat.forEach((s, i) => {
+              const k = stok.find((x) => x.id === s.stokId);
+              if (!k || !miktarlar[i]) return;
+              miktarDegistir(k.id, -miktarlar[i]);
+              hareketEkle({ yon: "cikis", kalem: k.ad, miktar: `${fmtSayi(miktarlar[i])} ${k.birim}`, aciklama: `${incelenen.is} (${fmtSayi(incelenen.metraj)} ${incelenen.birim})`, kaynak: "otomatik" });
+            });
+            setOneriler((l) => l.filter((o) => o.id !== incelenen.id));
+            setIncelenen(null);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+const BIRIMLER = ["adet", "torba", "kg", "ton", "m³", "m²", "mt", "plaka", "rulo", "paket"];
+
+function ManuelPencere({
+  yon, stok, onKapat, onKaydet,
+}: {
+  yon: "giris" | "cikis" | null;
+  stok: StokKalemi[];
+  onKapat: () => void;
+  onKaydet: (v: { id: string; yeni?: { ad: string; birim: string }; miktar: number; aciklama: string }) => void;
+}) {
+  const [id, setId] = React.useState(stok[0]?.id ?? "");
+  const [yeniAd, setYeniAd] = React.useState("");
+  const [yeniBirim, setYeniBirim] = React.useState("adet");
+  const [miktar, setMiktar] = React.useState("");
+  const [aciklama, setAciklama] = React.useState("");
+  const giris = yon === "giris";
+  const yeni = giris && id === "__yeni";
+  const kalem = stok.find((s) => s.id === id);
+  const m = sayi(miktar);
+  const fazla = !giris && kalem && m > kalem.miktar;
+  const tamam = m > 0 && !fazla && (!yeni || yeniAd.trim().length > 1);
+
+  return (
+    <Dialog open={!!yon} onOpenChange={(a) => !a && onKapat()}>
+      <DialogContent className="max-w-md bg-yuzey p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
+        <div className="flex items-center gap-3 border-b border-yuzey-border bg-card px-5 py-4 pr-14">
+          <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", giris ? "bg-accent text-primary" : "bg-celik text-celik-foreground")}>
+            {giris ? <PackagePlus className="size-5" /> : <PackageMinus className="size-5" />}
+          </span>
+          <div className="min-w-0">
+            <DialogTitle className="pr-0 text-lg leading-tight">{giris ? "Malzeme girişi" : "Malzeme çıkışı"}</DialogTitle>
+            <DialogDescription>{giris ? "Fişsiz gelen veya devreden malzemeyi ekleyin." : "Kullanılan, transfer edilen veya fire malzemeyi düşün."}</DialogDescription>
+          </div>
+        </div>
+        <div className="space-y-4 px-5 py-4">
+          <div className="space-y-2">
+            <Label htmlFor="mn-kalem">Malzeme</Label>
+            <NativeSelect id="mn-kalem" value={id} onChange={(e) => setId(e.target.value)}>
+              {stok.map((s) => <option key={s.id} value={s.id}>{s.ad} ({fmtSayi(s.miktar)} {s.birim})</option>)}
+              {giris && <option value="__yeni">+ Listede yok, yeni malzeme</option>}
+            </NativeSelect>
+          </div>
+          {yeni && (
+            <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3 rounded-xl border-2 border-dashed border-primary/40 bg-card p-3">
+              <div className="space-y-2"><Label htmlFor="mn-ad">Malzeme adı</Label><Input id="mn-ad" value={yeniAd} onChange={(e) => setYeniAd(e.target.value)} placeholder="Örn: Hasır çelik Q188" /></div>
+              <div className="space-y-2">
+                <Label htmlFor="mn-birim">Birim</Label>
+                <NativeSelect id="mn-birim" value={yeniBirim} onChange={(e) => setYeniBirim(e.target.value)}>{BIRIMLER.map((b) => <option key={b}>{b}</option>)}</NativeSelect>
+              </div>
+            </div>
+          )}
+          <div className="space-y-2">
+            <Label htmlFor="mn-miktar">Miktar {kalem && !yeni ? `(${kalem.birim})` : yeni ? `(${yeniBirim})` : ""}</Label>
+            <Input id="mn-miktar" inputMode="decimal" value={miktar} onChange={(e) => setMiktar(e.target.value)} placeholder="0" className="tabular" />
+            {fazla && <p className="text-sm text-destructive">Depoda {fmtSayi(kalem!.miktar)} {kalem!.birim} var; daha fazlası düşülemez.</p>}
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="mn-not">Açıklama (isteğe bağlı)</Label>
+            <Input id="mn-not" value={aciklama} onChange={(e) => setAciklama(e.target.value)} placeholder={giris ? "Örn: Bornova şantiyesinden devir" : "Örn: 2. kat sıva, kırılan tuğla"} />
+          </div>
+        </div>
+        <div className="sticky bottom-0 grid grid-cols-2 gap-3 border-t border-yuzey-border bg-card px-5 py-4">
+          <Button type="button" variant="outline" size="xl" onClick={onKapat}><X />Vazgeç</Button>
+          <Button type="button" size="xl" variant={giris ? "default" : "koyu"} disabled={!tamam}
+            onClick={() => onKaydet({ id, yeni: yeni ? { ad: yeniAd.trim(), birim: yeniBirim } : undefined, miktar: m, aciklama: aciklama.trim() })}>
+            <Check />{giris ? "Stoğa ekle" : "Stoktan düş"}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function OneriPenceresi({ oneri, stok, onKapat, onOnay }: { oneri: StokOnerisi; stok: StokKalemi[]; onKapat: () => void; onOnay: (miktarlar: number[]) => void }) {
+  const [miktarlar, setMiktarlar] = React.useState(oneri.sarfiyat.map((s) => String(s.miktar).replace(".", ",")));
+  return (
+    <Dialog open onOpenChange={(a) => !a && onKapat()}>
+      <DialogContent className="max-w-lg bg-yuzey p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
+        <div className="flex items-center gap-3 border-b border-yuzey-border bg-card px-5 py-4 pr-14">
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-celik text-celik-foreground"><Boxes className="size-5" /></span>
+          <div className="min-w-0">
+            <DialogTitle className="pr-0 text-lg leading-tight">Stoktan düşülsün mü?</DialogTitle>
+            <DialogDescription>{oneri.is} · {fmtSayi(oneri.metraj)} {oneri.birim}</DialogDescription>
+          </div>
+        </div>
+        <div className="space-y-4 px-5 py-4">
+          <div className="rounded-xl border border-turuncu-cizgi bg-turuncu-yuzey p-3 text-sm">
+            <div className="font-semibold text-accent-foreground">{oneri.kaynak}</div>
+            <ul className="mt-1.5 space-y-0.5 text-xs text-accent-foreground/85">
+              {oneri.formul.map((f) => <li key={f}>• {f}</li>)}
+            </ul>
+          </div>
+          <div className="space-y-2">
+            <div className="text-sm font-semibold">Düşülecek miktarlar (gerekirse düzeltin)</div>
+            {oneri.sarfiyat.map((s, i) => {
+              const k = stok.find((x) => x.id === s.stokId);
+              const m = sayi(miktarlar[i]);
+              return (
+                <div key={s.stokId} className="flex items-center gap-3 rounded-xl border bg-card px-3 py-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-medium">{k?.ad}</div>
+                    <div className="text-xs text-muted-foreground">Depoda {fmtSayi(k?.miktar ?? 0)} → {fmtSayi(Math.max(0, (k?.miktar ?? 0) - m))} {k?.birim}</div>
+                  </div>
+                  <Input inputMode="decimal" value={miktarlar[i]} onChange={(e) => setMiktarlar(miktarlar.map((x, j) => (j === i ? e.target.value : x)))} className="h-11 w-24 text-right tabular" aria-label={`${k?.ad} miktarı`} />
+                  <span className="w-10 text-sm text-muted-foreground">{k?.birim}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        <div className="sticky bottom-0 grid grid-cols-2 gap-3 border-t border-yuzey-border bg-card px-5 py-4">
+          <Button type="button" variant="outline" size="xl" onClick={onKapat}><X />Şimdilik değil</Button>
+          <Button type="button" size="xl" variant="koyu" onClick={() => onOnay(miktarlar.map(sayi))}><Check />Stoktan düş</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
