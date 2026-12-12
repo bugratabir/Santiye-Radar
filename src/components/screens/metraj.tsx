@@ -9,7 +9,7 @@
  */
 import * as React from "react";
 import {
-  AlertTriangle, ArrowRight, CheckCircle2, Download, FileSpreadsheet, FileUp, Loader2, PencilLine, Plus, Ruler, Sparkles, Trash2, X,
+  AlertTriangle, ArrowRight, CheckCircle2, Download, FileSpreadsheet, FileUp, Layers, Loader2, PencilLine, Plus, Ruler, Sparkles, Trash2, X,
 } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +29,7 @@ import {
 } from "@/lib/metraj";
 import { MetrajAiHatasi, metrajOnerisiIste, prototipOnerisi, type MetrajAiCevabi } from "@/lib/ai/metraj-ai";
 import { DEMO_SEF_ID, kullaniciBul } from "@/lib/ornek-veri";
+import { CizimMetraj } from "@/components/screens/metraj-cizim";
 import { cn } from "@/lib/utils";
 
 let sayac = 0;
@@ -447,6 +448,26 @@ const oneriGirisi = (s: OneriSatiri): MetrajGirisi => ({
 });
 
 function AiMetraj({ onOnayla }: { onOnayla: (l: MetrajGirisi[]) => void }) {
+  const [mod, setMod] = React.useState<"bilgi" | "cizim">("bilgi");
+  const [cizimDosyasi, setCizimDosyasi] = React.useState<File | null>(null);
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary p-1 sm:max-w-xl" role="radiogroup" aria-label="AI metraj kaynağı">
+        {([["bilgi", "Proje bilgisi / PDF / Excel"], ["cizim", "AutoCAD çizimi (DWG)"]] as const).map(([k, ad]) => (
+          <button key={k} type="button" role="radio" aria-checked={mod === k} onClick={() => setMod(k)}
+            className={cn("flex h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-muted-foreground", mod === k && "bg-card text-foreground shadow-sm")}>
+            {k === "cizim" ? <Layers className="size-4" /> : <Sparkles className="size-4" />}{ad}
+          </button>
+        ))}
+      </div>
+      {mod === "cizim"
+        ? <CizimMetraj onOnayla={onOnayla} ilkDosya={cizimDosyasi} />
+        : <BilgiMetraj onOnayla={onOnayla} onCizim={(f) => { setCizimDosyasi(f); setMod("cizim"); }} />}
+    </div>
+  );
+}
+
+function BilgiMetraj({ onOnayla, onCizim }: { onOnayla: (l: MetrajGirisi[]) => void; onCizim: (f: File) => void }) {
   const { fiyatlar } = useDurum();
   const [bilgi, setBilgi] = React.useState({ yapiTipi: "konut", tasiyici: "karkas", normalKat: "12", bodrumKat: "2", katAlani: "480", daireSayisi: "48" });
   const [metin, setMetin] = React.useState("");
@@ -558,8 +579,12 @@ function AiMetraj({ onOnayla }: { onOnayla: (l: MetrajGirisi[]) => void }) {
             <label className="flex h-28 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed text-center text-sm font-semibold text-muted-foreground hover:border-primary hover:text-primary">
               <FileUp className="size-7" />
               {dosya ? dosya.name : "Proje dosyası ekle (isteğe bağlı)"}
-              <span className="px-4 text-xs font-normal">PDF pafta, metraj tablosu (Excel .xlsx / CSV) veya fotoğraf. En fazla 15 MB. DWG çizimleri PDF olarak kaydedip ekleyin.</span>
-              <input type="file" hidden accept=".pdf,.xlsx,.csv,.txt,.png,.jpg,.jpeg,.webp,.heic" onChange={(e) => { setDosya(e.target.files?.[0] ?? null); e.target.value = ""; }} />
+              <span className="px-4 text-xs font-normal">PDF pafta, metraj tablosu (Excel .xlsx / CSV) veya fotoğraf. En fazla 50 MB. DWG/DXF seçerseniz çizimden metraj açılır.</span>
+              <input type="file" hidden accept=".pdf,.xlsx,.csv,.txt,.png,.jpg,.jpeg,.webp,.heic,.dwg,.dxf" onChange={(e) => {
+                const f = e.target.files?.[0] ?? null;
+                e.target.value = "";
+                if (f && /\.(dwg|dxf)$/i.test(f.name)) onCizim(f); else setDosya(f);
+              }} />
             </label>
             {dosya && <Button variant="link" className="h-auto p-0 text-muted-foreground" onClick={() => setDosya(null)}><X />Dosyayı kaldır</Button>}
             <Button size="xl" className="w-full" disabled={!hazir || calisiyor} onClick={baslat}><Sparkles className="size-5" />Metraj önerisi çıkar</Button>

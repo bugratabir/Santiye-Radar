@@ -9,16 +9,17 @@
  */
 import { METRAJ_KALEMLERI, SERBEST_KALEM, type AiOnerisi, type YapiBilgisi } from "@/lib/metraj";
 import { xlsxMetne } from "@/lib/ai/xlsx-metin";
+import { ANAHTAR_YOK, GEMINI_MODEL as MODEL, geminiAnahtari, geminiDosyaSil, geminiDosyaYukle, geminiJson, hataYaniti as hata } from "@/lib/ai/gemini-sunucu";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const MODEL = process.env.GEMINI_MODEL?.trim() || "gemini-flash-latest";
-const AZAMI_DOSYA = 15 * 1024 * 1024; // Gemini satır içi istek sınırı ~20 MB (base64 ile büyür)
+/** PDF için Gemini'nin kendi sınırı 50 MB. */
+const AZAMI_DOSYA = 50 * 1024 * 1024;
+/** Bunun üstündeki PDF/görseller Gemini Files API ile yüklenir (satır içi istek sınırı ~20 MB, base64 ile büyür). */
+const SATIR_ICI_SINIR = 14 * 1024 * 1024;
 const AZAMI_METIN = 8_000;
 
-type Hata = { hata: string; kod: string };
-const hata = (durum: number, kod: string, mesaj: string) => Response.json({ hata: mesaj, kod } satisfies Hata, { status: durum });
 
 const GORSEL = new Set(["image/png", "image/jpeg", "image/webp", "image/heic", "image/heif"]);
 
@@ -99,30 +100,12 @@ function formMetni(b: Partial<YapiBilgisi>) {
   ].join("\n");
 }
 
-function gemiHatasi(durum: number, govde: string): Response {
-  const g = govde.toLowerCase();
-  if (g.includes("api_key_invalid") || g.includes("api key not valid"))
-    return hata(401, "anahtar-gecersiz", "Gemini API anahtarı geçersiz. .env.local dosyasındaki GEMINI_API_KEY değerini kontrol edip sunucuyu yeniden başlatın.");
-  if (durum === 429)
-    return hata(429, "kota", "Gemini kullanım kotası doldu veya çok sık istek gönderildi. Bir dakika bekleyip tekrar deneyin.");
-  if (durum === 403)
-    return hata(403, "yetki", "Bu API anahtarının Gemini'yi kullanma izni yok. Google AI Studio'da anahtarın etkin olduğunu kontrol edin.");
-  if (durum === 404)
-    return hata(502, "model", `Gemini modeli bulunamadı (${MODEL}). .env.local içindeki GEMINI_MODEL değerini kaldırın veya geçerli bir model adı yazın.`);
-  if (durum === 400 && g.includes("location"))
-    return hata(400, "bolge", "Gemini API bulunduğunuz bölgede bu anahtarla kullanılamıyor.");
-  if (durum >= 500)
-    return hata(502, "servis", "Gemini şu anda yanıt vermiyor. Birkaç dakika sonra tekrar deneyin.");
-  return hata(502, "gemini", `Gemini isteği reddetti (kod ${durum}). Dosyayı veya metni sadeleştirip tekrar deneyin.`);
-}
-
 const sayi = (v: unknown) => (typeof v === "number" ? v : typeof v === "string" ? Number(v.replace(",", ".")) : NaN);
 const kisalt = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 
 export async function POST(istek: Request) {
-  const anahtar = process.env.GEMINI_API_KEY?.trim();
-  if (!anahtar)
-    return hata(503, "anahtar-yok", "Gemini API anahtarı bulunamadı. Proje klasöründeki .env.local dosyasına GEMINI_API_KEY=... satırını ekleyip npm run dev'i durdurup yeniden başlatın.");
+  const anahtar = geminiAnahtari();
+  if (!anahtar) return ANAHTAR_YOK();
 
   let form: FormData;
   try {
@@ -140,16 +123,27 @@ export async function POST(istek: Request) {
   const dosya = dosyaAlan instanceof File && dosyaAlan.size > 0 ? dosyaAlan : null;
 
   const parcalar: Record<string, unknown>[] = [];
+  let yuklenen: string | null = null;
   let girdi = `FORM BİLGİLERİ:\n${formMetni(bilgi)}`;
   if (metin) girdi += `\n\nKULLANICININ AÇIKLAMASI:\n${metin}`;
 
   if (dosya) {
-    if (dosya.size > AZAMI_DOSYA) return hata(413, "dosya-buyuk", "Dosya çok büyük (en fazla 15 MB). PDF'i bölerek veya sıkıştırarak yükleyin.");
+    if (dosya.size > AZAMI_DOSYA) return hata(413, "dosya-buyuk", "Dosya çok büyük (en fazla 50 MB). PDF'i bölerek yükleyin. AutoCAD çizimi ise DWG'nin kendisini \"Çizimden metraj\" ile yükleyin.");
     const tur = dosyaTuru(dosya);
-    if (!tur) return hata(415, "dosya-turu", "Bu dosya türü AI'ya gönderilemiyor. PDF, fotoğraf (JPG/PNG), Excel (.xlsx) veya CSV yükleyin. DWG/DXF çizimleri PDF olarak kaydedip yükleyebilirsiniz.");
+    if (!tur) return hata(415, "dosya-turu", /\.(dwg|dxf)$/i.test(dosya.name)
+      ? "DWG/DXF çizimleri burada değil, \"Çizimden (DWG)\" bölümünde okunur."
+      : "Bu dosya türü AI'ya gönderilemiyor. PDF, fotoğraf (JPG/PNG), Excel (.xlsx) veya CSV yükleyin.");
     const veri = new Uint8Array(await dosya.arrayBuffer());
     if (tur === "pdf" || tur === "gorsel") {
-      parcalar.push({ inlineData: { mimeType: tur === "pdf" ? "application/pdf" : gorselMime(dosya), data: Buffer.from(veri).toString("base64") } });
+      const mime = tur === "pdf" ? "application/pdf" : gorselMime(dosya);
+      if (veri.byteLength > SATIR_ICI_SINIR) {
+        const y = await geminiDosyaYukle(anahtar, veri, mime, dosya.name);
+        if (!y.ok) return y.yanit;
+        yuklenen = y.veri.ad;
+        parcalar.push({ fileData: { mimeType: mime, fileUri: y.veri.uri } });
+      } else {
+        parcalar.push({ inlineData: { mimeType: mime, data: Buffer.from(veri).toString("base64") } });
+      }
       girdi += `\n\nEKLİ DOSYA: ${dosya.name} (ekte). Miktarları öncelikle bu dosyadan çıkar.`;
     } else {
       let icerik = "";
@@ -164,42 +158,10 @@ export async function POST(istek: Request) {
   }
   parcalar.unshift({ text: girdi });
 
-  let cevap: Response;
-  try {
-    cevap = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": anahtar },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SISTEM }] },
-        contents: [{ role: "user", parts: parcalar }],
-        generationConfig: { responseMimeType: "application/json", responseSchema: SEMA, temperature: 0.2 },
-      }),
-      signal: AbortSignal.timeout(55_000),
-    });
-  } catch (e) {
-    const zaman = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
-    return hata(504, zaman ? "zaman-asimi" : "baglanti", zaman
-      ? "Gemini 55 saniye içinde yanıt vermedi. Daha küçük bir dosyayla tekrar deneyin."
-      : "Gemini'ye bağlanılamadı. İnternet bağlantınızı kontrol edin.");
-  }
-
-  if (!cevap.ok) return gemiHatasi(cevap.status, await cevap.text().catch(() => ""));
-
-  type GeminiCevabi = { candidates?: { finishReason?: string; content?: { parts?: { text?: string }[] } }[]; promptFeedback?: { blockReason?: string } };
-  const veri = (await cevap.json().catch(() => ({}))) as GeminiCevabi;
-  if (veri.promptFeedback?.blockReason)
-    return hata(422, "engellendi", "Gemini bu içeriği işlemeyi reddetti. Metni veya dosyayı değiştirip tekrar deneyin.");
-  const aday = veri.candidates?.[0];
-  const ham = aday?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
-
-  let cozulen: { oneriler?: unknown[]; uyarilar?: unknown[]; ozet?: unknown };
-  try {
-    cozulen = JSON.parse(ham);
-  } catch {
-    return hata(502, "cevap", aday?.finishReason === "MAX_TOKENS"
-      ? "Gemini'nin cevabı çok uzun olduğu için yarıda kesildi. Dosyayı bölerek tekrar deneyin."
-      : "Gemini'nin cevabı anlaşılamadı. Tekrar deneyin.");
-  }
+  const sonuc = await geminiJson<{ oneriler?: unknown[]; uyarilar?: unknown[]; ozet?: unknown }>({ anahtar, sistem: SISTEM, parcalar, sema: SEMA });
+  if (yuklenen) void geminiDosyaSil(anahtar, yuklenen);
+  if (!sonuc.ok) return sonuc.yanit;
+  const cozulen = sonuc.veri;
 
   const gecerli = new Set(METRAJ_KALEMLERI.map((k) => k.id));
   const oneriler: AiOnerisi[] = [];
