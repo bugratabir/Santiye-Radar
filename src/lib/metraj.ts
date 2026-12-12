@@ -197,7 +197,11 @@ export type YapiBilgisi = {
   daireSayisi: number;
 };
 
-export type AiOnerisi = { id: string; kalemId: string; yer: string; oneri: number; gerekce: string; guven: "yuksek" | "orta" | "dusuk" };
+export type AiOnerisi = {
+  id: string; kalemId: string; yer: string; oneri: number; gerekce: string; guven: "yuksek" | "orta" | "dusuk";
+  /** Yalnızca serbest kalemde (katalogda olmayan iş) */
+  ozelAd?: string; ozelBirim?: string;
+};
 
 /**
  * PROTOTİP: Gerçek AI bağlanana kadar, girilen yapı bilgilerinden kaba sektör
