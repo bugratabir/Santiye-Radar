@@ -25,6 +25,11 @@ npm run onizleme   # tek klasörlük tarayıcı önizlemesi üretir (dist-onizle
 | `src/lib/metraj.ts` | **Metraj motoru**: adet × en × boy × yükseklik, kalem toplamları, fiyat kartıyla tutar, CSV şablonu |
 | `src/lib/ai/metraj-ai.ts` | AI metraj önerisinin tarayıcı tarafı: `/api/ai/metraj`'a istek atar |
 | `src/app/api/ai/metraj/route.ts` | **Gemini bağlantısı (sunucu)**: anahtar yalnızca burada okunur; AI kalem ve miktar önerir, fiyat görmez |
+| `src/app/api/cizim/oku/route.ts` | **DWG/DXF okuma (sunucu)**: LibreDWG (WebAssembly) ile çizimi okur, katman özetini döner |
+| `src/lib/cizim/olcum.ts` | **Çizim ölçüm motoru**: katman bazında çizgi uzunluğu, kapalı alan, dik dörtgen (kolon) ölçüleri, blok sayısı, tarama alanı. AI kullanmaz |
+| `src/lib/cizim/eslestirme.ts` | Katman → kalem eşleştirme, birim tahmini, miktar = ölçü × yükseklik × kat (saf JS) |
+| `src/app/api/ai/cizim/route.ts` | Gemini'ye yalnızca katman özetini (birkaç KB) gönderir, eşleştirme ve yorum alır |
+| `src/lib/ai/gemini-sunucu.ts` | Ortak Gemini çağrısı, Türkçe hata mesajları, büyük PDF'ler için Files API |
 | `src/lib/ai/xlsx-metin.ts` | Excel (.xlsx) dosyasını Gemini için metne çevirir, kaydedilmemiş formülleri saf JS ile hesaplar |
 | `src/lib/uygulama.tsx` | Rol, fiyat kartı ve raporlar için geçici durum; rol bazlı ekran yetkileri |
 | `src/lib/ornek-veri.ts` | Örnek şantiyeler, fiyatlar, raporlar, uyarılar |
@@ -56,3 +61,21 @@ Anahtar yalnızca sunucuda (`src/app/api/ai/metraj/route.ts`) okunur, tarayıcı
 Gemini yalnızca kalem ve miktar önerir; fiyat kartınız AI'ya gönderilmez, tutarlar saf JavaScript ile hesaplanır.
 Model varsayılan olarak `gemini-flash-latest`; değiştirmek için `.env.local`'a `GEMINI_MODEL=...` yazın.
 Statik önizlemede (`npm run onizleme`) sunucu olmadığı için AI çalışmaz; ekranda bunu söyleyen bir mesaj çıkar.
+
+## Çizimden metraj (DWG / DXF)
+
+Metraj → AI metraj → **AutoCAD çizimi (DWG)**. DWG dosyası olduğu gibi yüklenir, DXF'ye çevirmek gerekmez.
+
+1. Çizim sunucuda LibreDWG ile okunur (en fazla 150 MB). Her katmanın ölçüleri kodla, kesin hesaplanır.
+2. KOLON, DUVAR, DÖŞEME, PERDE, KİRİŞ, TEMEL gibi katmanlar adından tanınır; "AI ile eşleştir" tüm listeyi Gemini'ye yorumlatır.
+   Gemini'ye çizim değil, yalnızca katman özeti gider (birkaç KB): hızlı ve ucuz.
+3. Kullanıcı birimi (mm/cm/m), kat yüksekliğini ve planın kaç katta tekrar ettiğini onaylar. Miktar ve tutarı uygulama hesaplar.
+
+Lisans notu: LibreDWG GPL-3.0 lisanslıdır. Yalnızca sunucuda çalıştırılır, tarayıcıya gönderilmez; SaaS olarak sunmak bu yüzden
+kaynak kodunu açmayı gerektirmez. Uygulamayı müşterinin kendi sunucusuna kurulacak şekilde satarsanız ODA (Open Design Alliance)
+gibi ücretli bir DWG kütüphanesine geçmek gerekir; okuma kısmı `src/app/api/cizim/oku/route.ts` içinde tek yerdedir.
+
+Vercel'e yüklerken: Vercel istek gövdesini 4,5 MB ile sınırlar. Canlıya çıkarken büyük çizimler önce Supabase Storage'a yüklenip
+sunucu oradan okuyacak (sonraki aşama). Bilgisayarınızda `npm run dev` ile sınır 150 MB'tır.
+
+PDF sınırı 50 MB: 14 MB'tan büyük PDF ve fotoğraflar Gemini Files API ile gönderilir.

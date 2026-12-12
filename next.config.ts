@@ -4,6 +4,8 @@ import type { NextConfig } from "next";
 const isPreview = process.env.ONIZLEME === "1";
 
 const nextConfig: NextConfig = {
+  // DWG/DXF okuyucu (WebAssembly) paketlenmeden node_modules'tan yüklenir; .wasm dosyasını kendisi bulur.
+  serverExternalPackages: ["@mlightcad/libredwg-web"],
   ...(isPreview ? { output: "export" as const, images: { unoptimized: true } } : {}),
 };
 
