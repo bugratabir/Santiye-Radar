@@ -240,8 +240,10 @@ function yaziTemizle(t: unknown): string {
  * ("ZEMİN KAT KALIP PLANI"), kalınlıklar ("d=12cm"), kotlar ("+3.88"), donatılar ("12Ø16 l=425"),
  * mahal adları. Ölçü rakamları gibi tek başına anlamsız sayılar atılır.
  */
-const ETIKET = /^[A-ZÇĞİÖŞÜ]{1,3}\s?-?\d{1,4}[a-z]?\s*\(\s*\d+([.,]\d+)?\s*[/xX×]\s*\d+/;
+const ETIKET = /^[A-ZÇĞİÖŞÜ]{1,3}\s?-?\d{1,4}[a-z]?\s*\(?\s*\d+([.,]\d+)?\s*[/xX×]\s*\d+/;
 const BASLIK = /(KAT|PLAN|KES[İI]T|G[ÖO]R[ÜU]N[ÜU][ŞS]|DETAY|TEMEL|RADYE|KUYU|KAZIK|ANKRAJ|[İI]KSA|MERD[İI]VEN|[ÇC]ATI|BODRUM|ZEM[İI]N|NORMAL|TABLO|APL[İI]KASYON|KALIP|PERDE|KOLON|K[İI]R[İI][ŞS]|D[ÖO][ŞS]EME|KAZI|DOLGU|YALITIM|DUVAR)/i;
+// Kesit altındaki yalın ölçü yazısı: "35/60", "(30x50)"
+const KESIT_OLCUSU = /^\(?\s*\d{2,3}\s*[/xX×]\s*\d{2,4}\s*\)?$/;
 const KALINLIK = /(^|[^a-z])[dhb]\s*=\s*\d/i;
 const KOT = /^[+±-]?\s?\d{1,3}[.,]\d{2}$/;
 const DONATI = /\d+\s*Ø\s*\d+|Ø\s?\d+\s*\/\s*\d+/;
@@ -252,12 +254,12 @@ export function metinleriSec(m: CizimOzeti["metinler"]): CizimOzeti["metinler"] 
   for (const x of m) {
     const t = x.t;
     if (t.length < 2) continue;
-    if (ETIKET.test(t) || (BASLIK.test(t) && t.length <= 70) || KALINLIK.test(t)) kova[0].push(x);
+    if (ETIKET.test(t) || KESIT_OLCUSU.test(t) || (BASLIK.test(t) && t.length <= 70) || KALINLIK.test(t)) kova[0].push(x);
     else if (KOT.test(t) || MAHAL.test(t)) kova[1].push(x);
     else if (DONATI.test(t)) kova[2].push(x);
     else if (/[A-Za-zÇĞİÖŞÜçğıöşü]{2}/.test(t) && t.length <= 60) kova[3].push(x);
   }
-  return [...kova[0].slice(0, 900), ...kova[1].slice(0, 500), ...kova[2].slice(0, 300), ...kova[3].slice(0, 300)];
+  return [...kova[0].slice(0, 900), ...kova[1].slice(0, 500), ...kova[2].slice(0, 1000), ...kova[3].slice(0, 300)];
 }
 
 // ---------------- Ana fonksiyon ----------------
