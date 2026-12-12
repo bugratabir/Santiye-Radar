@@ -121,7 +121,7 @@ export async function POST(istek: Request) {
   const anahtar = geminiAnahtari();
   if (!anahtar) return ANAHTAR_YOK();
 
-  let govde: { cizimler?: GelenCizim[]; not?: string };
+  let govde: { cizimler?: GelenCizim[]; not?: string; parcalar?: unknown };
   try {
     govde = await istek.json();
   } catch {
@@ -160,16 +160,26 @@ export async function POST(istek: Request) {
       sistem,
       parcalar: [{ text: `${metin}${not ? `\n\nKULLANICININ NOTU:\n${not}` : ""}` }],
       sema: semaYap(p.kalemler),
-      zamanAsimiMs: 280_000,
+      zamanAsimiMs: 290_000,
       azamiCikti: 32_000,
     });
     console.info(`[proje-metraj] ${p.ad}: ${r.ok ? "tamam" : "başarısız"} (${Math.round((Date.now() - t0) / 1000)} sn)`);
     return { p, r };
   };
   // Ücretsiz katman dakikada ~5 istek: 4 parça 1,5 sn arayla başlar; 429 gelirse geminiJson bekleyip dener.
-  const sonuclar = await Promise.all(PARCALAR.map((p, i) => new Promise<void>((ok) => setTimeout(ok, i * 1500)).then(() => calistir(p))));
+  // "Eksikleri tamamla": yalnızca istenen parçalar çalışır
+  const istenen = Array.isArray(govde.parcalar) ? new Set(govde.parcalar.map(String)) : null;
+  const calisacak = istenen ? PARCALAR.filter((p) => istenen.has(p.ad)) : PARCALAR;
+  if (!calisacak.length) return hataYaniti(400, "parca", "Tamamlanacak kalem grubu bulunamadı. Metrajı yeniden çıkarın.");
+  const sonuclar = await Promise.all(calisacak.map((p, i) => new Promise<void>((ok) => setTimeout(ok, i * 1500)).then(() => calistir(p))));
 
   const basarili = sonuclar.filter((x) => x.r.ok);
+  // Başarısız parçaların asıl sebebi (kota, bağlantı vb.) kullanıcıya aynen gösterilir
+  const sebepler = new Map<string, string>();
+  for (const x of sonuclar) if (!x.r.ok) {
+    const j = (await x.r.yanit.clone().json().catch(() => ({}))) as { hata?: string };
+    sebepler.set(x.p.ad, j.hata ?? "Gemini cevap vermedi.");
+  }
   if (!basarili.length) return (sonuclar[0].r as { ok: false; yanit: Response }).yanit;
   const parcaVeri = (x: (typeof sonuclar)[number]) => (x.r.ok ? x.r.veri : {}) as Ham;
   const sonuc = {
@@ -184,7 +194,7 @@ export async function POST(istek: Request) {
     },
   };
   const ekUyarilar = [
-    ...sonuclar.filter((x) => !x.r.ok).map((x) => `"${x.p.ad}" kalemleri bu sefer alınamadı (Gemini cevap vermedi). Tekrar çalıştırırsanız tamamlanır.`),
+    ...sonuclar.filter((x) => !x.r.ok).map((x) => `"${x.p.ad}" kalemleri alınamadı: ${sebepler.get(x.p.ad)} "Eksikleri tamamla" ile yalnızca bu grup tekrar çalıştırılır.`),
     ...basarili.filter((x) => x.r.ok && x.r.kesik).map((x) => `"${x.p.ad}" cevabı yarıda kesildi; bazı kalemler eksik olabilir.`),
   ];
 
@@ -224,5 +234,6 @@ export async function POST(istek: Request) {
     uyarilar: [...ekUyarilar, ...sonuc.veri.uyarilar.map((u) => kisalt(u, 300)).filter(Boolean).slice(0, 12)],
     ozet: kisalt(sonuc.veri.ozet, 800),
     model: GEMINI_MODEL,
+    eksikParcalar: sonuclar.filter((x) => !x.r.ok).map((x) => x.p.ad),
   });
 }

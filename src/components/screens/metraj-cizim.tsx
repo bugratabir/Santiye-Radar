@@ -232,16 +232,31 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
     return () => window.clearInterval(z);
   }, [durum]);
 
-  const baslat = async () => {
+  const baslat = async (tamamla = false) => {
     iptal.current?.abort();
     const ctrl = new AbortController();
     iptal.current = ctrl;
     setDurum("calisiyor"); setGecen(0); setHata(null);
     try {
       const paket = projeAiPaketi(cizimler.map((c) => ({ ozet: c.ozet!, ayar: c.ayar })));
-      const c = await projeMetrajiIste(paket, not, ctrl.signal);
-      setCevap(c);
-      setSatirlar(c.kalemler.map((k, i) => ({ ...k, id: `pk${Date.now().toString(36)}${i}`, secili: true })));
+      const eksik = tamamla && cevap ? cevap.eksikParcalar : undefined;
+      const c = await projeMetrajiIste(paket, not, ctrl.signal, eksik);
+      const yeniSatirlar = c.kalemler.map((k, i) => ({ ...k, id: `pk${Date.now().toString(36)}${i}`, secili: true }));
+      if (eksik && cevap) {
+        // Önceki sonuca ekle: eksik grupların eski uyarılarını kaldır, yenilerini koy
+        const eskiUyarilar = cevap.uyarilar.filter((u) => !eksik.some((p) => u.startsWith(`"${p}"`)));
+        setCevap({
+          ...cevap,
+          katlar: cevap.katlar.length ? cevap.katlar : c.katlar,
+          uyarilar: [...c.uyarilar, ...eskiUyarilar],
+          ozet: [cevap.ozet, c.ozet].filter(Boolean).join(" "),
+          eksikParcalar: c.eksikParcalar,
+        });
+        setSatirlar((s) => [...s, ...yeniSatirlar]);
+      } else {
+        setCevap(c);
+        setSatirlar(yeniSatirlar);
+      }
     } catch (e) {
       if (!ctrl.signal.aborted) setHata(e instanceof CizimHatasi ? e.message : "Beklenmeyen bir hata oluştu. Tekrar deneyin.");
     } finally {
@@ -276,7 +291,7 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
             <Label htmlFor="pm-not">AI için not (isteğe bağlı)</Label>
             <Input id="pm-not" value={not} onChange={(e) => setNot(e.target.value)} placeholder="Örn: Çatı ahşap, bahçe duvarı yok, 2 bodrum + zemin + 3 normal kat" />
           </div>
-          <Button size="xl" onClick={baslat} disabled={durum === "calisiyor" || bekleniyor}>
+          <Button size="xl" onClick={() => baslat()} disabled={durum === "calisiyor" || bekleniyor}>
             {durum === "calisiyor" ? <Loader2 className="size-5 animate-spin" /> : <Sparkles className="size-5" />}
             {durum === "calisiyor" ? `İnceleniyor… ${sure}` : cevap ? "Yeniden çıkar" : "Proje metrajını çıkar"}
           </Button>
@@ -286,6 +301,12 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
           <div className="space-y-2 rounded-lg bg-muted p-3 text-sm">
             <p>AI kat başlıklarını, kotları, eleman etiketlerini ve katman ölçülerini inceliyor. Büyük projelerde 1-3 dakika sürer; sayfadan ayrılmayın.</p>
             <Progress value={Math.min(95, (gecen / 150) * 100)} />
+          </div>
+        )}
+        {cevap && cevap.eksikParcalar.length > 0 && durum !== "calisiyor" && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+            <span>Alınamayan gruplar: {cevap.eksikParcalar.join(", ")}. Diğer kalemler korunur, yalnızca bunlar tekrar istenir.</span>
+            <Button variant="outline" onClick={() => baslat(true)}><RotateCcw />Eksikleri tamamla</Button>
           </div>
         )}
         {hata && (
