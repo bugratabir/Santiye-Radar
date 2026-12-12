@@ -4,14 +4,12 @@
  * Aşama 1'de tıklanabilir yer tutucu ekranlardır; veriler örnektir.
  */
 import * as React from "react";
-import { CheckCircle2, FileUp, Loader2, ArrowRight } from "lucide-react";
 import { EkranBasligi, GRUP_ADLARI, MODULLER } from "@/components/shell/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { NativeSelect } from "@/components/ui/select";
 import { AppLink, EKRAN_YETKI, useDurum } from "@/lib/uygulama";
-import { fmtKurus, fmtMilyon, fmtSayi, fmtTL, planHesapla, type PlanSatiri } from "@/lib/hesap";
+import { fmtKurus, fmtMilyon, fmtSayi, fmtTL } from "@/lib/hesap";
 import { SANTIYELER, santiyeBul } from "@/lib/ornek-veri";
 import { cn } from "@/lib/utils";
 import { OrnekVeriNotu } from "./ortak";
@@ -161,108 +159,5 @@ export function KasaEkrani() {
   );
 }
 
-// ---------------- AI Metraj ----------------
-type MetrajKalemi = { grup: string; ad: string; miktar: number; birim: string; kaynak: string; guven: "yuksek" | "orta" | "dusuk"; kalemId?: string };
-const METRAJ_ORNEK: MetrajKalemi[] = [
-  { grup: "Betonarme", ad: "Temel betonu (radye)", miktar: 412.5, birim: "m³", kaynak: "S-01 Temel planı", guven: "yuksek", kalemId: "beton-c30" },
-  { grup: "Betonarme", ad: "Kolon ve perde betonu", miktar: 286.2, birim: "m³", kaynak: "S-02…S-13 Kat kalıp planları", guven: "yuksek", kalemId: "beton-c30" },
-  { grup: "Betonarme", ad: "Kiriş ve döşeme betonu", miktar: 1148.0, birim: "m³", kaynak: "S-02…S-13", guven: "yuksek", kalemId: "beton-c30" },
-  { grup: "Betonarme", ad: "Kalıp (tüm elemanlar)", miktar: 9820, birim: "m²", kaynak: "S-02…S-13", guven: "orta", kalemId: "kalip-isc" },
-  { grup: "Donatı", ad: "Ø8–Ø12 donatı", miktar: 61.4, birim: "ton", kaynak: "Donatı açılımları", guven: "orta", kalemId: "demir" },
-  { grup: "Donatı", ad: "Ø14–Ø32 donatı", miktar: 118.7, birim: "ton", kaynak: "Donatı açılımları", guven: "orta", kalemId: "demir" },
-  { grup: "Duvar", ad: "13,5'luk tuğla duvar", miktar: 6340, birim: "m²", kaynak: "M-02…M-13 Mimari kat planları", guven: "yuksek", kalemId: "duvar-isc" },
-  { grup: "İnce işler", ad: "İç sıva", miktar: 15210, birim: "m²", kaynak: "Mimari planlar (duvar × 2 yüz − boşluk)", guven: "orta", kalemId: "siva-isc" },
-  { grup: "İnce işler", ad: "Seramik kaplama (ıslak hacim)", miktar: 2180, birim: "m²", kaynak: "M-14 Islak hacim detayı", guven: "dusuk" },
-];
-
-export function MetrajEkrani() {
-  const { fiyatlar } = useDurum();
-  const [asama, setAsama] = React.useState(-1);
-  const [dosya, setDosya] = React.useState<string | null>(null);
-  const ADIMLAR = ["Paftalar okunuyor", "Katlar ve yapı elemanları tanınıyor", "Kalem kalem metraj hesaplanıyor"];
-  const basla = (ad: string) => {
-    setDosya(ad);
-    setAsama(0);
-    [1, 2, 3].forEach((n) => window.setTimeout(() => setAsama(n), n * 900));
-  };
-  const satirlar: PlanSatiri[] = METRAJ_ORNEK.filter((m) => m.kalemId).map((m, i) => ({ id: "mt" + i, tip: "metraj", kalemId: m.kalemId!, miktar: m.miktar }));
-  const ozet = planHesapla(satirlar, fiyatlar);
-  const gruplar = Array.from(new Set(METRAJ_ORNEK.map((m) => m.grup)));
-
-  return (
-    <>
-      <EkranBasligi baslik="AI ile metraj çıkarma" aciklama="Projeyi yükleyin, metraj kalem kalem çıksın. Mühendis onayıyla plana aktarın." />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:items-start">
-        <div className="space-y-4">
-          <Card>
-            <CardContent className="space-y-3">
-              <div className="space-y-2">
-                <span className="text-sm font-semibold">Şantiye</span>
-                <NativeSelect defaultValue="s1" aria-label="Şantiye">{SANTIYELER.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}</NativeSelect>
-              </div>
-              <label className="flex h-36 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed text-center text-sm font-semibold text-muted-foreground hover:border-primary hover:text-primary">
-                <FileUp className="size-8" />
-                {dosya ?? "Proje dosyasını seçin"}
-                <span className="px-4 text-xs font-normal">DWG, DXF, IFC (BIM) veya PDF paftalar</span>
-                <input type="file" hidden accept=".dwg,.dxf,.ifc,.pdf" onChange={(e) => e.target.files?.[0] && basla(e.target.files[0].name)} />
-              </label>
-              <Button variant="link" className="h-auto p-0" onClick={() => basla("kartal-b-blok-statik-mimari.dwg")}>Örnek projeyle dene</Button>
-              {asama >= 0 && (
-                <ol className="space-y-2 text-sm">
-                  {ADIMLAR.map((a, i) => (
-                    <li key={a} className="flex items-center gap-2">
-                      {asama > i ? <CheckCircle2 className="size-5 text-success" /> : asama === i ? <Loader2 className="size-5 animate-spin text-primary" /> : <span className="size-5 rounded-full border-2" />}
-                      <span className={asama > i ? "" : "text-muted-foreground"}>{a}</span>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader><CardTitle>Nasıl çalışacak?</CardTitle></CardHeader>
-            <CardContent className="space-y-2 text-sm text-muted-foreground">
-              <p><span className="font-semibold text-foreground">DWG / IFC:</span> Çizimdeki katmanlar ve yapı elemanları okunur, alan ve hacimler geometriden hesaplanır. En güvenilir yol budur.</p>
-              <p><span className="font-semibold text-foreground">PDF pafta:</span> Görüntüden ölçek ve ölçüler okunur. Daha yaklaşık sonuç verir, düşük güvenli kalemler işaretlenir.</p>
-              <p>Hesaplanan metraj birim fiyat kartınızla çarpılır. Son kontrol her zaman mühendistedir.</p>
-            </CardContent>
-          </Card>
-        </div>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Çıkarılan metraj</CardTitle>
-            <CardDescription>{asama >= 3 ? `${METRAJ_ORNEK.length} kalem · fiyatlı kalemlerin tutarı ${fmtMilyon(ozet.genelToplamKurus / 100)}` : "Proje yüklenince burada listelenir"}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {asama < 3 ? (
-              <div className="grid h-48 place-items-center rounded-lg bg-muted text-sm text-muted-foreground">{asama >= 0 ? "Hesaplanıyor…" : "Henüz proje yüklenmedi"}</div>
-            ) : (
-              <div className="space-y-4">
-                {gruplar.map((g) => (
-                  <div key={g}>
-                    <div className="mb-1 text-sm font-semibold text-muted-foreground">{g}</div>
-                    <ul className="divide-y rounded-lg border">
-                      {METRAJ_ORNEK.filter((m) => m.grup === g).map((m) => (
-                        <li key={m.ad} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-sm">
-                          <div className="min-w-0 flex-1"><div className="font-medium">{m.ad}</div><div className="text-xs text-muted-foreground">Kaynak: {m.kaynak}</div></div>
-                          <Badge variant={m.guven === "yuksek" ? "success" : m.guven === "orta" ? "warning" : "danger"}>{m.guven === "yuksek" ? "Yüksek güven" : m.guven === "orta" ? "Kontrol et" : "Düşük güven"}</Badge>
-                          <span className="w-28 text-right font-semibold tabular whitespace-nowrap">{fmtSayi(m.miktar)} {m.birim}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <Button asChild size="lg"><AppLink to="plan">Gelecek ay planına aktar <ArrowRight /></AppLink></Button>
-                  <Button size="lg" variant="outline">Excel olarak al</Button>
-                </div>
-                <p className="text-xs text-muted-foreground">Prototip: örnek sonuçtur. Gerçek okuma ayrı bir aşamada geliştirilecek.</p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-    </>
-  );
-}
+// ---------------- Metraj (manuel + AI) ----------------
+export { MetrajEkrani } from "./metraj";

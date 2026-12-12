@@ -109,7 +109,9 @@ export function DurumSaglayici({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     setRolS(oku<Rol>("sr-rol", "patron"));
-    setFiyatlarS(oku<BirimFiyat[]>("sr-fiyatlar", BIRIM_FIYATLAR));
+    // Kayıtlı kart eskiyse, sonradan eklenen örnek kalemler (boya, seramik, kazı…) eksik kalmasın
+    const kayitli = oku<BirimFiyat[]>("sr-fiyatlar", BIRIM_FIYATLAR);
+    setFiyatlarS([...kayitli, ...BIRIM_FIYATLAR.filter((f) => !kayitli.some((k) => k.id === f.id))]);
   }, []);
 
   const deger = React.useMemo<Durum>(
