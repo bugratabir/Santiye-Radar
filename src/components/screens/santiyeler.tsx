@@ -189,7 +189,7 @@ function SantiyeEklePenceresi({ acik, onKapat }: { acik: boolean; onKapat: () =>
             {bedelTuru === "kesif" && (
               <div className="rounded-lg border border-dashed border-primary/50 bg-card p-3">
                 <p className="text-sm">Keşif yapmadınız mı? Proje dosyasını yükleyin, AI birkaç dakikada metraj ve keşif çıkarsın.</p>
-                <Button type="button" variant="koyu" className="mt-2 w-full" onClick={() => { onKapat(); git("metraj"); }}><Sparkles />AI ile metraj / keşif hesapla</Button>
+                <Button type="button" variant="koyu" className="mt-2 w-full" onClick={() => { onKapat(); try { window.sessionStorage.setItem("sr-metraj-sekme", "ai"); } catch { /* yoksay */ } git("metraj"); }}><Sparkles />AI ile metraj / keşif hesapla</Button>
               </div>
             )}
           </fieldset>

@@ -69,10 +69,13 @@ export const BIRIM_FIYATLAR: BirimFiyat[] = [
   { id: "demir", ad: "İnşaat Demiri (Ø8–Ø32)", kategori: "malzeme", birim: "ton", fiyat: 31800, fireOrani: 5, guncelleme: "2026-10-27" },
   { id: "tugla", ad: "Yatay Delikli Tuğla 13,5'luk", kategori: "malzeme", birim: "adet", fiyat: 9.4, fireOrani: 7, guncelleme: "2026-11-18" },
   { id: "cimento", ad: "Çimento (50 kg torba)", kategori: "malzeme", birim: "torba", fiyat: 295, fireOrani: 2, guncelleme: "2026-11-18" },
+  { id: "seramik", ad: "Seramik Kaplama (malzeme + işçilik)", kategori: "malzeme", birim: "m²", fiyat: 1150, fireOrani: 8, guncelleme: "2026-11-25" },
   { id: "duvar-isc", ad: "Duvar Örme İşçiliği", kategori: "iscilik", birim: "m²", fiyat: 480, fireOrani: 0, guncelleme: "2026-11-25" },
   { id: "kalip-isc", ad: "Kalıp İşçiliği", kategori: "iscilik", birim: "m²", fiyat: 560, fireOrani: 0, guncelleme: "2026-11-25" },
   { id: "demir-isc", ad: "Demir Bağlama İşçiliği", kategori: "iscilik", birim: "ton", fiyat: 7200, fireOrani: 0, guncelleme: "2026-11-25" },
   { id: "siva-isc", ad: "İç Sıva İşçiliği", kategori: "iscilik", birim: "m²", fiyat: 390, fireOrani: 0, guncelleme: "2026-11-25" },
+  { id: "boya-isc", ad: "İç Boya (malzeme + işçilik)", kategori: "iscilik", birim: "m²", fiyat: 165, fireOrani: 0, guncelleme: "2026-11-25" },
+  { id: "kazi", ad: "Makineli Kazı ve Nakliye", kategori: "iscilik", birim: "m³", fiyat: 420, fireOrani: 0, guncelleme: "2026-11-20" },
   { id: "yevmiye", ad: "Ortalama İşçi Yevmiyesi", kategori: "iscilik", birim: "gün", fiyat: 2400, fireOrani: 0, guncelleme: "2026-12-01" },
   { id: "usta-yevmiye", ad: "Usta Yevmiyesi", kategori: "iscilik", birim: "gün", fiyat: 3600, fireOrani: 0, guncelleme: "2026-12-01" },
 ];

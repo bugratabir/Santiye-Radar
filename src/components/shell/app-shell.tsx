@@ -15,7 +15,7 @@ export const MODULLER: Oge[] = [
   { ekran: "panel", ad: "Ana Panel", kisa: "Panel", ikon: LayoutDashboard, grup: "ana" },
   { ekran: "rapor", ad: "Rapor Gir", ikon: SquarePen, grup: "ana" },
   { ekran: "plan", ad: "Gelecek Ay Planı", kisa: "Plan", ikon: CalendarRange, grup: "ana" },
-  { ekran: "metraj", ad: "AI Metraj", kisa: "Metraj", ikon: Ruler, grup: "ana" },
+  { ekran: "metraj", ad: "Metraj", ikon: Ruler, grup: "ana" },
   { ekran: "santiyeler", ad: "Şantiyeler", ikon: Building2, grup: "saha" },
   { ekran: "isprogrami", ad: "İş Programı", kisa: "Program", ikon: ChartGantt, grup: "saha" },
   { ekran: "raporlar", ad: "Saha Raporları", kisa: "Raporlar", ikon: ClipboardList, grup: "saha" },
