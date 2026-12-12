@@ -31,7 +31,9 @@ export function birimTahmini(o: CizimOzeti): { kod: BirimKodu; dosyadaki: BirimK
   const boy = o.kapsam ? Math.max(o.kapsam.genislik, o.kapsam.yukseklik) : 0;
   const makul = (k: BirimKodu) => boy === 0 || (boy * birimMetre(k) >= 2 && boy * birimMetre(k) <= 3000);
   if (dosyadaki && makul(dosyadaki)) return { kod: dosyadaki, dosyadaki, neden: "Çizim dosyasındaki birim ayarından alındı." };
-  const kod: BirimKodu = boy < 1000 ? "m" : boy < 15000 ? "cm" : "mm";
+  // Birim yazmıyorsa: Türkiye'de mimari ve statik projeler çoğunlukla santimetre çizilir.
+  // Çok paftalı çizimlerde toplam genişlik yanıltıcı olduğundan yalnızca uç durumlarda başka birim seçilir.
+  const kod: BirimKodu = boy > 0 && boy < 300 ? "m" : boy > 400_000 ? "mm" : "cm";
   return {
     kod,
     dosyadaki,
@@ -121,7 +123,8 @@ const KURALLAR: Kural[] = [
   { desen: /kiris|beam/, kalemId: "beton-c30", olcu: alanVeyaTarama, carpan: () => "0,50", yer: "Kirişler" },
   { desen: /radye|temel|found|footing/, kalemId: "beton-c30", olcu: alanVeyaTarama, carpan: () => "0,60", yer: "Temel" },
   { desen: /doseme|dosem|slab|plak/, kalemId: "beton-c30", olcu: alanVeyaTarama, carpan: () => "0,12", yer: "Döşeme" },
-  { desen: /duvar|wall|tugla|gazbeton|bims|briket/, kalemId: "duvar", olcu: (k) => (k.uzunluk > 0 ? "uzunluk" : "cevre"), carpan: (a) => a.katYuksekligi, cift: true, yer: "Duvarlar" },
+  { desen: /gazbeton|ytong/, kalemId: "gazbeton", olcu: (k) => (k.uzunluk > 0 ? "uzunluk" : "cevre"), carpan: (a) => a.katYuksekligi, cift: true, yer: "Gazbeton duvarlar" },
+  { desen: /duvar|wall|tugla|bims|briket/, kalemId: "duvar", olcu: (k) => (k.uzunluk > 0 ? "uzunluk" : "cevre"), carpan: (a) => a.katYuksekligi, cift: true, yer: "Duvarlar" },
   { desen: /seramik|fayans|tile|islak/, kalemId: "seramik", olcu: alanVeyaTarama, carpan: () => "", yer: "Islak hacimler" },
   { desen: /siva|plaster/, kalemId: "siva", olcu: alanVeyaTarama, carpan: () => "", yer: "Sıva" },
 ];
@@ -221,3 +224,67 @@ export function aiOzeti(o: CizimOzeti, a: CizimAyari) {
 }
 
 export const KATALOG_KALEMLERI = METRAJ_KALEMLERI;
+
+// ---------------- Proje metrajı (çoklu çizim, AI) ----------------
+export type CizimTuru = "mimari" | "statik" | "geoteknik" | "diger";
+export function cizimTuruTahmini(ad: string): CizimTuru {
+  const n = normal(ad);
+  if (/statik|betonarme|kalip|struct/.test(n)) return "statik";
+  if (/geotek|iksa|zemin etud|ankraj|kazik/.test(n)) return "geoteknik";
+  if (/mimari|mimar|arch|vaziyet|kat plan/.test(n)) return "mimari";
+  return "diger";
+}
+
+/**
+ * Proje metrajı için AI'ya gidecek paket: her çizimin katman özeti ve seçilmiş yazıları,
+ * metre cinsinden konumlarıyla ("x;y;katman;metin"). Çizim dosyası gönderilmez.
+ */
+export function projeAiPaketi(cizimler: { ozet: CizimOzeti; ayar: CizimAyari }[]) {
+  return cizimler.map(({ ozet, ayar }) => {
+    const m = birimMetre(ayar.birim);
+    const temel = aiOzeti(ozet, ayar);
+    // Annotasyon olmayan katmanlardaki dik dörtgenler (kolon/perde kesitleri) konumlarıyla
+    const sekiller = (ozet.sekiller ?? [])
+      .filter((x) => !/yazi|text|olcu|dim|aks|axis|pafta|antet|frame|cerceve|tablo|table|tefri|mobilya|tarama|hatch/.test(normal(x.k)))
+      .filter((x) => x.a * m >= 0.08 && x.b * m <= 15)
+      .slice(0, 1500)
+      .map((x) => `${y(x.x * m, 1)};${y(x.y * m, 1)};${x.k};${y(x.a * m * 100, 1)}x${y(x.b * m * 100, 1)}`)
+      .join("\n");
+    const yazilar = [...ozet.metinler]
+      .sort((a, b) => b.y - a.y || a.x - b.x)
+      .map((x) => `${y(x.x * m, 1)};${y(x.y * m, 1)};${x.k};${x.t.replace(/[\n;]/g, " ")}`)
+      .join("\n");
+    return {
+      dosya: ozet.dosyaAdi,
+      tur: cizimTuruTahmini(ozet.dosyaAdi),
+      birim: ayar.birim,
+      boyutM: temel.cizimBoyutuM,
+      katmanlar: temel.katmanlar.slice(0, 70),
+      yazilar,
+      sekiller,
+    };
+  });
+}
+
+export type AiKalemSatiri = { aciklama: string; adet: number; en: number; boy: number; yukseklik: number };
+export type AiProjeKalemi = {
+  kalemId: string; ozelAd?: string; birim?: string; yer: string; kaynak: string;
+  satirlar: AiKalemSatiri[]; gerekce: string; guven: "yuksek" | "orta" | "dusuk";
+};
+
+/** AI'nın ölçü satırlarını metraj girişine çevirir. Çarpım lib/metraj.ts'te yapılır (0 = boş). */
+export function projeKalemiGirisi(k: AiProjeKalemi, id: string): MetrajGirisi {
+  const deger = (n: number) => (n > 0 ? sayiMetni(n) : "");
+  return {
+    id,
+    kalemId: k.kalemId,
+    yer: k.yer,
+    mod: "olcu",
+    miktar: "",
+    kaynak: "ai",
+    olculer: k.satirlar.map((s, i) => ({
+      id: `${id}-${i}`, aciklama: s.aciklama, adet: deger(s.adet), en: deger(s.en), boy: deger(s.boy), yukseklik: deger(s.yukseklik),
+    })),
+    ...(k.kalemId === SERBEST_KALEM ? { ozelAd: k.ozelAd || "Adsız kalem", ozelBirim: k.birim || "birim", ozelFiyat: "" } : {}),
+  };
+}

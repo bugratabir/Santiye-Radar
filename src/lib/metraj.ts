@@ -26,15 +26,41 @@ export type MetrajKalemTanimi = {
 export const SERBEST_KALEM = "serbest";
 
 export const METRAJ_KALEMLERI: MetrajKalemTanimi[] = [
-  { id: "kazi", ad: "Temel kazısı", grup: "Toprak işleri", birim: "m³", fiyatlar: [{ fiyatId: "kazi", carpan: 1 }], ipucu: "Taban alanı × kazı derinliği" },
+  // Toprak ve iksa
+  { id: "kazi", ad: "Temel kazısı", grup: "Toprak ve iksa", birim: "m³", fiyatlar: [{ fiyatId: "kazi", carpan: 1 }], ipucu: "Taban alanı × kazı derinliği" },
+  { id: "dolgu", ad: "Geri dolgu", grup: "Toprak ve iksa", birim: "m³", fiyatlar: [{ fiyatId: "dolgu", carpan: 1 }], ipucu: "Perde arkası boşluk: çevre × genişlik × yükseklik" },
+  { id: "kuyu-temel", ad: "Kuyu temel / keson kazık", grup: "Toprak ve iksa", birim: "m³", fiyatlar: [{ fiyatId: "kuyu-temel", carpan: 1 }], ipucu: "Adet × kesit alanı × derinlik" },
+  { id: "ankraj", ad: "Öngermeli ankraj", grup: "Toprak ve iksa", birim: "m", fiyatlar: [{ fiyatId: "ankraj", carpan: 1 }], ipucu: "Adet × ankraj boyu" },
+  { id: "puskurtme", ad: "Püskürtme beton (iksa)", grup: "Toprak ve iksa", birim: "m²", fiyatlar: [{ fiyatId: "puskurtme", carpan: 1 }], ipucu: "İksa duvarı uzunluğu × derinlik" },
+  // Betonarme
+  { id: "grobeton", ad: "Grobeton (C16)", grup: "Betonarme", birim: "m³", fiyatlar: [{ fiyatId: "beton-c16", carpan: 1 }], ipucu: "Temel alanı × 10 cm" },
   { id: "beton-c30", ad: "Betonarme betonu (C30)", grup: "Betonarme", birim: "m³", fiyatlar: [{ fiyatId: "beton-c30", carpan: 1 }], ipucu: "Kolon, perde: en × boy × net yükseklik · Döşeme: alan × kalınlık" },
   { id: "beton-c25", ad: "Betonarme betonu (C25)", grup: "Betonarme", birim: "m³", fiyatlar: [{ fiyatId: "beton-c25", carpan: 1 }], ipucu: "En × boy × yükseklik" },
   { id: "kalip", ad: "Kalıp", grup: "Betonarme", birim: "m²", fiyatlar: [{ fiyatId: "kalip-isc", carpan: 1 }], ipucu: "Betonla temas eden yüzey alanı" },
   { id: "demir", ad: "Donatı (inşaat demiri)", grup: "Betonarme", birim: "ton", fiyatlar: [{ fiyatId: "demir", carpan: 1 }, { fiyatId: "demir-isc", carpan: 1, not: "bağlama işçiliği" }], olcuYok: true, ipucu: "Donatı açılımındaki toplam tonajı yazın" },
+  // Yalıtım ve çatı
+  { id: "su-yalitim", ad: "Temel su yalıtımı", grup: "Yalıtım ve çatı", birim: "m²", fiyatlar: [{ fiyatId: "su-yalitim", carpan: 1 }], ipucu: "Radye alt yüzü + perde dış yüzü" },
+  { id: "mantolama", ad: "Dış cephe ısı yalıtımı (mantolama)", grup: "Yalıtım ve çatı", birim: "m²", fiyatlar: [{ fiyatId: "mantolama", carpan: 1 }], ipucu: "Cephe uzunluğu × bina yüksekliği − pencereler" },
+  { id: "cati", ad: "Çatı (konstrüksiyon + örtü)", grup: "Yalıtım ve çatı", birim: "m²", fiyatlar: [{ fiyatId: "cati", carpan: 1 }], ipucu: "Çatı plan alanı × eğim katsayısı (~1,1)" },
+  // Duvar
   { id: "duvar", ad: "Tuğla duvar (13,5'luk)", grup: "Duvar", birim: "m²", fiyatlar: [{ fiyatId: "duvar-isc", carpan: 1 }, { fiyatId: "tugla", carpan: 33, not: "33 adet/m²" }], ipucu: "Boy × yükseklik, kapı ve pencere boşlukları düşülür" },
+  { id: "gazbeton", ad: "Gazbeton duvar (20 cm)", grup: "Duvar", birim: "m²", fiyatlar: [{ fiyatId: "gazbeton", carpan: 1 }], ipucu: "Boy × yükseklik, boşluklar düşülür" },
+  // İnce işler
   { id: "siva", ad: "İç sıva", grup: "İnce işler", birim: "m²", fiyatlar: [{ fiyatId: "siva-isc", carpan: 1 }, { fiyatId: "cimento", carpan: 0.15, not: "0,15 torba/m²" }], ipucu: "Duvarın iki yüzü, boşluklar düşülür" },
-  { id: "boya", ad: "İç boya", grup: "İnce işler", birim: "m²", fiyatlar: [{ fiyatId: "boya-isc", carpan: 1 }], ipucu: "Sıvalı duvar + tavan alanı" },
+  { id: "dis-siva", ad: "Dış sıva", grup: "İnce işler", birim: "m²", fiyatlar: [{ fiyatId: "dis-siva", carpan: 1 }], ipucu: "Cephe alanı − pencereler" },
+  { id: "sap", ad: "Şap", grup: "İnce işler", birim: "m²", fiyatlar: [{ fiyatId: "sap", carpan: 1 }], ipucu: "Net zemin alanı" },
   { id: "seramik", ad: "Seramik kaplama", grup: "İnce işler", birim: "m²", fiyatlar: [{ fiyatId: "seramik", carpan: 1 }], ipucu: "Islak hacim zemin ve duvarları" },
+  { id: "parke", ad: "Laminat parke", grup: "İnce işler", birim: "m²", fiyatlar: [{ fiyatId: "parke", carpan: 1 }], ipucu: "Oda ve salon net alanları" },
+  { id: "boya", ad: "İç boya", grup: "İnce işler", birim: "m²", fiyatlar: [{ fiyatId: "boya-isc", carpan: 1 }], ipucu: "Sıvalı duvar + tavan alanı" },
+  { id: "dis-boya", ad: "Dış cephe boyası", grup: "İnce işler", birim: "m²", fiyatlar: [{ fiyatId: "dis-boya", carpan: 1 }], ipucu: "Cephe alanı − pencereler" },
+  { id: "asma-tavan", ad: "Alçıpan asma tavan", grup: "İnce işler", birim: "m²", fiyatlar: [{ fiyatId: "asma-tavan", carpan: 1 }], ipucu: "Asma tavan yapılacak oda alanları" },
+  { id: "mermer", ad: "Mermer kaplama (merdiven, denizlik)", grup: "İnce işler", birim: "m²", fiyatlar: [{ fiyatId: "mermer", carpan: 1 }], ipucu: "Basamak sayısı × genişlik × (rıht + basamak)" },
+  // Doğrama
+  { id: "ic-kapi", ad: "İç kapı", grup: "Doğrama ve tesisat", birim: "adet", fiyatlar: [{ fiyatId: "ic-kapi", carpan: 1 }], ipucu: "Plandaki iç kapı sayısı" },
+  { id: "celik-kapi", ad: "Çelik daire kapısı", grup: "Doğrama ve tesisat", birim: "adet", fiyatlar: [{ fiyatId: "celik-kapi", carpan: 1 }], ipucu: "Daire sayısı" },
+  { id: "pencere", ad: "PVC pencere", grup: "Doğrama ve tesisat", birim: "m²", fiyatlar: [{ fiyatId: "pencere", carpan: 1 }], ipucu: "Adet × en × boy" },
+  { id: "korkuluk", ad: "Korkuluk", grup: "Doğrama ve tesisat", birim: "m", fiyatlar: [{ fiyatId: "korkuluk", carpan: 1 }], ipucu: "Balkon ve merdiven korkuluk boyu" },
+  { id: "vitrifiye", ad: "Vitrifiye takımı", grup: "Doğrama ve tesisat", birim: "adet", fiyatlar: [{ fiyatId: "vitrifiye", carpan: 1 }], ipucu: "Banyo + WC sayısı" },
   { id: SERBEST_KALEM, ad: "Listede olmayan kalem", grup: "Diğer", birim: "", fiyatlar: [] },
 ];
 

@@ -28,6 +28,8 @@ npm run onizleme   # tek klasörlük tarayıcı önizlemesi üretir (dist-onizle
 | `src/app/api/cizim/oku/route.ts` | **DWG/DXF okuma (sunucu)**: LibreDWG (WebAssembly) ile çizimi okur, katman özetini döner |
 | `src/lib/cizim/olcum.ts` | **Çizim ölçüm motoru**: katman bazında çizgi uzunluğu, kapalı alan, dik dörtgen (kolon) ölçüleri, blok sayısı, tarama alanı. AI kullanmaz |
 | `src/lib/cizim/eslestirme.ts` | Katman → kalem eşleştirme, birim tahmini, miktar = ölçü × yükseklik × kat (saf JS) |
+| `src/app/api/ai/proje-metraj/route.ts` | Çoklu çizimden proje metrajı: AI ölçü satırları önerir, metraj tariflerini uygular |
+| `src/lib/cizim/tarifler.ts`, `tarif-deposu.ts` | Tüm müşterilere ortak metraj tarifleri ve deposu |
 | `src/app/api/ai/cizim/route.ts` | Gemini'ye yalnızca katman özetini (birkaç KB) gönderir, eşleştirme ve yorum alır |
 | `src/lib/ai/gemini-sunucu.ts` | Ortak Gemini çağrısı, Türkçe hata mesajları, büyük PDF'ler için Files API |
 | `src/lib/ai/xlsx-metin.ts` | Excel (.xlsx) dosyasını Gemini için metne çevirir, kaydedilmemiş formülleri saf JS ile hesaplar |
@@ -64,12 +66,17 @@ Statik önizlemede (`npm run onizleme`) sunucu olmadığı için AI çalışmaz;
 
 ## Çizimden metraj (DWG / DXF)
 
-Metraj → AI metraj → **AutoCAD çizimi (DWG)**. DWG dosyası olduğu gibi yüklenir, DXF'ye çevirmek gerekmez.
+Metraj → AI metraj → **AutoCAD çizimleri (DWG)**. Mimari, statik ve geoteknik DWG'ler birlikte seçilir, çevirmeye gerek yok.
 
-1. Çizim sunucuda LibreDWG ile okunur (en fazla 150 MB). Her katmanın ölçüleri kodla, kesin hesaplanır.
-2. KOLON, DUVAR, DÖŞEME, PERDE, KİRİŞ, TEMEL gibi katmanlar adından tanınır; "AI ile eşleştir" tüm listeyi Gemini'ye yorumlatır.
-   Gemini'ye çizim değil, yalnızca katman özeti gider (birkaç KB): hızlı ve ucuz.
-3. Kullanıcı birimi (mm/cm/m), kat yüksekliğini ve planın kaç katta tekrar ettiğini onaylar. Miktar ve tutarı uygulama hesaplar.
+1. Her çizim sunucuda LibreDWG ile okunur (dosya başına en fazla 150 MB): katman ölçüleri kodla kesin hesaplanır; kat başlıkları,
+   kotlar, eleman etiketleri ("S101 (35/60)", "P118 (30/471)", "K101 (30/40)"), kalınlıklar ("d=12cm") ve kolon/perde
+   kesitlerinin konumları toplanır.
+2. **Proje metrajı:** bu özet (çizimin kendisi değil, ~150 KB metin) Gemini'ye gider. AI katları bulur ve her kalem için ölçü satırları
+   yazar (adet × en × boy × yükseklik). Çarpımı ve tutarı uygulama yapar. 1-3 dakika sürer.
+3. **Metraj tarifleri** (`/yonetim/metraj-tarifleri`): her kalemin nasıl ölçüleceğini anlatan, TÜM müşterilere ortak yönergeler.
+   AI'ya her seferinde talimat olarak eklenir; projeye özel sayı içermez. Şimdilik `veri/metraj-tarifleri.json`, Supabase'de
+   `metraj_tarifleri` tablosu olacak (şema `src/lib/cizim/tarifler.ts` içinde).
+4. Gelişmiş: tek bir kat planı çiziminde "Katman katman" ile katmanları kalemlere elle eşleme.
 
 Lisans notu: LibreDWG GPL-3.0 lisanslıdır. Yalnızca sunucuda çalıştırılır, tarayıcıya gönderilmez; SaaS olarak sunmak bu yüzden
 kaynak kodunu açmayı gerektirmez. Uygulamayı müşterinin kendi sunucusuna kurulacak şekilde satarsanız ODA (Open Design Alliance)

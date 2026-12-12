@@ -222,15 +222,42 @@ function taramaAlani(yollar: TaramaYolu[]): number {
 function yaziTemizle(t: unknown): string {
   if (typeof t !== "string") return "";
   return t
-    .replace(/\\[Pp]/g, " ")
-    .replace(/\\[A-Za-z][^;\\{}]*;/g, "")
-    .replace(/\\[LlOoKk]/g, "")
     .replace(/\\U\+([0-9A-Fa-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/\\P/g, " ")
+    .replace(/\\[A-OQ-Za-z][^;\\{}]*;/g, "")
+    .replace(/\\[LlOoKk]/g, "")
     .replace(/%%[cC]/g, "Ø").replace(/%%[dD]/g, "°").replace(/%%[pP]/g, "±")
-    .replace(/[{}]/g, "")
+    .replace(/[{}ÿ]/g, "")
+    .replace(/ƒ/g, "Ø") // Türk statik programlarının yazı tipinde ƒ, çap (Ø) işaretidir
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 80);
+}
+
+// ---------------- Yazı seçimi ----------------
+/**
+ * Metraj için anlamlı yazıları seçer: eleman etiketleri ("S101 (35/60)"), başlıklar
+ * ("ZEMİN KAT KALIP PLANI"), kalınlıklar ("d=12cm"), kotlar ("+3.88"), donatılar ("12Ø16 l=425"),
+ * mahal adları. Ölçü rakamları gibi tek başına anlamsız sayılar atılır.
+ */
+const ETIKET = /^[A-ZÇĞİÖŞÜ]{1,3}\s?-?\d{1,4}[a-z]?\s*\(\s*\d+([.,]\d+)?\s*[/xX×]\s*\d+/;
+const BASLIK = /(KAT|PLAN|KES[İI]T|G[ÖO]R[ÜU]N[ÜU][ŞS]|DETAY|TEMEL|RADYE|KUYU|KAZIK|ANKRAJ|[İI]KSA|MERD[İI]VEN|[ÇC]ATI|BODRUM|ZEM[İI]N|NORMAL|TABLO|APL[İI]KASYON|KALIP|PERDE|KOLON|K[İI]R[İI][ŞS]|D[ÖO][ŞS]EME|KAZI|DOLGU|YALITIM|DUVAR)/i;
+const KALINLIK = /(^|[^a-z])[dhb]\s*=\s*\d/i;
+const KOT = /^[+±-]?\s?\d{1,3}[.,]\d{2}$/;
+const DONATI = /\d+\s*Ø\s*\d+|Ø\s?\d+\s*\/\s*\d+/;
+const MAHAL = /m²|m2\b|SALON|OTURMA|YATAK|ODA\b|BANYO|\bWC\b|MUTFAK|ANTRE|HOL\b|BALKON|TERAS|DEPO|KAZAN|SI[ĞG]INAK|OTOPARK|D[ÜU]KKAN|OF[İI]S|KOR[İI]DOR|EBEVEYN|GİYİNME|ÇAMAŞIR|K[İI]LER|AS[ÖO]NS[ÖO]R/i;
+
+export function metinleriSec(m: CizimOzeti["metinler"]): CizimOzeti["metinler"] {
+  const kova: CizimOzeti["metinler"][] = [[], [], [], []];
+  for (const x of m) {
+    const t = x.t;
+    if (t.length < 2) continue;
+    if (ETIKET.test(t) || (BASLIK.test(t) && t.length <= 70) || KALINLIK.test(t)) kova[0].push(x);
+    else if (KOT.test(t) || MAHAL.test(t)) kova[1].push(x);
+    else if (DONATI.test(t)) kova[2].push(x);
+    else if (/[A-Za-zÇĞİÖŞÜçğıöşü]{2}/.test(t) && t.length <= 60) kova[3].push(x);
+  }
+  return [...kova[0].slice(0, 900), ...kova[1].slice(0, 500), ...kova[2].slice(0, 300), ...kova[3].slice(0, 300)];
 }
 
 // ---------------- Ana fonksiyon ----------------
@@ -247,6 +274,16 @@ export function cizimiOlc(db: CizimVeritabani, dosyaAdi: string, tur: "dwg" | "d
   // Kapsam için nokta örnekleri (aykırı uçları atmak için yüzdelik kullanılır)
   const xs: number[] = [], ys: number[] = [];
   const noktaEkle = (p: P | null) => { if (p && xs.length < 200_000) { xs.push(p.x); ys.push(p.y); } };
+  const sekiller: CizimOzeti["sekiller"] = [];
+  const metinler: CizimOzeti["metinler"] = [];
+  const metinGordum = new Set<string>();
+  const metinEkle = (t: string, k: string, p: P | null) => {
+    if (!t || !p || metinler.length >= 20_000) return;
+    const a = `${t}|${Math.round(p.x)}|${Math.round(p.y)}`;
+    if (metinGordum.has(a)) return;
+    metinGordum.add(a);
+    metinler.push({ t, k, x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 });
+  };
 
   /** Bir nesne listesini (model alanı veya blok içi) katman toplamlarına işler. */
   function isle(varliklar: Varlik[], hedef: (katman: string) => Toplam, ust: boolean, derinlik: number) {
@@ -276,7 +313,13 @@ export function cizimiOlc(db: CizimVeritabani, dosyaAdi: string, tur: "dwg" | "d
           if (kapali && o.alan > 0) {
             tt.kapaliAdet++; tt.kapaliAlan += o.alan; tt.kapaliCevre += o.uzunluk;
             const d = dikdortgenMi(k);
-            if (d) tt.dikEkle(d[0], d[1]);
+            if (d) {
+              tt.dikEkle(d[0], d[1]);
+              if (ust && sekiller.length < 5000) {
+                const cx = k.slice(0, 4).reduce((t, v) => t + v.x, 0) / 4, cy = k.slice(0, 4).reduce((t, v) => t + v.y, 0) / 4;
+                sekiller.push({ k: katman, x: yuvarla(cx), y: yuvarla(cy), a: yuvarla(Math.min(d[0], d[1])), b: yuvarla(Math.max(d[0], d[1])) });
+              }
+            }
           } else tt.uzunluk += o.uzunluk;
           if (ust) { noktaEkle(k[0]); noktaEkle(k[Math.floor(k.length / 2)]); }
           break;
@@ -335,6 +378,7 @@ export function cizimiOlc(db: CizimVeritabani, dosyaAdi: string, tur: "dwg" | "d
           const y = yaziTemizle(e.text);
           const tt = t(); tt.varlik++;
           if (ust && y && tt.yazi.size < 25) tt.yazi.add(y);
+          if (ust && y) metinEkle(y, katman, nokta(e.type === "MTEXT" ? e.insertionPoint : e.startPoint));
           break;
         }
         case "INSERT": {
@@ -348,6 +392,7 @@ export function cizimiOlc(db: CizimVeritabani, dosyaAdi: string, tur: "dwg" | "d
           for (const a of (e.attribs as Varlik[] | undefined) ?? []) {
             const y = yaziTemizle(a.text);
             if (ust && y && tt.yazi.size < 25) tt.yazi.add(y);
+            if (ust && y) metinEkle(y, katman, nokta(a.startPoint) ?? nokta(e.insertionPoint));
           }
           if (derinlik >= 8) { notlar.add("Çok derin iç içe bloklar tam açılamadı."); break; }
           const bo = blokOlc(ad, derinlik + 1);
@@ -437,6 +482,8 @@ export function cizimiOlc(db: CizimVeritabani, dosyaAdi: string, tur: "dwg" | "d
     varlikSayisi: ozet.reduce((t, k) => t + k.varlik, 0),
     kapsam,
     katmanlar: ozet,
+    metinler: metinleriSec(metinler),
+    sekiller,
     notlar: [...notlar],
     sureMs: Date.now() - t0,
   };

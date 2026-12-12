@@ -21,7 +21,7 @@ const OLCULER = ["alan", "uzunluk", "cevre", "tarama", "adet"];
 const SISTEM = `Sen Türkiye'de çalışan deneyimli bir metraj mühendisisin. Sana bir AutoCAD çiziminin (mimari veya statik plan) KATMAN ÖZETİ veriliyor. Ölçüler kod tarafından kesin hesaplandı ve metre cinsindendir. Görevin her katmanın metraja nasıl gireceğini önermek.
 
 Her katman için:
-- kalemId: aşağıdaki katalogdan bir id, katalogda yoksa "${SERBEST_KALEM}" (ozelAd ve birim yaz), metraja girmeyecekse "" (boş). Yazı, ölçü, aks, mobilya, tefriş, pafta/antet, tarama deseni, kot gibi katmanlar metraja GİRMEZ.
+- kalemId: aşağıdaki katalogdan bir id, katalogda yoksa "${SERBEST_KALEM}" (ozelAd ve birim yaz), metraja girmeyecekse "yok". Yazı, ölçü, aks, mobilya, tefriş, pafta/antet, tarama deseni, kot gibi katmanlar metraja GİRMEZ.
 ${KATALOG}
 - olcu: hangi ölçü kullanılacak: "alan" (kapalı şekil alanı, m²), "uzunluk" (açık çizgi uzunluğu, m), "cevre" (kapalı şekil çevresi, m), "tarama" (tarama alanı, m²), "adet" (blok veya şekil sayısı). Katmanda hangi ölçü doluysa onu seç.
 - carpan: m³ kalemlerde alan × KALINLIK/YÜKSEKLİK (m) için çarpan; m² duvar kaleminde uzunluk × duvar YÜKSEKLİĞİ (m). Gerekmiyorsa 0 yaz. Kolon ve perdede kat yüksekliğini, döşemede yazılarda geçen kalınlığı (ör. "d=12" → 0,12), yoksa makul değeri kullan.
@@ -46,7 +46,7 @@ const SEMA = {
         type: "OBJECT",
         properties: {
           katman: { type: "STRING" },
-          kalemId: { type: "STRING", enum: ["", ...METRAJ_KALEMLERI.map((k) => k.id)] },
+          kalemId: { type: "STRING", enum: ["yok", ...METRAJ_KALEMLERI.map((k) => k.id)] },
           ozelAd: { type: "STRING" },
           birim: { type: "STRING" },
           olcu: { type: "STRING", enum: OLCULER },
@@ -101,7 +101,7 @@ export async function POST(istek: Request) {
     if (!o || typeof o !== "object") continue;
     const r = o as Record<string, unknown>;
     const katman = String(r.katman ?? "");
-    const kalemId = String(r.kalemId ?? "");
+    const kalemId = r.kalemId === "yok" ? "" : String(r.kalemId ?? "");
     if (!katmanlar.has(katman) || !gecerli.has(kalemId)) continue;
     const olcu = OLCULER.includes(String(r.olcu)) ? String(r.olcu) : "alan";
     const carpan = typeof r.carpan === "number" && Number.isFinite(r.carpan) && r.carpan > 0 && r.carpan < 100 ? r.carpan : 0;

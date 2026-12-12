@@ -4,7 +4,7 @@
  *  - aiEslestir: yalnızca katman özetini /api/ai/cizim'e gönderir, eşleştirme önerisi alır.
  */
 import type { CizimOzeti } from "./tipler";
-import type { OlcuTuru } from "./eslestirme";
+import type { AiProjeKalemi, OlcuTuru } from "./eslestirme";
 
 export class CizimHatasi extends Error {
   kod: string;
@@ -63,4 +63,32 @@ export async function aiEslestir(ozet: unknown, not: string, sinyal?: AbortSigna
   if (cevap.status === 404 || cevap.status === 405) throw new CizimHatasi(SERVIS_YOK, "servis-yok");
   if (!cevap.ok || !veri || veri.hata) throw new CizimHatasi(veri?.hata ?? `Beklenmeyen bir hata oluştu (kod ${cevap.status}).`, veri?.kod ?? "bilinmiyor");
   return { eslesmeler: veri.eslesmeler ?? [], uyarilar: veri.uyarilar ?? [], ozet: veri.ozet ?? "", model: veri.model ?? "" };
+}
+
+export type ProjeMetrajiCevabi = {
+  katlar: { ad: string; altKot: number | null; ustKot: number | null; yukseklik: number }[];
+  kalemler: AiProjeKalemi[];
+  uyarilar: string[];
+  ozet: string;
+  model: string;
+};
+
+export async function projeMetrajiIste(cizimler: unknown[], not: string, sinyal?: AbortSignal): Promise<ProjeMetrajiCevabi> {
+  let cevap: Response;
+  try {
+    cevap = await fetch("/api/ai/proje-metraj", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cizimler, not }),
+      signal: sinyal,
+    });
+  } catch (e) {
+    if (sinyal?.aborted) throw new CizimHatasi("İptal edildi.", "iptal");
+    void e;
+    throw new CizimHatasi("Sunucuya ulaşılamadı. İnternet bağlantınızı ve npm run dev'in açık olduğunu kontrol edin.", "ag");
+  }
+  const veri = (await cevap.json().catch(() => null)) as (ProjeMetrajiCevabi & { hata?: string; kod?: string }) | null;
+  if (cevap.status === 404 || cevap.status === 405) throw new CizimHatasi(SERVIS_YOK, "servis-yok");
+  if (!cevap.ok || !veri || veri.hata) throw new CizimHatasi(veri?.hata ?? `Beklenmeyen bir hata oluştu (kod ${cevap.status}).`, veri?.kod ?? "bilinmiyor");
+  return { katlar: veri.katlar ?? [], kalemler: veri.kalemler ?? [], uyarilar: veri.uyarilar ?? [], ozet: veri.ozet ?? "", model: veri.model ?? "" };
 }

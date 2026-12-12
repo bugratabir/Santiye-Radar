@@ -1,15 +1,14 @@
 "use client";
 /**
  * Çizimden (DWG / DXF) metraj.
- *  1. Kullanıcı AutoCAD dosyasını olduğu gibi yükler (DWG'yi çevirmesi gerekmez).
- *  2. Sunucu çizimi okur, katman bazında KESİN ölçüleri çıkarır (/api/cizim/oku).
- *  3. Katmanlar kalemlere eşlenir: önce katman adından kural, istenirse AI önerisi
- *     (/api/ai/cizim; AI'ya yalnızca birkaç KB'lık özet gider).
- *  4. Miktar = ölçü × yükseklik/kalınlık × kat tekrarı; tutar = miktar × birim fiyat.
- *     İkisi de saf JS ile (lib/cizim/eslestirme.ts, lib/metraj.ts) hesaplanır.
+ *  1. Kullanıcı mimari, statik, geoteknik DWG'lerini birlikte yükler (çevirmesi gerekmez).
+ *  2. Sunucu her çizimi okur: katman bazında KESİN ölçüler + metraj için anlamlı yazılar (/api/cizim/oku).
+ *  3. Proje metrajı: AI tüm çizimlerin özetinden kalem kalem ÖLÇÜ SATIRLARI önerir (/api/ai/proje-metraj).
+ *  4. Gelişmiş: tek çizimde katmanları kalemlerle elle/AI ile eşleme (/api/ai/cizim).
+ *  Miktar (adet × en × boy × yükseklik) ve tutar her zaman saf JS ile (lib/metraj.ts) hesaplanır.
  */
 import * as React from "react";
-import { AlertTriangle, CheckCircle2, ChevronDown, FileUp, Layers, Loader2, RotateCcw, Sparkles, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, Download, FileUp, Layers, Loader2, RotateCcw, Sparkles, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,12 +18,14 @@ import { NativeSelect } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import { useDurum } from "@/lib/uygulama";
 import { fmtKurus, fmtMilyon, fmtSayi } from "@/lib/hesap";
-import { METRAJ_KALEMLERI, SERBEST_KALEM, girisMaliyeti, girisMiktari, metrajOzeti, type MetrajGirisi } from "@/lib/metraj";
 import {
-  BIRIMLER, OLCU_TURLERI, aiOzeti, birimMetre, birimTahmini, carpanEtiketi, eslesmeGirisi, kuralEslesmesi, olcuBirimi, sayiMetni, tabanDeger,
-  type BirimKodu, type CizimAyari, type Eslesme, type OlcuTuru,
+  METRAJ_KALEMLERI, SERBEST_KALEM, csvOlustur, dosyaIndir, girisAdi, girisBirimi, girisMaliyeti, girisMiktari, metrajOzeti, olcuMiktari, type MetrajGirisi,
+} from "@/lib/metraj";
+import {
+  BIRIMLER, OLCU_TURLERI, aiOzeti, birimMetre, birimTahmini, carpanEtiketi, cizimTuruTahmini, eslesmeGirisi, kuralEslesmesi, olcuBirimi,
+  projeAiPaketi, projeKalemiGirisi, sayiMetni, tabanDeger, type AiProjeKalemi, type BirimKodu, type CizimAyari, type Eslesme, type OlcuTuru,
 } from "@/lib/cizim/eslestirme";
-import { CizimHatasi, aiEslestir, cizimOku, type AiEslestirmeCevabi } from "@/lib/cizim/istemci";
+import { CizimHatasi, aiEslestir, cizimOku, projeMetrajiIste, type AiEslestirmeCevabi, type ProjeMetrajiCevabi } from "@/lib/cizim/istemci";
 import type { CizimOzeti, KatmanOzeti } from "@/lib/cizim/tipler";
 import { cn } from "@/lib/utils";
 
@@ -49,85 +50,359 @@ function katmanBilgisi(k: KatmanOzeti, b: number): string[] {
   return p;
 }
 
-export function CizimMetraj({ onOnayla, ilkDosya }: { onOnayla: (l: MetrajGirisi[]) => void; ilkDosya?: File | null }) {
-  const { fiyatlar } = useDurum();
-  const [ozet, setOzet] = React.useState<CizimOzeti | null>(null);
-  const [durum, setDurum] = React.useState<{ asama: "bos" | "yukleniyor" | "okunuyor" | "hazir"; oran: number; ad?: string }>({ asama: "bos", oran: 0 });
+// =====================================================================
+// ÇOKLU ÇİZİM: dosya listesi + proje metrajı (AI) + gelişmiş katman eşleştirme
+// =====================================================================
+type CizimDosyasi = {
+  id: string;
+  ad: string;
+  boyut: number;
+  dosya: File;
+  durum: "sirada" | "yukleniyor" | "okunuyor" | "hazir" | "hata";
+  oran: number;
+  hata?: string;
+  ozet?: CizimOzeti;
+  ayar: CizimAyari;
+  birimNedeni?: string;
+};
+
+const TUR_ADI: Record<ReturnType<typeof cizimTuruTahmini>, string> = { mimari: "Mimari", statik: "Statik", geoteknik: "Geoteknik", diger: "Çizim" };
+const mb = (b: number) => `${fmtSayi(Math.round((b / 1024 / 1024) * 10) / 10)} MB`;
+let dosyaSayac = 0;
+
+export function CizimMetraj({ onOnayla, ilkDosyalar }: { onOnayla: (l: MetrajGirisi[]) => void; ilkDosyalar?: File[] | null }) {
+  const [dosyalar, setDosyalar] = React.useState<CizimDosyasi[]>([]);
   const [hata, setHata] = React.useState<string | null>(null);
-  const [ayar, setAyar] = React.useState<CizimAyari>({ birim: "cm", katYuksekligi: "2,90", katTekrari: "1" });
-  const [birimNedeni, setBirimNedeni] = React.useState("");
-  const [eslesmeler, setEslesmeler] = React.useState<Record<string, Eslesme>>({});
+  const [gelismis, setGelismis] = React.useState<string | null>(null);
+  const guncelle = (id: string, d: Partial<CizimDosyasi>) => setDosyalar((l) => l.map((x) => (x.id === id ? { ...x, ...d } : x)));
+
+  /**
+   * Dosyaları sırayla sunucuya gönderir. Bilerek effect temizliğinde iptal edilmez:
+   * React geliştirme modunda (Strict Mode) bileşen bir kez söküp yeniden takılır; eski sürüm
+   * bu sırada isteği iptal ettiği için yükleme %0'da takılıyordu.
+   */
+  const ekle = React.useCallback(async (secilen: File[]) => {
+    setHata(null);
+    const uygun = secilen.filter((f) => /\.(dwg|dxf)$/i.test(f.name));
+    const reddedilen = secilen.filter((f) => !/\.(dwg|dxf)$/i.test(f.name));
+    if (reddedilen.length)
+      setHata(`${reddedilen.map((f) => f.name).join(", ")}: yalnızca .dwg ve .dxf okunur. PDF ve Excel'i "Proje bilgisi / PDF / Excel" bölümünden yükleyin.`);
+    const yeni: CizimDosyasi[] = uygun.map((f) => ({
+      id: `d${Date.now().toString(36)}${(dosyaSayac++).toString(36)}`, ad: f.name, boyut: f.size, dosya: f, durum: "sirada", oran: 0,
+      ayar: { birim: "cm", katYuksekligi: "2,90", katTekrari: "1" },
+    }));
+    if (!yeni.length) return;
+    setDosyalar((l) => [...l, ...yeni]);
+    for (const d of yeni) {
+      guncelle(d.id, { durum: "yukleniyor", oran: 0 });
+      try {
+        const ozet = await cizimOku(d.dosya, (oran) => guncelle(d.id, { oran }), () => guncelle(d.id, { durum: "okunuyor", oran: 1 }));
+        const t = birimTahmini(ozet);
+        guncelle(d.id, { durum: "hazir", ozet, ayar: { ...d.ayar, birim: t.kod }, birimNedeni: t.neden });
+      } catch (e) {
+        guncelle(d.id, { durum: "hata", hata: e instanceof CizimHatasi ? e.message : "Beklenmeyen bir hata oluştu." });
+      }
+    }
+  }, []);
+
+  // "Proje bilgisi" bölümündeki dosya seçiciden DWG gelirse bir kez işle (Strict Mode'da iki kez değil)
+  const islenen = React.useRef(new WeakSet<File[]>());
+  React.useEffect(() => {
+    if (ilkDosyalar?.length && !islenen.current.has(ilkDosyalar)) {
+      islenen.current.add(ilkDosyalar);
+      void ekle(ilkDosyalar);
+    }
+  }, [ilkDosyalar, ekle]);
+
+  const hazirlar = dosyalar.filter((d) => d.durum === "hazir" && d.ozet);
+  const calisiyor = dosyalar.some((d) => d.durum === "sirada" || d.durum === "yukleniyor" || d.durum === "okunuyor");
+  const gelismisDosya = dosyalar.find((d) => d.id === gelismis && d.ozet);
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-start">
+        <Card>
+          <CardHeader>
+            <CardTitle>AutoCAD çizimlerini yükleyin</CardTitle>
+            <CardDescription>Mimari, statik ve geoteknik DWG dosyalarını birlikte seçin. Çevirmenize gerek yok; hepsi birlikte incelenir.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <label
+              className="flex h-32 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed text-center text-sm font-semibold text-muted-foreground hover:border-primary hover:text-primary"
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => { e.preventDefault(); void ekle(Array.from(e.dataTransfer.files ?? [])); }}
+            >
+              <FileUp className="size-8" />
+              DWG / DXF dosyalarını seçin (birden fazla seçebilirsiniz)
+              <span className="px-4 text-xs font-normal">Ctrl ile birden çok dosya seçin veya sürükleyip bırakın · dosya başına en fazla 150 MB</span>
+              <input type="file" hidden multiple accept=".dwg,.dxf" onChange={(e) => { const l = Array.from(e.target.files ?? []); e.target.value = ""; void ekle(l); }} />
+            </label>
+            {hata && <p role="alert" className="flex gap-2 rounded-lg bg-destructive/10 p-2.5 text-sm text-destructive"><AlertTriangle className="mt-0.5 size-4 shrink-0" />{hata}</p>}
+            {dosyalar.length > 0 && (
+              <ul className="space-y-2">
+                {dosyalar.map((d) => (
+                  <li key={d.id} className="rounded-xl border bg-background/60 p-3 text-sm">
+                    <div className="flex items-start gap-2">
+                      {d.durum === "hazir" ? <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-success" />
+                        : d.durum === "hata" ? <AlertTriangle className="mt-0.5 size-5 shrink-0 text-destructive" />
+                        : <Loader2 className="mt-0.5 size-5 shrink-0 animate-spin text-primary" />}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold break-all">{d.ad}</span>
+                          <Badge variant="secondary">{TUR_ADI[cizimTuruTahmini(d.ad)]}</Badge>
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {mb(d.boyut)} ·{" "}
+                          {d.durum === "sirada" ? "sırada bekliyor"
+                            : d.durum === "yukleniyor" ? `yükleniyor %${Math.round(d.oran * 100)}`
+                            : d.durum === "okunuyor" ? "çizim okunuyor, ölçülüyor…"
+                            : d.durum === "hata" ? d.hata
+                            : `${fmtSayi(d.ozet!.varlikSayisi)} nesne · ${d.ozet!.katmanlar.length} katman · ${fmtSayi(d.ozet!.metinler.length)} yazı · ${fmtSayi(Math.round(d.ozet!.sureMs / 100) / 10)} sn`}
+                        </div>
+                      </div>
+                      <Button size="icon" variant="ghost" aria-label="Listeden çıkar" onClick={() => { setDosyalar((l) => l.filter((x) => x.id !== d.id)); if (gelismis === d.id) setGelismis(null); }}><X className="size-4" /></Button>
+                    </div>
+                    {(d.durum === "yukleniyor" || d.durum === "okunuyor") && <Progress className="mt-2" value={d.durum === "yukleniyor" ? d.oran * 90 : 95} />}
+                    {d.durum === "hazir" && d.ozet && (
+                      <div className="mt-2 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                        <div className="flex items-center gap-2">
+                          <span className="shrink-0 text-xs text-muted-foreground">Birim</span>
+                          <NativeSelect aria-label={`${d.ad} çizim birimi`} className="h-9 text-sm" value={d.ayar.birim} onChange={(e) => guncelle(d.id, { ayar: { ...d.ayar, birim: e.target.value as BirimKodu } })}>
+                            {BIRIMLER.map((x) => <option key={x.kod} value={x.kod}>{x.ad}</option>)}
+                          </NativeSelect>
+                        </div>
+                        <Button size="sm" variant="outline" onClick={() => setGelismis(gelismis === d.id ? null : d.id)}>
+                          <Layers />{gelismis === d.id ? "Katmanları gizle" : "Katman katman"}
+                        </Button>
+                        {d.ozet.kapsam && (
+                          <p className="text-xs text-muted-foreground sm:col-span-2">
+                            Çizim alanı {m(d.ozet.kapsam.genislik * birimMetre(d.ayar.birim), 0)} × {m(d.ozet.kapsam.yukseklik * birimMetre(d.ayar.birim), 0)} m (tüm paftalar yan yana). {d.birimNedeni}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle>Nasıl çalışır?</CardTitle></CardHeader>
+          <CardContent className="space-y-2 text-sm text-muted-foreground">
+            <p><span className="font-semibold text-foreground">1. Çizimler okunur:</span> Her DWG sunucumuzda açılır. Katmanların uzunluk, alan ve adetleri kodla kesin ölçülür; kat başlıkları, kotlar, “S101 (35/60)” gibi eleman etiketleri ve “d=12cm” gibi kalınlıklar toplanır.</p>
+            <p><span className="font-semibold text-foreground">2. AI projeyi inceler:</span> Bu özetten katları bulur, betonarmeyi statikten, ince işleri mimariden, iksayı geoteknikten alarak kalem kalem ölçü satırları yazar. 1-3 dakika sürebilir.</p>
+            <p><span className="font-semibold text-foreground">3. Çarpımı uygulama yapar:</span> Her satır adet × en × boy × yükseklik olarak hesaplanır, tutar fiyat kartınızdan gelir. Siz satırları kontrol edip onaylarsınız.</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {hazirlar.length > 0 && <ProjeMetraji cizimler={hazirlar} bekleniyor={calisiyor} onOnayla={onOnayla} />}
+
+      {gelismisDosya && (
+        <KatmanEslestirme
+          key={gelismisDosya.id}
+          ozet={gelismisDosya.ozet!}
+          ayar={gelismisDosya.ayar}
+          setAyar={(a) => guncelle(gelismisDosya.id, { ayar: a })}
+          onOnayla={onOnayla}
+        />
+      )}
+    </div>
+  );
+}
+
+// ---------------- Proje metrajı (AI) ----------------
+type ProjeSatiri = AiProjeKalemi & { id: string; secili: boolean };
+
+function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosyasi[]; bekleniyor: boolean; onOnayla: (l: MetrajGirisi[]) => void }) {
+  const { fiyatlar } = useDurum();
+  const [not, setNot] = React.useState("");
+  const [durum, setDurum] = React.useState<"bos" | "calisiyor">("bos");
+  const [gecen, setGecen] = React.useState(0);
+  const [hata, setHata] = React.useState<string | null>(null);
+  const [cevap, setCevap] = React.useState<ProjeMetrajiCevabi | null>(null);
+  const [satirlar, setSatirlar] = React.useState<ProjeSatiri[]>([]);
+  const iptal = React.useRef<AbortController | null>(null);
+
+  React.useEffect(() => {
+    if (durum !== "calisiyor") return;
+    const bas = Date.now();
+    const z = window.setInterval(() => setGecen(Math.floor((Date.now() - bas) / 1000)), 1000);
+    return () => window.clearInterval(z);
+  }, [durum]);
+
+  const baslat = async () => {
+    iptal.current?.abort();
+    const ctrl = new AbortController();
+    iptal.current = ctrl;
+    setDurum("calisiyor"); setGecen(0); setHata(null);
+    try {
+      const paket = projeAiPaketi(cizimler.map((c) => ({ ozet: c.ozet!, ayar: c.ayar })));
+      const c = await projeMetrajiIste(paket, not, ctrl.signal);
+      setCevap(c);
+      setSatirlar(c.kalemler.map((k, i) => ({ ...k, id: `pk${Date.now().toString(36)}${i}`, secili: true })));
+    } catch (e) {
+      if (!ctrl.signal.aborted) setHata(e instanceof CizimHatasi ? e.message : "Beklenmeyen bir hata oluştu. Tekrar deneyin.");
+    } finally {
+      if (iptal.current === ctrl) setDurum("bos");
+    }
+  };
+
+  const girisler = satirlar.filter((s) => s.secili).map((s) => projeKalemiGirisi(s, s.id));
+  const ozet = metrajOzeti(girisler, fiyatlar);
+  const gruplar = Array.from(new Set(METRAJ_KALEMLERI.map((k) => k.grup)));
+  const grupBul = (id: string) => METRAJ_KALEMLERI.find((k) => k.id === id)?.grup ?? "Diğer";
+  const sure = `${Math.floor(gecen / 60)}:${String(gecen % 60).padStart(2, "0")}`;
+  const excelAl = () => {
+    const satir: (string | number)[][] = [["Kalem", "Yer", "Açıklama", "Adet", "En", "Boy", "Yükseklik", "Miktar", "Birim"]];
+    for (const g of girisler) {
+      const ad = girisAdi(g), birim = girisBirimi(g);
+      for (const o of g.olculer) satir.push([ad, g.yer, o.aciklama, o.adet, o.en, o.boy, o.yukseklik, olcuMiktari(o), birim]);
+      satir.push([ad, g.yer, "TOPLAM", "", "", "", "", girisMiktari(g), birim]);
+    }
+    dosyaIndir("proje-metraji.csv", csvOlustur(satir));
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2"><Sparkles className="size-5 text-accent" />Proje metrajı</CardTitle>
+        <CardDescription>{cizimler.length} çizim birlikte incelenir: {cizimler.map((c) => TUR_ADI[cizimTuruTahmini(c.ad)]).join(" + ")}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+          <div className="space-y-2">
+            <Label htmlFor="pm-not">AI için not (isteğe bağlı)</Label>
+            <Input id="pm-not" value={not} onChange={(e) => setNot(e.target.value)} placeholder="Örn: Çatı ahşap, bahçe duvarı yok, 2 bodrum + zemin + 3 normal kat" />
+          </div>
+          <Button size="xl" onClick={baslat} disabled={durum === "calisiyor" || bekleniyor}>
+            {durum === "calisiyor" ? <Loader2 className="size-5 animate-spin" /> : <Sparkles className="size-5" />}
+            {durum === "calisiyor" ? `İnceleniyor… ${sure}` : cevap ? "Yeniden çıkar" : "Proje metrajını çıkar"}
+          </Button>
+        </div>
+        {bekleniyor && <p className="text-xs text-muted-foreground">Tüm çizimler okununca başlatabilirsiniz.</p>}
+        {durum === "calisiyor" && (
+          <div className="space-y-2 rounded-lg bg-muted p-3 text-sm">
+            <p>AI kat başlıklarını, kotları, eleman etiketlerini ve katman ölçülerini inceliyor. Büyük projelerde 1-3 dakika sürer; sayfadan ayrılmayın.</p>
+            <Progress value={Math.min(95, (gecen / 150) * 100)} />
+          </div>
+        )}
+        {hata && (
+          <div role="alert" className="flex gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" /><span>{hata}</span>
+          </div>
+        )}
+
+        {cevap && (
+          <>
+            {(cevap.ozet || cevap.katlar.length > 0 || cevap.uyarilar.length > 0) && (
+              <div className="space-y-2 rounded-lg bg-muted p-3 text-sm">
+                {cevap.ozet && <p>{cevap.ozet}</p>}
+                {cevap.katlar.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {cevap.katlar.map((k) => (
+                      <Badge key={k.ad} variant="secondary">{k.ad}{k.yukseklik ? ` · ${fmtSayi(k.yukseklik)} m` : ""}{k.altKot !== null && k.ustKot !== null ? ` (${fmtSayi(k.altKot)} / ${fmtSayi(k.ustKot)})` : ""}</Badge>
+                    ))}
+                  </div>
+                )}
+                {cevap.uyarilar.map((u) => <p key={u} className="flex gap-2 text-muted-foreground"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />{u}</p>)}
+              </div>
+            )}
+            {!satirlar.length ? (
+              <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">AI bu çizimlerden kalem çıkaramadı. Nota katları ve çizimlerin ne olduğunu yazıp tekrar deneyin.</p>
+            ) : (
+              <div className="space-y-4">
+                {gruplar.filter((gr) => satirlar.some((s) => grupBul(s.kalemId) === gr)).map((gr) => (
+                  <div key={gr}>
+                    <div className="mb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{gr}</div>
+                    <ul className="divide-y rounded-lg border">
+                      {satirlar.filter((s) => grupBul(s.kalemId) === gr).map((s) => {
+                        const g = projeKalemiGirisi(s, s.id);
+                        const miktar = girisMiktari(g);
+                        const t = girisMaliyeti(g, fiyatlar);
+                        const ad = girisAdi(g), birim = girisBirimi(g);
+                        return (
+                          <li key={s.id} className={cn("p-3 text-sm", !s.secili && "opacity-50")}>
+                            <div className="flex items-start gap-3">
+                              <input type="checkbox" aria-label={`${ad} kalemini dahil et`} checked={s.secili} onChange={(e) => setSatirlar((l) => l.map((x) => (x.id === s.id ? { ...x, secili: e.target.checked } : x)))} className="mt-1 size-5 accent-[var(--primary)]" />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-1.5"><span className="font-semibold">{ad}</span>{GUVEN[s.guven]}</div>
+                                <div className="text-xs text-muted-foreground">{s.yer}{s.kaynak ? ` · ${s.kaynak}` : ""}</div>
+                              </div>
+                              <div className="text-right">
+                                <div className="font-display text-lg font-bold tabular whitespace-nowrap">{fmtSayi(miktar)} <span className="text-sm text-muted-foreground">{birim}</span></div>
+                                <div className="text-xs font-semibold text-primary tabular">{t.eksikFiyat ? "fiyat yok" : fmtMilyon(t.ozet.genelToplamKurus / 100)}</div>
+                              </div>
+                            </div>
+                            <details className="mt-2 rounded-lg bg-muted/60 px-3 py-2">
+                              <summary className="cursor-pointer text-xs font-medium">{g.olculer.length} ölçü satırı ve gerekçe</summary>
+                              {s.gerekce && <p className="mt-1.5 text-xs text-muted-foreground">{s.gerekce}</p>}
+                              <ul className="mt-1.5 divide-y text-xs">
+                                {g.olculer.map((o) => (
+                                  <li key={o.id} className="flex justify-between gap-3 py-1">
+                                    <span className="min-w-0">{o.aciklama || "—"} <span className="text-muted-foreground">({[o.adet, o.en, o.boy, o.yukseklik].filter((x) => x.trim()).join(" × ")})</span></span>
+                                    <span className="font-medium tabular whitespace-nowrap">{fmtSayi(olcuMiktari(o))} {birim}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </details>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ))}
+                <div className="flex items-end justify-between rounded-lg bg-muted p-3">
+                  <span className="text-sm font-semibold">{girisler.length}/{satirlar.length} kalem · toplam</span>
+                  <span className="font-display text-2xl font-bold text-primary tabular">{fmtKurus(ozet.toplamKurus)}</span>
+                </div>
+                {ozet.eksikFiyatSayisi > 0 && <p className="text-xs text-warning">{ozet.eksikFiyatSayisi} kalemin birim fiyatı yok, toplama girmedi.</p>}
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Button size="lg" onClick={() => onOnayla(girisler.map((g) => ({ ...g, id: `${g.id}-${Date.now().toString(36)}` })))} disabled={!girisler.length}><CheckCircle2 />Onayla ve metraj listesine ekle</Button>
+                  <Button size="lg" variant="outline" onClick={excelAl} disabled={!girisler.length}><Download />Excel olarak al</Button>
+                </div>
+                <p className="text-xs text-muted-foreground">Ölçü satırlarını {cevap.model} çizimdeki yazı ve ölçülerden önerdi; miktarlar bu satırların çarpımıdır. Onayladıktan sonra listede her satırı düzeltebilirsiniz. Bir kalem sürekli yanlış çıkıyorsa <a href="/yonetim/metraj-tarifleri" target="_blank" className="font-semibold underline">metraj tarifini</a> düzeltin; sonraki projelerde de uygulanır.</p>
+              </div>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// ---------------- Gelişmiş: tek çizimde katman katman eşleştirme ----------------
+function KatmanEslestirme({ ozet, ayar, setAyar, onOnayla }: { ozet: CizimOzeti; ayar: CizimAyari; setAyar: (a: CizimAyari) => void; onOnayla: (l: MetrajGirisi[]) => void }) {
+  const { fiyatlar } = useDurum();
+  const [eslesmeler, setEslesmeler] = React.useState<Record<string, Eslesme>>(() => Object.fromEntries(ozet.katmanlar.map((k) => [k.ad, kuralEslesmesi(k, ayar)])));
   const [ai, setAi] = React.useState<AiEslestirmeCevabi | null>(null);
   const [aiDurum, setAiDurum] = React.useState<"bos" | "calisiyor">("bos");
   const [aiHata, setAiHata] = React.useState<string | null>(null);
   const [aiNot, setAiNot] = React.useState("");
   const [digerleri, setDigerleri] = React.useState(false);
-  const iptal = React.useRef<AbortController | null>(null);
-  React.useEffect(() => () => iptal.current?.abort(), []);
 
-  const yukle = React.useCallback(async (dosya: File) => {
-    iptal.current?.abort();
-    const ctrl = new AbortController();
-    iptal.current = ctrl;
-    setHata(null); setAi(null); setAiHata(null); setOzet(null); setEslesmeler({});
-    if (/\.(pdf|png|jpe?g)$/i.test(dosya.name)) { setHata("Bu bölüm AutoCAD çizimi (DWG veya DXF) okur. PDF ve fotoğrafları \"Proje bilgisi / PDF\" bölümünden yükleyin."); return; }
-    if (!/\.(dwg|dxf)$/i.test(dosya.name)) { setHata("Lütfen .dwg veya .dxf uzantılı bir AutoCAD dosyası seçin."); return; }
-    setDurum({ asama: "yukleniyor", oran: 0, ad: dosya.name });
-    try {
-      const o = await cizimOku(dosya, (oran) => setDurum((d) => ({ ...d, oran })), () => setDurum((d) => ({ ...d, asama: "okunuyor", oran: 1 })), ctrl.signal);
-      if (ctrl.signal.aborted) return;
-      const t = birimTahmini(o);
-      const yeniAyar = { ...ayar, birim: t.kod };
-      setAyar(yeniAyar);
-      setBirimNedeni(t.neden);
-      setOzet(o);
-      setEslesmeler(Object.fromEntries(o.katmanlar.map((k) => [k.ad, kuralEslesmesi(k, yeniAyar)])));
-      setDurum({ asama: "hazir", oran: 1, ad: dosya.name });
-    } catch (e) {
-      if (ctrl.signal.aborted) return;
-      setHata(e instanceof CizimHatasi ? e.message : "Beklenmeyen bir hata oluştu. Tekrar deneyin.");
-      setDurum({ asama: "bos", oran: 0 });
-    }
-  }, [ayar]);
-
-  // AI metraj sekmesindeki dosya seçiciden DWG/DXF gelirse doğrudan oku
-  const ilkOkundu = React.useRef<File | null>(null);
-  React.useEffect(() => {
-    if (ilkDosya && ilkOkundu.current !== ilkDosya) { ilkOkundu.current = ilkDosya; void yukle(ilkDosya); }
-  }, [ilkDosya, yukle]);
-
-  const katmanHaritasi = React.useMemo(() => new Map((ozet?.katmanlar ?? []).map((k) => [k.ad, k])), [ozet]);
-  const b = birimMetre(ayar.birim);
-
+  const katmanHaritasi = React.useMemo(() => new Map(ozet.katmanlar.map((k) => [k.ad, k])), [ozet]);
   const girisler: MetrajGirisi[] = React.useMemo(() => {
-    if (!ozet) return [];
     const sira = (id: string) => METRAJ_KALEMLERI.findIndex((k) => k.id === id);
     return Object.values(eslesmeler)
       .filter((e) => e.kalemId)
       .sort((x, y) => sira(x.kalemId) - sira(y.kalemId))
       .map((e) => { const k = katmanHaritasi.get(e.katman); return k ? eslesmeGirisi(e, k, ayar) : null; })
       .filter((g): g is MetrajGirisi => !!g && girisMiktari(g) > 0);
-  }, [eslesmeler, katmanHaritasi, ayar, ozet]);
+  }, [eslesmeler, katmanHaritasi, ayar]);
   const toplam = metrajOzeti(girisler, fiyatlar);
 
   const eslesmeGuncelle = (katman: string, d: Partial<Eslesme>) =>
     setEslesmeler((x) => ({ ...x, [katman]: { ...x[katman], ...d, kaynak: "kullanici" } }));
-
   const katYuksekligiDegis = (v: string) => {
-    // Kat yüksekliğini kullanan (kolon, perde, duvar) satırları da güncelle
     setEslesmeler((x) => Object.fromEntries(Object.entries(x).map(([k, e]) => [k, e.kalemId && e.carpan === ayar.katYuksekligi ? { ...e, carpan: v } : e])));
-    setAyar((a) => ({ ...a, katYuksekligi: v }));
+    setAyar({ ...ayar, katYuksekligi: v });
   };
-
   const aiCalistir = async () => {
-    if (!ozet) return;
-    iptal.current?.abort();
-    const ctrl = new AbortController();
-    iptal.current = ctrl;
     setAiDurum("calisiyor"); setAiHata(null);
     try {
-      const c = await aiEslestir(aiOzeti(ozet, ayar), aiNot, ctrl.signal);
-      if (ctrl.signal.aborted) return;
+      const c = await aiEslestir(aiOzeti(ozet, ayar), aiNot);
       const gelen = new Map(c.eslesmeler.map((e) => [e.katman, e]));
       setEslesmeler((x) => Object.fromEntries(Object.entries(x).map(([ad, e]) => {
         const a = gelen.get(ad);
@@ -140,177 +415,60 @@ export function CizimMetraj({ onOnayla, ilkDosya }: { onOnayla: (l: MetrajGirisi
       })));
       setAi(c);
     } catch (e) {
-      if (ctrl.signal.aborted) return;
       setAiHata(e instanceof CizimHatasi ? e.message : "Beklenmeyen bir hata oluştu. Tekrar deneyin.");
     } finally {
-      if (!ctrl.signal.aborted) setAiDurum("bos");
+      setAiDurum("bos");
     }
   };
 
-  const kurallaraDon = () => {
-    if (!ozet) return;
-    setEslesmeler(Object.fromEntries(ozet.katmanlar.map((k) => [k.ad, kuralEslesmesi(k, ayar)])));
-    setAi(null);
-  };
-
-  const sifirla = () => { iptal.current?.abort(); setOzet(null); setDurum({ asama: "bos", oran: 0 }); setAi(null); setEslesmeler({}); setHata(null); };
-
-  // ---------------- Yükleme ekranı ----------------
-  if (!ozet) {
-    const calisiyor = durum.asama === "yukleniyor" || durum.asama === "okunuyor";
-    return (
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-start">
-        <Card>
-          <CardHeader>
-            <CardTitle>AutoCAD çizimini yükleyin</CardTitle>
-            <CardDescription>DWG dosyasını olduğu gibi yükleyin, çevirmenize gerek yok. Kolon, duvar, döşeme gibi katmanların ölçüleri kesin olarak hesaplanır.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <label className={cn("flex h-40 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed text-center text-sm font-semibold text-muted-foreground hover:border-primary hover:text-primary", calisiyor && "pointer-events-none opacity-60")}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) void yukle(f); }}>
-              <FileUp className="size-9" />
-              DWG veya DXF dosyası seçin
-              <span className="px-4 text-xs font-normal">AutoCAD 2000 – 2025 sürümleri · en fazla 150 MB · sürükleyip bırakabilirsiniz</span>
-              <input type="file" hidden accept=".dwg,.dxf" onChange={(e) => { const f = e.target.files?.[0]; if (f) void yukle(f); e.target.value = ""; }} />
-            </label>
-            {calisiyor && (
-              <div className="space-y-2 rounded-lg bg-muted p-3 text-sm">
-                <div className="flex items-center gap-2 font-medium"><Loader2 className="size-4 animate-spin text-primary" />
-                  {durum.asama === "yukleniyor" ? `${durum.ad} yükleniyor… %${Math.round(durum.oran * 100)}` : "Çizim okunuyor, katmanlar ölçülüyor…"}
-                </div>
-                <Progress value={durum.asama === "yukleniyor" ? durum.oran * 90 : 95} />
-              </div>
-            )}
-            {hata && (
-              <div role="alert" className="flex gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm">
-                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" /><span>{hata}</span>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader><CardTitle>Nasıl çalışır?</CardTitle></CardHeader>
-          <CardContent className="space-y-2 text-sm text-muted-foreground">
-            <p><span className="font-semibold text-foreground">1. Ölçüler kesin hesaplanır:</span> Çizim sunucumuzda okunur; her katmandaki çizgi uzunlukları, kapalı alanlar, kolon ölçüleri ve blok (kapı, pencere) sayıları kodla çıkarılır.</p>
-            <p><span className="font-semibold text-foreground">2. Katmanlar kalemlerle eşlenir:</span> KOLON, DUVAR, DÖŞEME gibi katmanlar otomatik tanınır. İsterseniz AI tüm katman listesine bakıp eşleştirmeyi önerir. Çizimin kendisi AI’ya gönderilmez, yalnızca kısa bir katman listesi gider.</p>
-            <p><span className="font-semibold text-foreground">3. Siz onaylarsınız:</span> Yükseklik ve kalınlıkları kontrol edin, kalemler ölçü satırlarıyla metraj listesine geçer. Tutar birim fiyat kartınızdan hesaplanır.</p>
-            <p className="rounded-lg bg-muted p-2.5 text-xs">İpucu: En iyi sonuç için kat planını tek başına içeren, katmanları düzenli (KOLON, DUVAR, DÖŞEME…) bir çizim yükleyin. Dış referanslı (xref) çizimlerde önce AutoCAD’de XREF &gt; Bind yapın.</p>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
-  // ---------------- Eşleştirme ekranı ----------------
-  const boyut = ozet.kapsam ? `${m(ozet.kapsam.genislik * b, 1)} m × ${m(ozet.kapsam.yukseklik * b, 1)} m` : "bilinmiyor";
-  const enBuyuk = ozet.kapsam ? Math.max(ozet.kapsam.genislik, ozet.kapsam.yukseklik) * b : 0;
-  const boyutSupheli = !!ozet.kapsam && (enBuyuk < 3 || enBuyuk > 2000);
-  const sirali = [...ozet.katmanlar].sort((x, y) => {
-    const ex = eslesmeler[x.ad]?.kalemId ? 0 : 1, ey = eslesmeler[y.ad]?.kalemId ? 0 : 1;
-    return ex - ey || y.varlik - x.varlik;
-  });
+  const sirali = [...ozet.katmanlar].sort((x, y) => (eslesmeler[x.ad]?.kalemId ? 0 : 1) - (eslesmeler[y.ad]?.kalemId ? 0 : 1) || y.varlik - x.varlik);
   const esli = sirali.filter((k) => eslesmeler[k.ad]?.kalemId);
   const bos = sirali.filter((k) => !eslesmeler[k.ad]?.kalemId);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:items-start">
-      <div className="space-y-4">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Layers className="size-5 text-primary" /><span className="min-w-0 truncate">{ozet.dosyaAdi}</span></CardTitle>
-            <CardDescription>{ozet.tur.toUpperCase()} · {fmtSayi(ozet.varlikSayisi)} nesne · {ozet.katmanlar.length} katman · {ozet.sureMs < 1000 ? "1 sn’den kısa sürede okundu" : `${fmtSayi(Math.round(ozet.sureMs / 100) / 10)} sn’de okundu`}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2"><Layers className="size-5 text-primary" /><span className="min-w-0 truncate">Katman katman: {ozet.dosyaAdi}</span></CardTitle>
+        <CardDescription>Gelişmiş: tek bir kat planı çiziminde katmanları kalemlerle elle eşleyin. Çok paftalı proje çizimlerinde “Proje metrajı” daha doğru sonuç verir.</CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:items-start">
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
-              <Label htmlFor="cz-birim">Çizim birimi</Label>
-              <NativeSelect id="cz-birim" value={ayar.birim} onChange={(e) => setAyar((a) => ({ ...a, birim: e.target.value as BirimKodu }))}>
-                {BIRIMLER.map((x) => <option key={x.kod} value={x.kod}>{x.ad}</option>)}
-              </NativeSelect>
-              <p className="text-xs text-muted-foreground">{birimNedeni}</p>
+              <Label htmlFor="cz-kat-y">Kat yüksekliği (m)</Label>
+              <Input id="cz-kat-y" inputMode="decimal" value={ayar.katYuksekligi} onChange={(e) => katYuksekligiDegis(e.target.value)} />
             </div>
-            <div className={cn("rounded-lg p-3 text-sm", boyutSupheli ? "bg-warning/12 text-warning" : "bg-muted")}>
-              <div>Çizimin kapladığı alan: <span className="font-semibold tabular">{boyut}</span></div>
-              <div className="text-xs">{boyutSupheli ? "Bu ölçü bir bina için olağan değil. Çizim birimini kontrol edin." : "Gerçek bina ölçüsüyle uyuşuyorsa birim doğrudur."}</div>
+            <div className="space-y-2">
+              <Label htmlFor="cz-kat-t">Kaç katta var?</Label>
+              <Input id="cz-kat-t" inputMode="numeric" value={ayar.katTekrari} onChange={(e) => setAyar({ ...ayar, katTekrari: e.target.value })} />
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label htmlFor="cz-kat-y">Kat yüksekliği</Label>
-                <div className="relative"><Input id="cz-kat-y" inputMode="decimal" value={ayar.katYuksekligi} onChange={(e) => katYuksekligiDegis(e.target.value)} className="pr-8" /><span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground">m</span></div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="cz-kat-t">Bu plan kaç katta var?</Label>
-                <div className="relative"><Input id="cz-kat-t" inputMode="numeric" value={ayar.katTekrari} onChange={(e) => setAyar((a) => ({ ...a, katTekrari: e.target.value }))} className="pr-10" /><span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground">kat</span></div>
-              </div>
-            </div>
-            {ozet.notlar.length > 0 && (
-              <ul className="space-y-1 text-xs text-muted-foreground">
-                {ozet.notlar.map((n) => <li key={n} className="flex gap-1.5"><AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warning" />{n}</li>)}
-              </ul>
-            )}
-            <Button variant="outline" className="w-full" onClick={sifirla}><X />Başka çizim yükle</Button>
-          </CardContent>
-        </Card>
-
-        <Card className="lg:sticky lg:top-4">
-          <CardHeader>
-            <CardTitle>Çizimden çıkan metraj</CardTitle>
-            <CardDescription>{girisler.length} kalem satırı · birim fiyat kartınızla (KDV hariç, fire dahil)</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {ai && (ai.ozet || ai.uyarilar.length > 0) && (
-              <div className="space-y-2 rounded-lg bg-muted p-3 text-sm">
-                {ai.ozet && <p>{ai.ozet}</p>}
-                {ai.uyarilar.map((u) => <p key={u} className="flex gap-2 text-muted-foreground"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />{u}</p>)}
-              </div>
-            )}
-            {toplam.kalemler.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Henüz metraja giren katman yok. Sağdaki listeden katmanları kalemlerle eşleyin veya AI ile eşleştirin.</p>
-            ) : (
-              <ul className="divide-y text-sm">
-                {toplam.kalemler.map((k) => (
-                  <li key={k.anahtar} className="flex items-center justify-between gap-3 py-2">
-                    <div className="min-w-0"><div className="truncate font-medium">{k.ad}</div><div className="text-xs text-muted-foreground tabular">{fmtSayi(k.miktar)} {k.birim}</div></div>
-                    <span className="font-semibold tabular whitespace-nowrap">{k.kurus ? fmtKurus(k.kurus) : "—"}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <div className="flex items-end justify-between rounded-lg bg-muted p-3">
-              <span className="text-sm font-semibold">Toplam tutar</span>
-              <span className="font-display text-2xl font-bold text-primary tabular">{fmtKurus(toplam.toplamKurus)}</span>
-            </div>
-            <Button size="xl" className="w-full" disabled={!girisler.length} onClick={() => onOnayla(girisler)}><CheckCircle2 className="size-5" />Onayla ve metraj listesine ekle</Button>
-            <p className="text-xs text-muted-foreground">Kalemler ölçü satırlarıyla eklenir; listede açıp tek tek düzeltebilirsiniz. Kapı ve pencere boşluklarını duvar metrajından ayrıca düşmeyi unutmayın.</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Katmanları eşleştir</CardTitle>
-          <CardDescription>Her katmanın hangi kaleme ve hangi ölçüyle gireceğini seçin. Miktar anında hesaplanır.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="space-y-2 rounded-xl border border-accent/40 bg-accent/8 p-3">
-            <Label htmlFor="cz-not" className="text-sm">AI için not (isteğe bağlı)</Label>
-            <Input id="cz-not" value={aiNot} onChange={(e) => setAiNot(e.target.value)} placeholder="Örn: Bu 3. kat statik planı, döşeme 15 cm, kirişler 30/60" />
-            <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-              <Button size="lg" onClick={aiCalistir} disabled={aiDurum === "calisiyor"}>
-                {aiDurum === "calisiyor" ? <Loader2 className="animate-spin" /> : <Sparkles />}
-                {aiDurum === "calisiyor" ? "AI katmanlara bakıyor…" : ai ? "AI ile yeniden eşleştir" : "AI ile eşleştir"}
-              </Button>
-              <Button size="lg" variant="outline" onClick={kurallaraDon}><RotateCcw />Otomatiğe dön</Button>
-            </div>
-            {aiHata && <p role="alert" className="flex gap-2 text-sm text-destructive"><AlertTriangle className="mt-0.5 size-4 shrink-0" />{aiHata}</p>}
-            {ai && <p className="text-xs text-muted-foreground">Eşleştirmeyi {ai.model} önerdi. Miktarları AI değil, uygulama hesapladı.</p>}
           </div>
-
-          {esli.length === 0 && <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">Katman adlarından otomatik eşleşme bulunamadı. AI ile eşleştirin veya aşağıdan katman seçin.</p>}
+          <div className="space-y-2 rounded-xl border border-accent/40 bg-accent/8 p-3">
+            <Input aria-label="AI için not" value={aiNot} onChange={(e) => setAiNot(e.target.value)} placeholder="AI için not (isteğe bağlı)" />
+            <div className="grid grid-cols-2 gap-2">
+              <Button onClick={aiCalistir} disabled={aiDurum === "calisiyor"}>{aiDurum === "calisiyor" ? <Loader2 className="animate-spin" /> : <Sparkles />}AI ile eşleştir</Button>
+              <Button variant="outline" onClick={() => { setEslesmeler(Object.fromEntries(ozet.katmanlar.map((k) => [k.ad, kuralEslesmesi(k, ayar)]))); setAi(null); }}><RotateCcw />Otomatiğe dön</Button>
+            </div>
+            {aiHata && <p role="alert" className="text-sm text-destructive">{aiHata}</p>}
+            {ai?.ozet && <p className="text-xs text-muted-foreground">{ai.ozet}</p>}
+          </div>
+          {ozet.notlar.length > 0 && (
+            <ul className="space-y-1 text-xs text-muted-foreground">
+              {ozet.notlar.map((n) => <li key={n} className="flex gap-1.5"><AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warning" />{n}</li>)}
+            </ul>
+          )}
+          <div className="space-y-2 rounded-lg bg-muted p-3 text-sm">
+            {toplam.kalemler.map((k) => (
+              <div key={k.anahtar} className="flex justify-between gap-3"><span className="min-w-0 truncate">{k.ad} · {fmtSayi(k.miktar)} {k.birim}</span><span className="font-semibold tabular">{k.kurus ? fmtKurus(k.kurus) : "—"}</span></div>
+            ))}
+            <div className="flex justify-between border-t pt-1.5 font-semibold"><span>Toplam</span><span className="text-primary tabular">{fmtKurus(toplam.toplamKurus)}</span></div>
+          </div>
+          <Button size="lg" className="w-full" disabled={!girisler.length} onClick={() => onOnayla(girisler)}><CheckCircle2 />Bu eşleştirmeyi listeye ekle</Button>
+        </div>
+        <div className="space-y-2">
           <ul className="space-y-2">
             {esli.map((k) => <KatmanSatiri key={k.ad} k={k} e={eslesmeler[k.ad]} ayar={ayar} onDegis={(d) => eslesmeGuncelle(k.ad, d)} />)}
           </ul>
-
           {bos.length > 0 && (
             <div>
               <Button variant="ghost" className="w-full justify-between" onClick={() => setDigerleri((v) => !v)}>
@@ -323,9 +481,9 @@ export function CizimMetraj({ onOnayla, ilkDosya }: { onOnayla: (l: MetrajGirisi
               )}
             </div>
           )}
-        </CardContent>
-      </Card>
-    </div>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
