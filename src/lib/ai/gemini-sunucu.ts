@@ -5,7 +5,7 @@ import { Agent, fetch as undiciFetch } from "undici";
  * Anahtar process.env.GEMINI_API_KEY'den okunur ve tarayıcıya gönderilmez.
  */
 export const GEMINI_MODEL = process.env.GEMINI_MODEL?.trim() || "gemini-flash-latest";
-const TABAN = "https://generativelanguage.googleapis.com";
+const TABAN = process.env.GEMINI_API_TABAN?.trim() || "https://generativelanguage.googleapis.com"; // test için değiştirilebilir
 
 /*
  * Node'un hazır fetch'i Google'a bağlanmak için yalnızca 10 sn bekler ve bazı Windows
@@ -77,51 +77,139 @@ export function geminiHatasi(durum: number, govde: string): Response {
   return hataYaniti(502, "gemini", `Gemini isteği reddetti (kod ${durum}). Dosyayı veya metni sadeleştirip tekrar deneyin.`);
 }
 
-type Sonuc<T> = { ok: true; veri: T } | { ok: false; yanit: Response };
+type Sonuc<T> = { ok: true; veri: T; kesik?: boolean } | { ok: false; yanit: Response };
 
-/** JSON şemalı tek Gemini çağrısı. Cevap ayrıştırılmış nesne olarak döner. */
-export async function geminiJson<T>(o: { anahtar: string; sistem: string; parcalar: Record<string, unknown>[]; sema: unknown; zamanAsimiMs?: number; azamiCikti?: number }): Promise<Sonuc<T>> {
-  const sure = o.zamanAsimiMs ?? 55_000;
+/**
+ * Yarıda kesilmiş JSON'u kurtarır: son tamamlanmış nesne/dizi sonuna kadar keser ve
+ * açık kalan parantezleri kapatır. Kurtarılamazsa null döner.
+ */
+export function jsonOnar(ham: string): unknown | null {
+  const yigin: string[] = [];
+  const noktalar: { i: number; kapat: string }[] = [];
+  let metin = false, kacis = false;
+  for (let i = 0; i < ham.length; i++) {
+    const c = ham[i];
+    if (metin) {
+      if (kacis) kacis = false;
+      else if (c === "\\") kacis = true;
+      else if (c === '"') metin = false;
+      continue;
+    }
+    if (c === '"') metin = true;
+    else if (c === "{" || c === "[") yigin.push(c === "{" ? "}" : "]");
+    else if (c === "}" || c === "]") {
+      yigin.pop();
+      noktalar.push({ i: i + 1, kapat: [...yigin].reverse().join("") });
+    }
+  }
+  for (let k = noktalar.length - 1; k >= 0 && k >= noktalar.length - 400; k--) {
+    try {
+      return JSON.parse(ham.slice(0, noktalar[k].i) + noktalar[k].kapat);
+    } catch {
+      /* bir önceki noktayı dene */
+    }
+  }
+  return null;
+}
+
+type Parca = { text?: string; thought?: boolean };
+type Olay = { candidates?: { finishReason?: string; content?: { parts?: Parca[] } }[]; promptFeedback?: { blockReason?: string }; usageMetadata?: Record<string, number> };
+
+/** Tek deneme: akışlı (SSE) istek; uzun cevaplarda bağlantının kopmasını önler. */
+async function geminiAkis(o: { anahtar: string; govde: string; sure: number }):
+  Promise<{ tur: "hata"; yanit: Response; tekrar: boolean } | { tur: "tamam"; ham: string; bitis?: string; engel?: string; kullanim?: Record<string, number> }> {
   let cevap: Response;
   try {
-    cevap = await gFetch(`${TABAN}/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`, {
+    cevap = await gFetch(`${TABAN}/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:streamGenerateContent?alt=sse`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": o.anahtar },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: o.sistem }] },
-        contents: [{ role: "user", parts: o.parcalar }],
-        generationConfig: { responseMimeType: "application/json", responseSchema: o.sema, temperature: 0.2, ...(o.azamiCikti ? { maxOutputTokens: o.azamiCikti } : {}) },
-      }),
-      signal: AbortSignal.timeout(sure),
+      body: o.govde,
+      signal: AbortSignal.timeout(o.sure),
     });
   } catch (e) {
     const zaman = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
     if (!zaman) console.error("[gemini] istek başarısız:", e);
     return {
-      ok: false,
+      tur: "hata", tekrar: false,
       yanit: hataYaniti(504, zaman ? "zaman-asimi" : "baglanti", zaman
-        ? `Gemini ${Math.round(sure / 1000)} saniye içinde yanıt vermedi. Daha küçük bir dosyayla tekrar deneyin.`
+        ? `Gemini ${Math.round(o.sure / 1000)} saniye içinde yanıt vermedi. Tekrar deneyin.`
         : BAGLANTI_MESAJI(hataKodu(e))),
     };
   }
-  if (!cevap.ok) return { ok: false, yanit: geminiHatasi(cevap.status, await cevap.text().catch(() => "")) };
-
-  type GeminiCevabi = { candidates?: { finishReason?: string; content?: { parts?: { text?: string }[] } }[]; promptFeedback?: { blockReason?: string } };
-  const veri = (await cevap.json().catch(() => ({}))) as GeminiCevabi;
-  if (veri.promptFeedback?.blockReason)
-    return { ok: false, yanit: hataYaniti(422, "engellendi", "Gemini bu içeriği işlemeyi reddetti. Metni veya dosyayı değiştirip tekrar deneyin.") };
-  const aday = veri.candidates?.[0];
-  const ham = aday?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
-  try {
-    return { ok: true, veri: JSON.parse(ham) as T };
-  } catch {
-    return {
-      ok: false,
-      yanit: hataYaniti(502, "cevap", aday?.finishReason === "MAX_TOKENS"
-        ? "Gemini'nin cevabı çok uzun olduğu için yarıda kesildi. Dosyayı bölerek tekrar deneyin."
-        : "Gemini'nin cevabı anlaşılamadı. Tekrar deneyin."),
-    };
+  if (!cevap.ok) {
+    const govde = await cevap.text().catch(() => "");
+    console.error(`[gemini] HTTP ${cevap.status}:`, govde.slice(0, 1000));
+    return { tur: "hata", yanit: geminiHatasi(cevap.status, govde), tekrar: cevap.status >= 500 };
   }
+
+  let ham = "", bitis: string | undefined, engel: string | undefined, kullanim: Record<string, number> | undefined, tampon = "";
+  const isle = (satir: string) => {
+    if (!satir.startsWith("data:")) return;
+    let olay: Olay;
+    try { olay = JSON.parse(satir.slice(5).trim()) as Olay; } catch { return; }
+    if (olay.promptFeedback?.blockReason) engel = olay.promptFeedback.blockReason;
+    if (olay.usageMetadata) kullanim = olay.usageMetadata;
+    const aday = olay.candidates?.[0];
+    if (aday?.finishReason) bitis = aday.finishReason;
+    for (const p of aday?.content?.parts ?? []) if (!p.thought && p.text) ham += p.text;
+  };
+  try {
+    const cozucu = new TextDecoder();
+    for await (const parca of cevap.body as unknown as AsyncIterable<Uint8Array>) {
+      tampon += cozucu.decode(parca, { stream: true });
+      let n: number;
+      while ((n = tampon.indexOf("\n")) >= 0) { isle(tampon.slice(0, n).replace(/\r$/, "")); tampon = tampon.slice(n + 1); }
+    }
+    isle(tampon);
+  } catch (e) {
+    const zaman = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
+    console.error("[gemini] cevap okunurken koptu:", e);
+    if (!ham) return { tur: "hata", tekrar: !zaman, yanit: hataYaniti(504, "kopma", zaman ? `Gemini ${Math.round(o.sure / 1000)} saniye içinde cevabı bitiremedi. Tekrar deneyin.` : "Gemini'nin cevabı yarıda koptu. Tekrar deneyin.") };
+    bitis = bitis ?? "KOPMA";
+  }
+  return { tur: "tamam", ham, bitis, engel, kullanim };
+}
+
+/** JSON şemalı Gemini çağrısı. Sunucu hatasında veya bozuk cevapta bir kez yeniden dener. */
+export async function geminiJson<T>(o: { anahtar: string; sistem: string; parcalar: Record<string, unknown>[]; sema: unknown; zamanAsimiMs?: number; azamiCikti?: number }): Promise<Sonuc<T>> {
+  const sure = o.zamanAsimiMs ?? 55_000;
+  const bitisZamani = Date.now() + sure;
+  const govde = JSON.stringify({
+    systemInstruction: { parts: [{ text: o.sistem }] },
+    contents: [{ role: "user", parts: o.parcalar }],
+    generationConfig: { responseMimeType: "application/json", responseSchema: o.sema, temperature: 0.2, ...(o.azamiCikti ? { maxOutputTokens: o.azamiCikti } : {}) },
+  });
+
+  let son: Sonuc<T> | null = null;
+  for (let deneme = 0; deneme < 2; deneme++) {
+    const kalan = bitisZamani - Date.now();
+    if (deneme > 0 && kalan < 30_000) break;
+    const r = await geminiAkis({ anahtar: o.anahtar, govde, sure: kalan });
+    if (r.tur === "hata") {
+      son = { ok: false, yanit: r.yanit };
+      if (r.tekrar) { console.warn("[gemini] yeniden deneniyor…"); continue; }
+      return son;
+    }
+    if (r.engel) return { ok: false, yanit: hataYaniti(422, "engellendi", `Gemini bu içeriği işlemeyi reddetti (${r.engel}).`) };
+    console.info(`[gemini] bitti: ${r.bitis ?? "?"} · ${r.ham.length} karakter · kullanım ${JSON.stringify(r.kullanim ?? {})}`);
+    try {
+      return { ok: true, veri: JSON.parse(r.ham) as T };
+    } catch {
+      const onarilan = jsonOnar(r.ham);
+      if (onarilan && typeof onarilan === "object") {
+        console.warn(`[gemini] cevap yarım geldi (${r.bitis}), kurtarılan kısım kullanılıyor.`);
+        return { ok: true, veri: onarilan as T, kesik: true };
+      }
+      console.error(`[gemini] cevap çözülemedi (${r.bitis}). İlk 500 karakter:`, r.ham.slice(0, 500));
+      son = {
+        ok: false,
+        yanit: hataYaniti(502, "cevap", r.bitis === "MAX_TOKENS"
+          ? "Gemini'nin cevabı çok uzun olduğu için yarıda kesildi. Tekrar deneyin."
+          : `Gemini'nin cevabı anlaşılamadı (bitiş: ${r.bitis ?? "bilinmiyor"}, ${r.ham.length} karakter). Tekrar deneyin.`),
+      };
+    }
+  }
+  return son ?? { ok: false, yanit: hataYaniti(504, "zaman-asimi", "Gemini zamanında yanıt vermedi. Tekrar deneyin.") };
 }
 
 /**
