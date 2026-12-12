@@ -168,7 +168,7 @@ export async function POST(istek: Request) {
   return Response.json({
     katlar,
     kalemler,
-    uyarilar: (Array.isArray(sonuc.veri.uyarilar) ? sonuc.veri.uyarilar : []).map((u) => kisalt(u, 300)).filter(Boolean).slice(0, 10),
+    uyarilar: [...(sonuc.kesik ? ["Gemini'nin cevabı yarıda kesildi; bazı kalemler eksik olabilir. Tekrar çalıştırmayı deneyin."] : []), ...(Array.isArray(sonuc.veri.uyarilar) ? sonuc.veri.uyarilar : []).map((u) => kisalt(u, 300)).filter(Boolean).slice(0, 10)],
     ozet: kisalt(sonuc.veri.ozet, 800),
     model: GEMINI_MODEL,
   });
