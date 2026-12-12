@@ -14,7 +14,7 @@ const TABAN = process.env.GEMINI_API_TABAN?.trim() || "https://generativelanguag
  * deneyen ayrı bir undici bağlantı havuzuyla gider; bağlantı hatalarında 2 kez yeniden denenir.
  */
 const ajan = new Agent({
-  connect: { timeout: 30_000, autoSelectFamily: true, autoSelectFamilyAttemptTimeout: 1_000 },
+  connect: { timeout: 30_000, autoSelectFamily: true, autoSelectFamilyAttemptTimeout: 1_000, keepAlive: true, keepAliveInitialDelay: 10_000 },
   headersTimeout: 300_000,
   bodyTimeout: 300_000,
 });
@@ -40,7 +40,8 @@ async function gFetch(adres: string, ayar: RequestInit = {}): Promise<Response> 
     } catch (e) {
       const kod = hataKodu(e);
       const zaman = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
-      if (zaman || deneme >= 2 || !BAGLANTI_KODLARI.has(kod)) throw e;
+      // Yalnızca bağlantı KURULAMADIYSA burada dene; kurulup koptuysa (ECONNRESET) üst katman bir kez dener.
+      if (zaman || deneme >= 2 || !BAGLANTI_KODLARI.has(kod) || kod === "ECONNRESET" || kod === "UND_ERR_SOCKET") throw e;
       console.warn(`[gemini] bağlantı hatası (${kod}), ${deneme + 1}. yeniden deneme…`);
       await new Promise((r) => setTimeout(r, 1500 * (deneme + 1)));
     }
@@ -117,7 +118,7 @@ type Olay = { candidates?: { finishReason?: string; content?: { parts?: Parca[] 
 
 /** Tek deneme: akışlı (SSE) istek; uzun cevaplarda bağlantının kopmasını önler. */
 async function geminiAkis(o: { anahtar: string; govde: string; sure: number }):
-  Promise<{ tur: "hata"; yanit: Response; tekrar: boolean } | { tur: "tamam"; ham: string; bitis?: string; engel?: string; kullanim?: Record<string, number> }> {
+  Promise<{ tur: "hata"; yanit: Response; tekrar: boolean; dusunceYok?: boolean } | { tur: "tamam"; ham: string; bitis?: string; engel?: string; kullanim?: Record<string, number> }> {
   let cevap: Response;
   try {
     cevap = await gFetch(`${TABAN}/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:streamGenerateContent?alt=sse`, {
@@ -130,7 +131,7 @@ async function geminiAkis(o: { anahtar: string; govde: string; sure: number }):
     const zaman = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
     if (!zaman) console.error("[gemini] istek başarısız:", e);
     return {
-      tur: "hata", tekrar: false,
+      tur: "hata", tekrar: !zaman && BAGLANTI_KODLARI.has(hataKodu(e)),
       yanit: hataYaniti(504, zaman ? "zaman-asimi" : "baglanti", zaman
         ? `Gemini ${Math.round(o.sure / 1000)} saniye içinde yanıt vermedi. Tekrar deneyin.`
         : BAGLANTI_MESAJI(hataKodu(e))),
@@ -139,9 +140,10 @@ async function geminiAkis(o: { anahtar: string; govde: string; sure: number }):
   if (!cevap.ok) {
     const govde = await cevap.text().catch(() => "");
     console.error(`[gemini] HTTP ${cevap.status}:`, govde.slice(0, 1000));
-    return { tur: "hata", yanit: geminiHatasi(cevap.status, govde), tekrar: cevap.status >= 500 };
+    return { tur: "hata", yanit: geminiHatasi(cevap.status, govde), tekrar: cevap.status >= 500, dusunceYok: cevap.status === 400 && /thinking/i.test(govde) };
   }
 
+  let dusunce = 0;
   let ham = "", bitis: string | undefined, engel: string | undefined, kullanim: Record<string, number> | undefined, tampon = "";
   const isle = (satir: string) => {
     if (!satir.startsWith("data:")) return;
@@ -151,7 +153,7 @@ async function geminiAkis(o: { anahtar: string; govde: string; sure: number }):
     if (olay.usageMetadata) kullanim = olay.usageMetadata;
     const aday = olay.candidates?.[0];
     if (aday?.finishReason) bitis = aday.finishReason;
-    for (const p of aday?.content?.parts ?? []) if (!p.thought && p.text) ham += p.text;
+    for (const p of aday?.content?.parts ?? []) { if (p.thought) dusunce++; else if (p.text) ham += p.text; }
   };
   try {
     const cozucu = new TextDecoder();
@@ -167,6 +169,7 @@ async function geminiAkis(o: { anahtar: string; govde: string; sure: number }):
     if (!ham) return { tur: "hata", tekrar: !zaman, yanit: hataYaniti(504, "kopma", zaman ? `Gemini ${Math.round(o.sure / 1000)} saniye içinde cevabı bitiremedi. Tekrar deneyin.` : "Gemini'nin cevabı yarıda koptu. Tekrar deneyin.") };
     bitis = bitis ?? "KOPMA";
   }
+  if (dusunce) console.info(`[gemini] ${dusunce} düşünce parçası alındı`);
   return { tur: "tamam", ham, bitis, engel, kullanim };
 }
 
@@ -174,11 +177,18 @@ async function geminiAkis(o: { anahtar: string; govde: string; sure: number }):
 export async function geminiJson<T>(o: { anahtar: string; sistem: string; parcalar: Record<string, unknown>[]; sema: unknown; zamanAsimiMs?: number; azamiCikti?: number }): Promise<Sonuc<T>> {
   const sure = o.zamanAsimiMs ?? 55_000;
   const bitisZamani = Date.now() + sure;
-  const govde = JSON.stringify({
+  const govdeYap = (dusunceli: boolean) => JSON.stringify({
     systemInstruction: { parts: [{ text: o.sistem }] },
     contents: [{ role: "user", parts: o.parcalar }],
-    generationConfig: { responseMimeType: "application/json", responseSchema: o.sema, temperature: 0.2, ...(o.azamiCikti ? { maxOutputTokens: o.azamiCikti } : {}) },
+    generationConfig: {
+      responseMimeType: "application/json", responseSchema: o.sema, temperature: 0.2,
+      ...(o.azamiCikti ? { maxOutputTokens: o.azamiCikti } : {}),
+      // Düşünce özetleri akışta birkaç saniyede bir gelir: Gemini uzun süre düşünürken hat
+      // sessiz kalmaz, böylece modem/antivirüs/ağ "boşta" sanıp bağlantıyı koparmaz (ECONNRESET).
+      ...(dusunceli ? { thinkingConfig: { includeThoughts: true } } : {}),
+    },
   });
+  let govde = govdeYap(true);
 
   let son: Sonuc<T> | null = null;
   for (let deneme = 0; deneme < 2; deneme++) {
@@ -187,6 +197,7 @@ export async function geminiJson<T>(o: { anahtar: string; sistem: string; parcal
     const r = await geminiAkis({ anahtar: o.anahtar, govde, sure: kalan });
     if (r.tur === "hata") {
       son = { ok: false, yanit: r.yanit };
+      if (r.dusunceYok) { console.warn("[gemini] model düşünce özetini desteklemiyor, onsuz deneniyor…"); govde = govdeYap(false); continue; }
       if (r.tekrar) { console.warn("[gemini] yeniden deneniyor…"); continue; }
       return son;
     }
