@@ -172,7 +172,7 @@ export function CizimMetraj({ onOnayla, ilkDosyalar }: { onOnayla: (l: MetrajGir
                           </NativeSelect>
                         </div>
                         <Button size="sm" variant="outline" onClick={() => setGelismis(gelismis === d.id ? null : d.id)}>
-                          <Layers />{gelismis === d.id ? "Katmanları gizle" : "Katman katman"}
+                          <Layers />{gelismis === d.id ? "Katman listesini gizle" : "Katman listesi"}
                         </Button>
                         {d.ozet.kapsam && (
                           <p className="text-xs text-muted-foreground sm:col-span-2">
@@ -428,7 +428,7 @@ function KatmanEslestirme({ ozet, ayar, setAyar, onOnayla }: { ozet: CizimOzeti;
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2"><Layers className="size-5 text-primary" /><span className="min-w-0 truncate">Katman katman: {ozet.dosyaAdi}</span></CardTitle>
+        <CardTitle className="flex items-center gap-2"><Layers className="size-5 text-primary" /><span className="min-w-0 truncate">Katman listesi: {ozet.dosyaAdi}</span></CardTitle>
         <CardDescription>Gelişmiş: tek bir kat planı çiziminde katmanları kalemlerle elle eşleyin. Çok paftalı proje çizimlerinde “Proje metrajı” daha doğru sonuç verir.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:items-start">
