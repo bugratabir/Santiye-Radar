@@ -34,7 +34,7 @@ export function geminiHatasi(durum: number, govde: string): Response {
 type Sonuc<T> = { ok: true; veri: T } | { ok: false; yanit: Response };
 
 /** JSON şemalı tek Gemini çağrısı. Cevap ayrıştırılmış nesne olarak döner. */
-export async function geminiJson<T>(o: { anahtar: string; sistem: string; parcalar: Record<string, unknown>[]; sema: unknown; zamanAsimiMs?: number }): Promise<Sonuc<T>> {
+export async function geminiJson<T>(o: { anahtar: string; sistem: string; parcalar: Record<string, unknown>[]; sema: unknown; zamanAsimiMs?: number; azamiCikti?: number }): Promise<Sonuc<T>> {
   const sure = o.zamanAsimiMs ?? 55_000;
   let cevap: Response;
   try {
@@ -44,7 +44,7 @@ export async function geminiJson<T>(o: { anahtar: string; sistem: string; parcal
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: o.sistem }] },
         contents: [{ role: "user", parts: o.parcalar }],
-        generationConfig: { responseMimeType: "application/json", responseSchema: o.sema, temperature: 0.2 },
+        generationConfig: { responseMimeType: "application/json", responseSchema: o.sema, temperature: 0.2, ...(o.azamiCikti ? { maxOutputTokens: o.azamiCikti } : {}) },
       }),
       signal: AbortSignal.timeout(sure),
     });

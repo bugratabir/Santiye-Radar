@@ -449,11 +449,11 @@ const oneriGirisi = (s: OneriSatiri): MetrajGirisi => ({
 
 function AiMetraj({ onOnayla }: { onOnayla: (l: MetrajGirisi[]) => void }) {
   const [mod, setMod] = React.useState<"bilgi" | "cizim">("bilgi");
-  const [cizimDosyasi, setCizimDosyasi] = React.useState<File | null>(null);
+  const [cizimDosyalari, setCizimDosyalari] = React.useState<File[] | null>(null);
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary p-1 sm:max-w-xl" role="radiogroup" aria-label="AI metraj kaynağı">
-        {([["bilgi", "Proje bilgisi / PDF / Excel"], ["cizim", "AutoCAD çizimi (DWG)"]] as const).map(([k, ad]) => (
+        {([["bilgi", "Proje bilgisi / PDF / Excel"], ["cizim", "AutoCAD çizimleri (DWG)"]] as const).map(([k, ad]) => (
           <button key={k} type="button" role="radio" aria-checked={mod === k} onClick={() => setMod(k)}
             className={cn("flex h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-muted-foreground", mod === k && "bg-card text-foreground shadow-sm")}>
             {k === "cizim" ? <Layers className="size-4" /> : <Sparkles className="size-4" />}{ad}
@@ -461,13 +461,13 @@ function AiMetraj({ onOnayla }: { onOnayla: (l: MetrajGirisi[]) => void }) {
         ))}
       </div>
       {mod === "cizim"
-        ? <CizimMetraj onOnayla={onOnayla} ilkDosya={cizimDosyasi} />
-        : <BilgiMetraj onOnayla={onOnayla} onCizim={(f) => { setCizimDosyasi(f); setMod("cizim"); }} />}
+        ? <CizimMetraj onOnayla={onOnayla} ilkDosyalar={cizimDosyalari} />
+        : <BilgiMetraj onOnayla={onOnayla} onCizim={(l) => { setCizimDosyalari(l); setMod("cizim"); }} />}
     </div>
   );
 }
 
-function BilgiMetraj({ onOnayla, onCizim }: { onOnayla: (l: MetrajGirisi[]) => void; onCizim: (f: File) => void }) {
+function BilgiMetraj({ onOnayla, onCizim }: { onOnayla: (l: MetrajGirisi[]) => void; onCizim: (l: File[]) => void }) {
   const { fiyatlar } = useDurum();
   const [bilgi, setBilgi] = React.useState({ yapiTipi: "konut", tasiyici: "karkas", normalKat: "12", bodrumKat: "2", katAlani: "480", daireSayisi: "48" });
   const [metin, setMetin] = React.useState("");
@@ -580,10 +580,11 @@ function BilgiMetraj({ onOnayla, onCizim }: { onOnayla: (l: MetrajGirisi[]) => v
               <FileUp className="size-7" />
               {dosya ? dosya.name : "Proje dosyası ekle (isteğe bağlı)"}
               <span className="px-4 text-xs font-normal">PDF pafta, metraj tablosu (Excel .xlsx / CSV) veya fotoğraf. En fazla 50 MB. DWG/DXF seçerseniz çizimden metraj açılır.</span>
-              <input type="file" hidden accept=".pdf,.xlsx,.csv,.txt,.png,.jpg,.jpeg,.webp,.heic,.dwg,.dxf" onChange={(e) => {
-                const f = e.target.files?.[0] ?? null;
+              <input type="file" hidden multiple accept=".pdf,.xlsx,.csv,.txt,.png,.jpg,.jpeg,.webp,.heic,.dwg,.dxf" onChange={(e) => {
+                const l = Array.from(e.target.files ?? []);
                 e.target.value = "";
-                if (f && /\.(dwg|dxf)$/i.test(f.name)) onCizim(f); else setDosya(f);
+                const cizimler = l.filter((f) => /\.(dwg|dxf)$/i.test(f.name));
+                if (cizimler.length) onCizim(cizimler); else setDosya(l[0] ?? null);
               }} />
             </label>
             {dosya && <Button variant="link" className="h-auto p-0 text-muted-foreground" onClick={() => setDosya(null)}><X />Dosyayı kaldır</Button>}

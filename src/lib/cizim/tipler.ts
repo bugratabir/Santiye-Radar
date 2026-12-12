@@ -42,6 +42,13 @@ export type CizimOzeti = {
   /** Çizimin kapladığı alan (aykırı uç noktalar atılmış), çizim biriminde */
   kapsam: { genislik: number; yukseklik: number } | null;
   katmanlar: KatmanOzeti[];
+  /**
+   * Model alanındaki yazılar (eleman etiketleri, kesitler, kotlar, başlıklar), konumlarıyla.
+   * t: metin, k: katman, x/y: çizim biriminde konum. AI'ya gönderilmeden önce süzülür.
+   */
+  metinler: { t: string; k: string; x: number; y: number }[];
+  /** Model alanındaki dik dörtgen kapalı şekiller (kolon, perde kesitleri …): merkez ve kenarlar, çizim biriminde */
+  sekiller: { k: string; x: number; y: number; a: number; b: number }[];
   /** Okuma sırasında atlanan/yaklaşık hesaplanan şeyler */
   notlar: string[];
   sureMs: number;
