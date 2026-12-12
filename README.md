@@ -23,7 +23,9 @@ npm run onizleme   # tek klasörlük tarayıcı önizlemesi üretir (dist-onizle
 | `src/components/ui/` | shadcn/ui tarzı temel bileşenler |
 | `src/lib/hesap.ts` | **Maliyet motoru**: işçi × yevmiye × gün, metraj × birim fiyat (+fire). Kuruş cinsinden tam sayı, AI kullanmaz |
 | `src/lib/metraj.ts` | **Metraj motoru**: adet × en × boy × yükseklik, kalem toplamları, fiyat kartıyla tutar, CSV şablonu |
-| `src/lib/ai/metraj-ai.ts` | AI metraj önerisinin tek giriş noktası (şimdilik prototip, Gemini buraya bağlanacak) |
+| `src/lib/ai/metraj-ai.ts` | AI metraj önerisinin tarayıcı tarafı: `/api/ai/metraj`'a istek atar |
+| `src/app/api/ai/metraj/route.ts` | **Gemini bağlantısı (sunucu)**: anahtar yalnızca burada okunur; AI kalem ve miktar önerir, fiyat görmez |
+| `src/lib/ai/xlsx-metin.ts` | Excel (.xlsx) dosyasını Gemini için metne çevirir, kaydedilmemiş formülleri saf JS ile hesaplar |
 | `src/lib/uygulama.tsx` | Rol, fiyat kartı ve raporlar için geçici durum; rol bazlı ekran yetkileri |
 | `src/lib/ornek-veri.ts` | Örnek şantiyeler, fiyatlar, raporlar, uyarılar |
 | `public/sw.js`, `src/app/manifest.ts` | PWA iskeleti |
@@ -43,8 +45,14 @@ Roller: Patron (her şey), Muhasebe (finans ve tahmin, ekip yönetimi yok), Şan
 3. AI: metin/Excel/XML ayrıştırma, risk yorumu, yönetici özeti, PDF
 4. Sesli giriş, push bildirimleri, çevrimdışı rapor kuyruğu
 
-## Gemini anahtarı (AI metraj için hazırlık)
+## Gemini anahtarı (AI metraj)
 
 1. `.env.example` dosyasını `.env.local` adıyla kopyalayın.
 2. `GEMINI_API_KEY=` satırına anahtarınızı yazın. `.env.local` git'e girmez.
-3. Anahtar yalnızca sunucuda okunacak (`src/app/api/ai/metraj/route.ts`, sonraki adım). `NEXT_PUBLIC_` öneki kullanmayın.
+3. `npm run dev`'i durdurup yeniden başlatın (anahtar yalnızca açılışta okunur).
+4. Metraj → AI metraj sekmesinde işi anlatın veya PDF / Excel (.xlsx) / CSV / fotoğraf ekleyin.
+
+Anahtar yalnızca sunucuda (`src/app/api/ai/metraj/route.ts`) okunur, tarayıcıya gitmez. `NEXT_PUBLIC_` öneki kullanmayın.
+Gemini yalnızca kalem ve miktar önerir; fiyat kartınız AI'ya gönderilmez, tutarlar saf JavaScript ile hesaplanır.
+Model varsayılan olarak `gemini-flash-latest`; değiştirmek için `.env.local`'a `GEMINI_MODEL=...` yazın.
+Statik önizlemede (`npm run onizleme`) sunucu olmadığı için AI çalışmaz; ekranda bunu söyleyen bir mesaj çıkar.

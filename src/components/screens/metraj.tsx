@@ -3,12 +3,13 @@
  * Metraj ekranı: iki sekme.
  *  1. Manuel metraj: kalem kalem miktar veya ölçü (adet × en × boy × yükseklik) girişi,
  *     CSV/Excel/PDF dosya yükleme, birim fiyat kartıyla tutar.
- *  2. AI metraj: yapı bilgisi veya proje dosyasıyla öneri; kullanıcı düzeltip onaylar.
+ *  2. AI metraj: serbest metin, yapı bilgisi veya proje dosyasıyla Gemini önerisi
+ *     (sunucuda, /api/ai/metraj); kullanıcı düzeltip onaylar.
  * Tüm hesaplar lib/metraj.ts içinde saf JavaScript ile yapılır.
  */
 import * as React from "react";
 import {
-  ArrowRight, CheckCircle2, Download, FileSpreadsheet, FileUp, Loader2, PencilLine, Plus, Ruler, Sparkles, Trash2, X,
+  AlertTriangle, ArrowRight, CheckCircle2, Download, FileSpreadsheet, FileUp, Loader2, PencilLine, Plus, Ruler, Sparkles, Trash2, X,
 } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +19,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AppLink, useDurum } from "@/lib/uygulama";
 import { fmtKurus, fmtMilyon, fmtSayi, fmtTL } from "@/lib/hesap";
@@ -25,7 +27,7 @@ import {
   METRAJ_KALEMLERI, SABLON_BASLIK, SERBEST_KALEM, csvOku, csvOlustur, dosyaIndir, girisAdi, girisBirimi, girisMaliyeti, girisMiktari,
   kalemBul, metrajOzeti, olcuMiktari, sablonCsv, sayiOku, type AiOnerisi, type MetrajGirisi, type OlcuSatiri, type YapiBilgisi,
 } from "@/lib/metraj";
-import { metrajOnerisiIste } from "@/lib/ai/metraj-ai";
+import { MetrajAiHatasi, metrajOnerisiIste, prototipOnerisi, type MetrajAiCevabi } from "@/lib/ai/metraj-ai";
 import { DEMO_SEF_ID, kullaniciBul } from "@/lib/ornek-veri";
 import { cn } from "@/lib/utils";
 
@@ -428,7 +430,7 @@ function KalemPenceresi({ acik, onKapat, ilk, onKaydet }: { acik: boolean; onKap
 }
 
 // =====================================================================
-// AI METRAJ (prototip)
+// AI METRAJ (Gemini, sunucu üzerinden: /api/ai/metraj)
 // =====================================================================
 type OneriSatiri = AiOnerisi & { secili: boolean; deger: string };
 
@@ -438,34 +440,74 @@ const GUVEN: Record<AiOnerisi["guven"], React.ReactNode> = {
   dusuk: <Badge variant="danger">Düşük güven</Badge>,
 };
 
+/** Öneri satırını metraj girişine çevirir (serbest kalemde ad ve birim taşınır, fiyat kullanıcıya kalır). */
+const oneriGirisi = (s: OneriSatiri): MetrajGirisi => ({
+  id: s.id, kalemId: s.kalemId, yer: s.yer, mod: "miktar", miktar: s.deger, olculer: [], kaynak: "ai",
+  ...(s.kalemId === SERBEST_KALEM ? { ozelAd: s.ozelAd ?? "Adsız kalem", ozelBirim: s.ozelBirim ?? "birim", ozelFiyat: "" } : {}),
+});
+
 function AiMetraj({ onOnayla }: { onOnayla: (l: MetrajGirisi[]) => void }) {
   const { fiyatlar } = useDurum();
   const [bilgi, setBilgi] = React.useState({ yapiTipi: "konut", tasiyici: "karkas", normalKat: "12", bodrumKat: "2", katAlani: "480", daireSayisi: "48" });
+  const [metin, setMetin] = React.useState("");
   const [dosya, setDosya] = React.useState<File | null>(null);
   const [asama, setAsama] = React.useState(-1);
   const [satirlar, setSatirlar] = React.useState<OneriSatiri[]>([]);
+  const [cevap, setCevap] = React.useState<MetrajAiCevabi | null>(null);
+  const [hataMesaji, setHataMesaji] = React.useState<string | null>(null);
+  const zamanlayicilar = React.useRef<number[]>([]);
+  const iptal = React.useRef<AbortController | null>(null);
+  React.useEffect(() => () => { zamanlayicilar.current.forEach(clearTimeout); iptal.current?.abort(); }, []);
+
   const ADIMLAR = dosya
-    ? ["Proje dosyası okunuyor", "Katlar ve yapı elemanları tanınıyor", "Kalem kalem metraj önerisi hazırlanıyor"]
-    : ["Yapı bilgileri değerlendiriliyor", "Benzer projelerle karşılaştırılıyor", "Kalem kalem metraj önerisi hazırlanıyor"];
+    ? ["Dosya sunucuya gönderiliyor", "Gemini dosyayı okuyor", "Kalem kalem metraj önerisi hazırlanıyor"]
+    : ["Bilgiler sunucuya gönderiliyor", "Gemini bilgileri değerlendiriyor", "Kalem kalem metraj önerisi hazırlanıyor"];
+  const calisiyor = asama >= 0 && asama < 3;
 
   const sayi = (v: string) => Math.max(0, sayiOku(v) ?? 0);
   const yapi: YapiBilgisi = {
     yapiTipi: bilgi.yapiTipi as YapiBilgisi["yapiTipi"], tasiyici: bilgi.tasiyici as YapiBilgisi["tasiyici"],
     normalKat: sayi(bilgi.normalKat), bodrumKat: sayi(bilgi.bodrumKat), katAlani: sayi(bilgi.katAlani), daireSayisi: sayi(bilgi.daireSayisi),
   };
-  const hazir = yapi.katAlani > 0 && yapi.normalKat + yapi.bodrumKat > 0;
+  const formHazir = yapi.katAlani > 0 && yapi.normalKat + yapi.bodrumKat > 0;
+  const hazir = formHazir || !!metin.trim() || !!dosya;
 
-  const baslat = async () => {
-    setSatirlar([]);
-    setAsama(0);
-    const cevap = await metrajOnerisiIste({ bilgi: yapi, dosya });
-    [1, 2, 3].forEach((n) => window.setTimeout(() => {
-      setAsama(n);
-      if (n === 3) setSatirlar(cevap.oneriler.map((o) => ({ ...o, secili: true, deger: String(o.oneri).replace(".", ",") })));
-    }, n * 800));
+  const sonucuGoster = (c: MetrajAiCevabi) => {
+    setCevap(c);
+    setSatirlar(c.oneriler.map((o) => ({ ...o, secili: true, deger: String(o.oneri).replace(".", ",") })));
   };
 
-  const girisler: MetrajGirisi[] = satirlar.filter((s) => s.secili).map((s) => ({ id: s.id, kalemId: s.kalemId, yer: s.yer, mod: "miktar", miktar: s.deger, olculer: [], kaynak: "ai" }));
+  const baslat = async () => {
+    zamanlayicilar.current.forEach(clearTimeout);
+    iptal.current?.abort();
+    const ctrl = new AbortController();
+    iptal.current = ctrl;
+    setSatirlar([]);
+    setCevap(null);
+    setHataMesaji(null);
+    setAsama(0);
+    zamanlayicilar.current = [window.setTimeout(() => setAsama((a) => (a === 0 ? 1 : a)), 1200), window.setTimeout(() => setAsama((a) => (a === 1 ? 2 : a)), 6000)];
+    try {
+      const c = await metrajOnerisiIste({ bilgi: yapi, metin, dosya }, ctrl.signal);
+      if (ctrl.signal.aborted) return;
+      sonucuGoster(c);
+      setAsama(3);
+    } catch (e) {
+      if (ctrl.signal.aborted) return;
+      setHataMesaji(e instanceof MetrajAiHatasi ? e.message : "Beklenmeyen bir hata oluştu. Tekrar deneyin.");
+      setAsama(-1);
+    } finally {
+      zamanlayicilar.current.forEach(clearTimeout);
+    }
+  };
+
+  const prototipleDene = () => {
+    setHataMesaji(null);
+    sonucuGoster(prototipOnerisi(yapi));
+    setAsama(3);
+  };
+
+  const girisler: MetrajGirisi[] = satirlar.filter((s) => s.secili).map(oneriGirisi);
   const ozet = metrajOzeti(girisler, fiyatlar);
   const onayla = () => onOnayla(girisler.map((g) => ({ ...g, id: yeniId() })));
   const excelAl = () => dosyaIndir("ai-metraj-onerisi.csv", csvOlustur([[...SABLON_BASLIK], ...girisler.map((g) => [girisAdi(g), g.yer, girisMiktari(g), girisBirimi(g)])]));
@@ -485,9 +527,16 @@ function AiMetraj({ onOnayla }: { onOnayla: (l: MetrajGirisi[]) => void }) {
         <Card>
           <CardHeader>
             <CardTitle>Yapı bilgileri</CardTitle>
-            <CardDescription>Birkaç bilgi girin ya da proje dosyasını ekleyin, AI kalem kalem metraj önersin.</CardDescription>
+            <CardDescription>İşi anlatın, proje dosyasını ekleyin veya birkaç bilgi girin; AI kalem kalem metraj önersin.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
+            <div className="space-y-2">
+              <Label htmlFor="ai-metin">İşi kendi cümlelerinizle anlatın (isteğe bağlı)</Label>
+              <Textarea
+                id="ai-metin" rows={4} maxLength={8000} value={metin} onChange={(e) => setMetin(e.target.value)}
+                placeholder="Örn: 3. ve 4. kat döşemeleri 410'ar m², 12 cm. Kolonlar 30x60, katta 18 adet, kat yüksekliği 2,9 m. 3. katta 520 m² iç duvar örülecek."
+              />
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
                 <Label htmlFor="ai-tip">Yapı tipi</Label>
@@ -509,12 +558,12 @@ function AiMetraj({ onOnayla }: { onOnayla: (l: MetrajGirisi[]) => void }) {
             <label className="flex h-28 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed text-center text-sm font-semibold text-muted-foreground hover:border-primary hover:text-primary">
               <FileUp className="size-7" />
               {dosya ? dosya.name : "Proje dosyası ekle (isteğe bağlı)"}
-              <span className="px-4 text-xs font-normal">DWG, DXF, IFC, PDF pafta veya Excel. Dosya eklerseniz öneri daha isabetli olur.</span>
-              <input type="file" hidden accept=".dwg,.dxf,.ifc,.pdf,.xlsx,.xls" onChange={(e) => { setDosya(e.target.files?.[0] ?? null); e.target.value = ""; }} />
+              <span className="px-4 text-xs font-normal">PDF pafta, metraj tablosu (Excel .xlsx / CSV) veya fotoğraf. En fazla 15 MB. DWG çizimleri PDF olarak kaydedip ekleyin.</span>
+              <input type="file" hidden accept=".pdf,.xlsx,.csv,.txt,.png,.jpg,.jpeg,.webp,.heic" onChange={(e) => { setDosya(e.target.files?.[0] ?? null); e.target.value = ""; }} />
             </label>
             {dosya && <Button variant="link" className="h-auto p-0 text-muted-foreground" onClick={() => setDosya(null)}><X />Dosyayı kaldır</Button>}
-            <Button size="xl" className="w-full" disabled={!hazir || (asama >= 0 && asama < 3)} onClick={baslat}><Sparkles className="size-5" />Metraj önerisi çıkar</Button>
-            {asama >= 0 && (
+            <Button size="xl" className="w-full" disabled={!hazir || calisiyor} onClick={baslat}><Sparkles className="size-5" />Metraj önerisi çıkar</Button>
+            {calisiyor && (
               <ol className="space-y-2 text-sm">
                 {ADIMLAR.map((a, i) => (
                   <li key={a} className="flex items-center gap-2">
@@ -524,14 +573,21 @@ function AiMetraj({ onOnayla }: { onOnayla: (l: MetrajGirisi[]) => void }) {
                 ))}
               </ol>
             )}
+            {hataMesaji && (
+              <div role="alert" className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm">
+                <p className="flex gap-2 font-semibold text-destructive"><AlertTriangle className="mt-0.5 size-4 shrink-0" />AI önerisi alınamadı</p>
+                <p>{hataMesaji}</p>
+                {formHazir && <Button variant="outline" size="sm" onClick={prototipleDene}>AI olmadan, örnek katsayılarla dene</Button>}
+              </div>
+            )}
           </CardContent>
         </Card>
         <Card>
           <CardHeader><CardTitle>Nasıl çalışır?</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm text-muted-foreground">
-            <p><span className="font-semibold text-foreground">1. AI önerir:</span> Proje dosyasından veya yapı bilgilerinden kalem kalem miktar çıkarır, her birinin gerekçesini yazar.</p>
+            <p><span className="font-semibold text-foreground">1. AI önerir:</span> Gemini, anlattığınız işten veya proje dosyasından kalem kalem miktar çıkarır, her birinin gerekçesini yazar.</p>
             <p><span className="font-semibold text-foreground">2. Siz düzeltirsiniz:</span> Miktarları değiştirin, istemediğiniz kalemlerin işaretini kaldırın.</p>
-            <p><span className="font-semibold text-foreground">3. Onaylarsınız:</span> Kalemler manuel metraj listesine geçer. Tutar her zaman birim fiyat kartınızla, kesin matematikle hesaplanır.</p>
+            <p><span className="font-semibold text-foreground">3. Onaylarsınız:</span> Kalemler manuel metraj listesine geçer. Tutar her zaman birim fiyat kartınızla, kesin matematikle hesaplanır. Fiyatlarınız AI’ya gönderilmez.</p>
           </CardContent>
         </Card>
       </div>
@@ -542,28 +598,46 @@ function AiMetraj({ onOnayla }: { onOnayla: (l: MetrajGirisi[]) => void }) {
           <CardDescription>{satirlar.length ? `${girisler.length}/${satirlar.length} kalem seçili · tutar ${fmtMilyon(ozet.toplamKurus / 100)}` : "Öneri hazırlanınca burada listelenir"}</CardDescription>
         </CardHeader>
         <CardContent>
+          {cevap && (cevap.ozet || cevap.uyarilar.length > 0) && (
+            <div className="mb-4 space-y-2 rounded-lg bg-muted p-3 text-sm">
+              {cevap.ozet && <p>{cevap.ozet}</p>}
+              {cevap.uyarilar.length > 0 && (
+                <ul className="space-y-1">
+                  {cevap.uyarilar.map((u) => <li key={u} className="flex gap-2 text-muted-foreground"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />{u}</li>)}
+                </ul>
+              )}
+            </div>
+          )}
           {!satirlar.length ? (
-            <div className="grid h-48 place-items-center rounded-lg bg-muted text-sm text-muted-foreground">{asama >= 0 ? "Hazırlanıyor…" : "Bilgileri girip “Metraj önerisi çıkar”a basın"}</div>
+            <div className="grid h-48 place-items-center rounded-lg bg-muted px-4 text-center text-sm text-muted-foreground">
+              {calisiyor ? "Hazırlanıyor… (dosyaya göre 10-40 saniye sürebilir)" : cevap ? "AI bu bilgilerden kalem çıkaramadı. Daha fazla ayrıntı yazın veya dosya ekleyin." : "Bilgileri girip “Metraj önerisi çıkar”a basın"}
+            </div>
           ) : (
             <div className="space-y-4">
               <ul className="divide-y rounded-lg border">
                 {satirlar.map((s) => {
-                  const k = kalemBul(s.kalemId);
+                  const g = oneriGirisi(s);
+                  const ad = girisAdi(g);
+                  const birim = girisBirimi(g);
                   const duzeltildi = sayiOku(s.deger) !== s.oneri;
-                  const tutar = girisMaliyeti({ id: s.id, kalemId: s.kalemId, yer: s.yer, mod: "miktar", miktar: s.deger, olculer: [], kaynak: "ai" }, fiyatlar);
+                  const tutar = girisMaliyeti(g, fiyatlar);
                   const set = (d: Partial<OneriSatiri>) => setSatirlar((l) => l.map((x) => (x.id === s.id ? { ...x, ...d } : x)));
                   return (
                     <li key={s.id} className={cn("flex flex-wrap items-start gap-x-3 gap-y-2 p-3 text-sm", !s.secili && "opacity-50")}>
-                      <input type="checkbox" aria-label={`${k?.ad} kalemini dahil et`} checked={s.secili} onChange={(e) => set({ secili: e.target.checked })} className="mt-1 size-5 accent-[var(--primary)]" />
+                      <input type="checkbox" aria-label={`${ad} kalemini dahil et`} checked={s.secili} onChange={(e) => set({ secili: e.target.checked })} className="mt-1 size-5 accent-[var(--primary)]" />
                       <div className="min-w-0 flex-1 basis-48">
-                        <div className="flex flex-wrap items-center gap-1.5"><span className="font-semibold">{k?.ad}</span>{GUVEN[s.guven]}{duzeltildi && <Badge variant="secondary">Düzeltildi</Badge>}</div>
-                        <div className="text-xs text-muted-foreground">{s.yer} · {s.gerekce}</div>
-                        {duzeltildi && <div className="text-xs text-muted-foreground">AI önerisi: {fmtSayi(s.oneri)} {k?.birim}</div>}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold">{ad}</span>{GUVEN[s.guven]}
+                          {s.kalemId === SERBEST_KALEM && <Badge variant="secondary">Fiyat kartında yok</Badge>}
+                          {duzeltildi && <Badge variant="secondary">Düzeltildi</Badge>}
+                        </div>
+                        <div className="text-xs text-muted-foreground">{s.yer}{s.gerekce ? ` · ${s.gerekce}` : ""}</div>
+                        {duzeltildi && <div className="text-xs text-muted-foreground">AI önerisi: {fmtSayi(s.oneri)} {birim}</div>}
                       </div>
                       <div className="flex w-full items-center gap-2 pl-8 sm:w-auto sm:pl-0">
                         <div className="relative w-36">
-                          <Input aria-label={`${k?.ad} miktarı`} inputMode="decimal" value={s.deger} disabled={!s.secili} onChange={(e) => set({ deger: e.target.value })} className="h-11 pr-11 text-right font-semibold tabular" />
-                          <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted-foreground">{k?.birim}</span>
+                          <Input aria-label={`${ad} miktarı`} inputMode="decimal" value={s.deger} disabled={!s.secili} onChange={(e) => set({ deger: e.target.value })} className="h-11 pr-11 text-right font-semibold tabular" />
+                          <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted-foreground">{birim}</span>
                         </div>
                         <span className="ml-auto w-28 text-right font-semibold tabular sm:ml-0">{tutar.eksikFiyat ? "—" : fmtMilyon(tutar.ozet.genelToplamKurus / 100)}</span>
                       </div>
@@ -579,7 +653,12 @@ function AiMetraj({ onOnayla }: { onOnayla: (l: MetrajGirisi[]) => void }) {
                 <Button size="lg" onClick={onayla} disabled={!girisler.length}><CheckCircle2 />Onayla ve listeye ekle</Button>
                 <Button size="lg" variant="outline" onClick={excelAl} disabled={!girisler.length}><Download />Excel olarak al</Button>
               </div>
-              <p className="text-xs text-muted-foreground">Prototip: öneriler örnek katsayılarla üretildi. Gemini bağlandığında proje dosyanızdan okunacak. Tutarlar AI’dan değil, fiyat kartınızdan hesaplanır.</p>
+              <p className="text-xs text-muted-foreground">
+                {cevap?.kaynak === "gemini"
+                  ? `Miktarlar Gemini (${cevap.model}) tarafından önerildi; onaylamadan önce kontrol edin. `
+                  : "Bu öneri AI ile değil, örnek katsayılarla üretildi. "}
+                Tutarlar AI’dan değil, fiyat kartınızdan hesaplanır. “—” görünen kalemlerin fiyatını listeye ekledikten sonra girebilirsiniz.
+              </p>
             </div>
           )}
         </CardContent>
