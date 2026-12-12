@@ -71,15 +71,17 @@ export type ProjeMetrajiCevabi = {
   uyarilar: string[];
   ozet: string;
   model: string;
+  /** Alınamayan kalem grupları; "Eksikleri tamamla" yalnızca bunları tekrar ister. */
+  eksikParcalar: string[];
 };
 
-export async function projeMetrajiIste(cizimler: unknown[], not: string, sinyal?: AbortSignal): Promise<ProjeMetrajiCevabi> {
+export async function projeMetrajiIste(cizimler: unknown[], not: string, sinyal?: AbortSignal, parcalar?: string[]): Promise<ProjeMetrajiCevabi> {
   let cevap: Response;
   try {
     cevap = await fetch("/api/ai/proje-metraj", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cizimler, not }),
+      body: JSON.stringify({ cizimler, not, ...(parcalar ? { parcalar } : {}) }),
       signal: sinyal,
     });
   } catch (e) {
@@ -90,5 +92,5 @@ export async function projeMetrajiIste(cizimler: unknown[], not: string, sinyal?
   const veri = (await cevap.json().catch(() => null)) as (ProjeMetrajiCevabi & { hata?: string; kod?: string }) | null;
   if (cevap.status === 404 || cevap.status === 405) throw new CizimHatasi(SERVIS_YOK, "servis-yok");
   if (!cevap.ok || !veri || veri.hata) throw new CizimHatasi(veri?.hata ?? `Beklenmeyen bir hata oluştu (kod ${cevap.status}).`, veri?.kod ?? "bilinmiyor");
-  return { katlar: veri.katlar ?? [], kalemler: veri.kalemler ?? [], uyarilar: veri.uyarilar ?? [], ozet: veri.ozet ?? "", model: veri.model ?? "" };
+  return { katlar: veri.katlar ?? [], kalemler: veri.kalemler ?? [], uyarilar: veri.uyarilar ?? [], ozet: veri.ozet ?? "", model: veri.model ?? "", eksikParcalar: veri.eksikParcalar ?? [] };
 }

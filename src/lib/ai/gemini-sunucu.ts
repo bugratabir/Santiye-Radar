@@ -48,6 +48,33 @@ async function gFetch(adres: string, ayar: RequestInit = {}): Promise<Response> 
   }
 }
 
+/*
+ * Dakikalık kota bekçisi (bu sunucu sürecindeki tüm Gemini istekleri için ortak).
+ * Ücretsiz katman: dakikada 5 istek, 250 bin girdi token'ı. Ücretli katmanda .env.local'a
+ * GEMINI_RPM / GEMINI_TPM yazılarak yükseltilir. Sınır dolacaksa istek gönderilmeden beklenir;
+ * böylece paralel parçalar birbirini 429'a düşürmez.
+ */
+const RPM = Math.max(1, Number(process.env.GEMINI_RPM) || 5);
+const TPM = Math.max(10_000, Number(process.env.GEMINI_TPM) || 250_000);
+const pencere: { t: number; token: number }[] = [];
+let kuyruk: Promise<void> = Promise.resolve();
+function kotaBekle(token: number): Promise<void> {
+  const is = kuyruk.then(async () => {
+    const tok = Math.min(token, TPM);
+    for (;;) {
+      const simdi = Date.now();
+      while (pencere.length && simdi - pencere[0].t > 60_000) pencere.shift();
+      const kullanilan = pencere.reduce((a, x) => a + x.token, 0);
+      if (pencere.length < RPM && kullanilan + tok <= TPM) { pencere.push({ t: simdi, token: tok }); return; }
+      const bekle = Math.max(500, 60_000 - (simdi - pencere[0].t) + 250);
+      console.info(`[gemini] dakikalık kota dolu (${pencere.length}/${RPM} istek, ~${Math.round(kullanilan / 1000)}k/${Math.round(TPM / 1000)}k token), ${Math.round(bekle / 1000)} sn bekleniyor…`);
+      await new Promise((ok) => setTimeout(ok, bekle));
+    }
+  });
+  kuyruk = is.catch(() => undefined);
+  return is;
+}
+
 const BAGLANTI_MESAJI = (kod: string) =>
   `Bilgisayarınız Gemini sunucusuna (generativelanguage.googleapis.com) bağlanamadı (hata: ${kod}). ` +
   "VPN, kurumsal ağ, antivirüs veya güvenlik duvarı Google'ı engelliyor olabilir. Başka bir ağda (ör. telefon interneti) tekrar deneyin.";
@@ -141,6 +168,9 @@ async function geminiAkis(o: { anahtar: string; govde: string; sure: number }):
     const govde = await cevap.text().catch(() => "");
     console.error(`[gemini] HTTP ${cevap.status}:`, govde.slice(0, 1000));
     // 429: dakikalık kota (ücretsiz katmanda ~5 istek/dk). Google'ın önerdiği süre kadar bekleyip tekrar dene.
+    const gunluk = cevap.status === 429 && /PerDay|per_day|per day/i.test(govde);
+    if (gunluk)
+      return { tur: "hata", tekrar: false, yanit: hataYaniti(429, "gunluk-kota", "Gemini'nin GÜNLÜK ücretsiz kotası doldu (ücretsiz katmanda günde yaklaşık 20 istek; her proje metrajı 4 istek kullanır). Kota Türkiye saatiyle 11:00 civarında sıfırlanır. Kalıcı çözüm: Google AI Studio'da faturalandırmayı açmak (Tier 1)." ) };
     const oneri = Number(/"retryDelay":\s*"(\d+(?:\.\d+)?)s"/.exec(govde)?.[1] ?? NaN);
     const bekle = cevap.status === 429 ? Math.min(60_000, (Number.isFinite(oneri) ? oneri : 30) * 1000 + 1000) : 1500;
     return { tur: "hata", yanit: geminiHatasi(cevap.status, govde), tekrar: cevap.status >= 500 || cevap.status === 429, bekle, dusunceYok: cevap.status === 400 && /thinking/i.test(govde) };
@@ -197,7 +227,8 @@ export async function geminiJson<T>(o: { anahtar: string; sistem: string; parcal
   for (let deneme = 0; deneme < 3; deneme++) {
     const kalan = bitisZamani - Date.now();
     if (deneme > 0 && kalan < 30_000) break;
-    const r = await geminiAkis({ anahtar: o.anahtar, govde, sure: kalan });
+    await kotaBekle(Math.ceil(govde.length / 3));
+    const r = await geminiAkis({ anahtar: o.anahtar, govde, sure: Math.max(30_000, bitisZamani - Date.now()) });
     if (r.tur === "hata") {
       son = { ok: false, yanit: r.yanit };
       if (r.dusunceYok) { console.warn("[gemini] model düşünce özetini desteklemiyor, onsuz deneniyor…"); govde = govdeYap(false); continue; }
