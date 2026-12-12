@@ -39,9 +39,10 @@ Katalogda olmayan iş için kalemId="${SERBEST_KALEM}", ozelAd ve birim yaz.
 3. Çift sayma: kolon ve perde yüksekliği = kat yüksekliği − döşeme kalınlığı; kiriş yüksekliği = kiriş yüksekliği − döşeme kalınlığı. Aynı elemanı hem mimari hem statik çizimden sayma: betonarmeyi STATİK, ince işleri MİMARİ, iksayı GEOTEKNİK çizimden al.
 4. Her kat ayrı satır veya ayrı kalem olsun; "yer" alanına kat ve eleman grubunu yaz (ör. "Zemin kat kolonları", "2. bodrum perdeler").
 5. Detay paftalarındaki ve tablolardaki tekrar eden etiketleri (kolon detayları, donatı tabloları) PLAN gibi sayma; eleman sayısını plan paftalarından al.
-6. Bir kalemde en fazla 40 satır; aynı ölçülü elemanları adet ile birleştir.
-7. "katlar": bulduğun katların adı, alt ve üst kotu, kat yüksekliği (m).
-8. "uyarilar": en fazla 8 kısa not (eksik bilgi, varsayım, kontrol edilmesi gerekenler). "ozet": patron için 2-3 cümle.`;
+6. Kolon ve kiriş DONATI KESİTLERİ (detay paftalarındaki kesit çizimleri): kesit ölçüsünü ve donatıyı, kesit çiziminin HEMEN ALTINDAKİ yazıdan al (ör. "S101 35/60", "K105 30/50", "8Ø16", "Ø8/10"). Yazılarda y yukarı doğru artar; kesidin altındaki yazı aynı x civarında, biraz daha küçük y'dedir. Dimension (ölçü çizgisi) değerlerini ve çizgi uzunluklarını kesit ölçüsü olarak KULLANMA. Altındaki yazı ile plandaki etiket çelişirse altındaki yazıyı esas al ve uyarilar'a yaz.
+7. Bir kalemde en fazla 40 satır; aynı ölçülü elemanları adet ile birleştir.
+8. "katlar": bulduğun katların adı, alt ve üst kotu, kat yüksekliği (m).
+9. "uyarilar": en fazla 8 kısa not (eksik bilgi, varsayım, kontrol edilmesi gerekenler). "ozet": patron için 2-3 cümle.`;
 
 const SATIR = {
   type: "OBJECT",
