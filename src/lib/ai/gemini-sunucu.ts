@@ -118,7 +118,7 @@ type Olay = { candidates?: { finishReason?: string; content?: { parts?: Parca[] 
 
 /** Tek deneme: akışlı (SSE) istek; uzun cevaplarda bağlantının kopmasını önler. */
 async function geminiAkis(o: { anahtar: string; govde: string; sure: number }):
-  Promise<{ tur: "hata"; yanit: Response; tekrar: boolean; dusunceYok?: boolean } | { tur: "tamam"; ham: string; bitis?: string; engel?: string; kullanim?: Record<string, number> }> {
+  Promise<{ tur: "hata"; yanit: Response; tekrar: boolean; bekle?: number; dusunceYok?: boolean } | { tur: "tamam"; ham: string; bitis?: string; engel?: string; kullanim?: Record<string, number> }> {
   let cevap: Response;
   try {
     cevap = await gFetch(`${TABAN}/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:streamGenerateContent?alt=sse`, {
@@ -140,7 +140,10 @@ async function geminiAkis(o: { anahtar: string; govde: string; sure: number }):
   if (!cevap.ok) {
     const govde = await cevap.text().catch(() => "");
     console.error(`[gemini] HTTP ${cevap.status}:`, govde.slice(0, 1000));
-    return { tur: "hata", yanit: geminiHatasi(cevap.status, govde), tekrar: cevap.status >= 500, dusunceYok: cevap.status === 400 && /thinking/i.test(govde) };
+    // 429: dakikalık kota (ücretsiz katmanda ~5 istek/dk). Google'ın önerdiği süre kadar bekleyip tekrar dene.
+    const oneri = Number(/"retryDelay":\s*"(\d+(?:\.\d+)?)s"/.exec(govde)?.[1] ?? NaN);
+    const bekle = cevap.status === 429 ? Math.min(60_000, (Number.isFinite(oneri) ? oneri : 30) * 1000 + 1000) : 1500;
+    return { tur: "hata", yanit: geminiHatasi(cevap.status, govde), tekrar: cevap.status >= 500 || cevap.status === 429, bekle, dusunceYok: cevap.status === 400 && /thinking/i.test(govde) };
   }
 
   let dusunce = 0;
@@ -191,14 +194,20 @@ export async function geminiJson<T>(o: { anahtar: string; sistem: string; parcal
   let govde = govdeYap(true);
 
   let son: Sonuc<T> | null = null;
-  for (let deneme = 0; deneme < 2; deneme++) {
+  for (let deneme = 0; deneme < 3; deneme++) {
     const kalan = bitisZamani - Date.now();
     if (deneme > 0 && kalan < 30_000) break;
     const r = await geminiAkis({ anahtar: o.anahtar, govde, sure: kalan });
     if (r.tur === "hata") {
       son = { ok: false, yanit: r.yanit };
       if (r.dusunceYok) { console.warn("[gemini] model düşünce özetini desteklemiyor, onsuz deneniyor…"); govde = govdeYap(false); continue; }
-      if (r.tekrar) { console.warn("[gemini] yeniden deneniyor…"); continue; }
+      if (r.tekrar) {
+        const bekle = r.bekle ?? 1500;
+        if (bitisZamani - Date.now() - bekle < 30_000) return son;
+        console.warn(`[gemini] ${Math.round(bekle / 1000)} sn sonra yeniden deneniyor…`);
+        await new Promise((ok) => setTimeout(ok, bekle));
+        continue;
+      }
       return son;
     }
     if (r.engel) return { ok: false, yanit: hataYaniti(422, "engellendi", `Gemini bu içeriği işlemeyi reddetti (${r.engel}).`) };
