@@ -110,7 +110,7 @@ export function mahalleriBul(g: Geometri): { mahaller: Mahal[]; atanamayan: numb
 type Tur = "parke" | "seramik" | "mermer" | "boya" | "asma-tavan";
 const dosemeTuru = (m: Mahal): Tur | null => {
   const d = (m.doseme ?? "").toLocaleLowerCase("tr");
-  if (/parke|laminat/.test(d)) return "parke";
+  if (/parke|lamin/.test(d)) return "parke"; // "Laminant P." gibi yazım farkları
   if (/seramik|ser\.?$|granit|porselen|karo|fayans/.test(d)) return "seramik";
   if (/mermer|traverten/.test(d)) return "mermer";
   if (!d && /balkon|teras/i.test(m.ad)) return "seramik";

@@ -194,8 +194,8 @@ export function CizimMetraj({ onOnayla, ilkDosyalar }: { onOnayla: (l: MetrajGir
         <Card>
           <CardHeader><CardTitle>Nasıl çalışır?</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm text-muted-foreground">
-            <p><span className="font-semibold text-foreground">1. Çizimler okunur:</span> Her DWG sunucumuzda açılır. Katmanların uzunluk, alan ve adetleri kodla kesin ölçülür; kat başlıkları, kotlar, “S101 (35/60)” gibi eleman etiketleri ve “d=12cm” gibi kalınlıklar toplanır.</p>
-            <p><span className="font-semibold text-foreground">2. AI projeyi inceler:</span> Bu özetten katları bulur, betonarmeyi statikten, ince işleri mimariden, iksayı geoteknikten alarak kalem kalem ölçü satırları yazar. 1-3 dakika sürebilir.</p>
+            <p><span className="font-semibold text-foreground">1. Çizimler kodla ölçülür:</span> Her DWG sunucumuzda açılır. Statikten kolon, perde, kiriş, döşeme, radye ve kalıp kat kat ölçülür; geoteknikteki müellif metraj özeti (kuyu temel) okunur; mimarideki oda damgalarından parke, zemin seramiği ve tavan boyası alanları toplanır.</p>
+            <p><span className="font-semibold text-foreground">2. AI eksikleri tamamlar:</span> Kodla ölçülemeyen kalemleri (kazı, donatı, duvar, sıva, fayans, doğrama …) metraj tariflerine göre kalem kalem ölçü satırı olarak yazar ve kod ölçümünü kontrol eder. 1-3 dakika sürebilir.</p>
             <p><span className="font-semibold text-foreground">3. Çarpımı uygulama yapar:</span> Her satır adet × en × boy × yükseklik olarak hesaplanır, tutar fiyat kartınızdan gelir. Siz satırları kontrol edip onaylarsınız.</p>
           </CardContent>
         </Card>

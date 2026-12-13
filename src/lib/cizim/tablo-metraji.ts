@@ -102,11 +102,13 @@ function perdeUstKotuBul(g: Geometri): number | null {
   return [...say.entries()].sort((a, b) => b[1] - a[1])[0][0];
 }
 
-const GEOTEKNIK = /GEOTEKN[İI]K|KUYU\s+(TEMEL|PERDE)|[İI]KSA\s+(PLANI|KES[İI]T|G[ÖO]R[ÜU]N)|FORE\s+KAZIK|ANKRAJ/i;
+// Geoteknik pafta işaretleri; statik notlarındaki tek bir "geoteknik rapor" atfı yetmesin diye en az iki farklı işaret aranır
+const GEOTEKNIK_ISARETLERI = [/GEOTEKN[İI]K\s+PROJE/i, /[İI]KSA\s+(PLANI|KES[İI]T|G[ÖO]R[ÜU]N)/i, /KUYU\s+(TEMEL|PERDE)/i, /FORE\s+KAZIK/i, /ANKRAJ\s+(PLANI|DETAY|KES[İI]T)/i, /KAZI\s+SINIRI/i];
+const geoteknikMi = (g: Geometri) => GEOTEKNIK_ISARETLERI.filter((re) => g.yazilar.some((y) => re.test(y.t))).length >= 2;
 
 export function tabloMetrajiCikar(g: Geometri): TabloMetraji | null {
   const tablolar = metrajTablolariniBul(g);
-  const geoteknik = g.yazilar.some((y) => GEOTEKNIK.test(y.t));
+  const geoteknik = geoteknikMi(g);
   if (!tablolar.length && !geoteknik) return null;
   const uyarilar: string[] = [];
   const kalemler: AiProjeKalemi[] = [];
