@@ -5,7 +5,8 @@
  * Tarifler genel yöntemdir (projeye özel sayı yazılmaz); AI her yeni projede uygular.
  */
 import * as React from "react";
-import { AlertTriangle, CheckCircle2, Loader2, Plus, RotateCcw, Save } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, ArrowLeft, CheckCircle2, Loader2, Plus, RotateCcw, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -48,6 +49,7 @@ export function TarifYonetimi() {
   return (
     <main className="mx-auto max-w-4xl space-y-4 p-4 sm:p-8">
       <div>
+        <Link href="/metraj" className="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary"><ArrowLeft className="size-4" />Uygulamaya dön</Link>
         <h1 className="font-display text-3xl font-bold">Metraj tarifleri</h1>
         <p className="text-muted-foreground">Ürün yönetimi · Bu tarifler TÜM müşterilerin DWG proje metrajında AI’ya talimat olarak verilir. Projeye özel sayı yazmayın; “nasıl ölçülür” yazın.</p>
       </div>
