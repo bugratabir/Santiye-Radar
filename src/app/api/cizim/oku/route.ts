@@ -13,6 +13,7 @@ import { cizimiOlc, type CizimVeritabani } from "@/lib/cizim/olcum";
 import { DwgOkumaHatasi, cizimVeritabaniOku, libredwg, turBul } from "@/lib/cizim/dwg-oku";
 import { geometriCikar } from "@/lib/cizim/geometri";
 import { tabloMetrajiCikar } from "@/lib/cizim/tablo-metraji";
+import { mahalMetrajiCikar } from "@/lib/cizim/mahal";
 import { betonarmeMetrajiCikar } from "@/lib/cizim/betonarme-metraj";
 
 export const runtime = "nodejs";
@@ -82,6 +83,12 @@ export async function POST(istek: Request) {
         ozet.tabloMetraji = tabloMetrajiCikar(geometri);
       } catch (e) {
         console.error("Metraj tablosu okunamadı", e);
+      }
+      // Mimari çizimlerde oda damgalarından (Alan + Döşeme/Duvar/Tavan) kaplama alanları kat kat toplanır.
+      try {
+        ozet.mahal = mahalMetrajiCikar(geometri);
+      } catch (e) {
+        console.error("Oda damgaları okunamadı", e);
       }
     } catch (e) {
       console.error("Geometri çıkarılamadı", e);

@@ -160,14 +160,14 @@ export async function POST(istek: Request) {
 
   // Kodla ölçülen kalemler (statik çizimden betonarme): AI bunları yazmaz; kat bilgisi ve özet bağlam olarak verilir
   const olculenKalemler = new Set(Array.isArray(govde.olculen?.kalemler) ? govde.olculen.kalemler.map(String).filter((id) => METRAJ_KALEMLERI.some((k) => k.id === id) && id !== SERBEST_KALEM) : []);
-  const olculenOzet = kisalt(govde.olculen?.ozet, 12_000);
+  const olculenOzet = kisalt(govde.olculen?.ozet, 24_000);
   const olculenKatlar = Array.isArray(govde.olculen?.katlar) ? JSON.stringify(govde.olculen.katlar).slice(0, 4000) : "";
   const olculenMetni = olculenKalemler.size
-    ? `KODLA ÖLÇÜLEN BETONARME (bu kalemler zaten çizimden ölçüldü, SEN YAZMA: ${[...olculenKalemler].join(", ")}). Kat adlarını ve kat yüksekliklerini buradan al:\nKATLAR: ${olculenKatlar}\n${olculenOzet}`
+    ? `KODLA ÖLÇÜLEN KALEMLER (bu kalemler zaten çizimden ölçüldü veya çizimdeki tablolardan okundu, SEN YAZMA: ${[...olculenKalemler].join(", ")}). Kat adlarını ve kat yüksekliklerini buradan al:\nKATLAR: ${olculenKatlar}\n${olculenOzet}`
     : "";
   const parcalarListesi: Parca[] = [
     ...PARCALAR.map((p) => ({ ...p, kalemler: p.kalemler.filter((id) => !olculenKalemler.has(id)) })).filter((p) => p.kalemler.length),
-    ...(olculenKalemler.size ? [{ ad: KONTROL, kalemler: [], turler: ["statik"], kontrol: true }] : []),
+    ...(olculenKalemler.has("beton-c30") || olculenKalemler.has("beton-c25") ? [{ ad: KONTROL, kalemler: [], turler: ["statik"], kontrol: true }] : []),
   ];
 
   type Ham = { katlar?: unknown[]; kalemler?: unknown[]; uyarilar?: unknown[]; ozet?: unknown };

@@ -8,6 +8,7 @@
  */
 import type { BetonarmeMetraji } from "./betonarme-metraj";
 import type { TabloMetraji } from "./tablo-metraji";
+import type { MahalMetraji } from "./mahal";
 
 export type Dikdortgen = { a: number; b: number; adet: number };
 
@@ -58,5 +59,7 @@ export type CizimOzeti = {
   betonarme?: BetonarmeMetraji | null;
   /** Çizimdeki müellif metraj tabloları (geoteknik: kuyu temel betonu, demiri, kalıbı) — kodla okunur */
   tabloMetraji?: TabloMetraji | null;
+  /** Mimari kat planlarındaki oda damgaları ve bunlardan toplanan kaplama alanları — kodla okunur */
+  mahal?: MahalMetraji | null;
   sureMs: number;
 };

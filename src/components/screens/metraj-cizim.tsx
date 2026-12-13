@@ -29,7 +29,7 @@ import {
 } from "@/lib/cizim/eslestirme";
 import { CizimHatasi, aiEslestir, cizimOku, projeMetrajiIste, type AiEslestirmeCevabi, type ProjeMetrajiCevabi } from "@/lib/cizim/istemci";
 import { katSirasi } from "@/lib/cizim/kat-sirasi";
-import { kodlaOlculenler, type TabloMetraji } from "@/lib/cizim/tablo-metraji";
+import { aiCakismalariniAyikla, kodlaOlculenler, type TabloMetraji } from "@/lib/cizim/tablo-metraji";
 import type { CizimOzeti, KatmanOzeti } from "@/lib/cizim/tipler";
 import { cn } from "@/lib/utils";
 
@@ -301,7 +301,8 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
   // çizimdeki müellif metraj tabloları (kuyu temel) — ikisi de kodla; AI bu kalemleri yazmaz.
   const betonarme = cizimler.map((c) => c.ozet?.betonarme).find((b) => b && b.kalemler.length) ?? null;
   const tablolar = cizimler.map((c) => c.ozet?.tabloMetraji).filter((t): t is TabloMetraji => !!t);
-  const kodla = kodlaOlculenler(betonarme, tablolar);
+  const mahal = cizimler.map((c) => c.ozet?.mahal).find((m) => m && m.kalemler.length) ?? null;
+  const kodla = kodlaOlculenler(betonarme, tablolar, mahal);
   const kodlaVar = kodla.kalemler.length > 0;
 
   React.useEffect(() => {
@@ -320,7 +321,7 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
     const kodKatlari = betonarme?.katlar.map((k) => ({ ad: k.ad, altKot: k.altKot, ustKot: k.ustKot, yukseklik: k.yukseklik ?? 0 })) ?? [];
     const ekBilgi = kodla.geoOzet ? `${kodla.geoOzet} Donatıyı (demir) yazarken bu tablodaki kuyu temel demirini tekrar ekleme.` : "";
     const olculen = kodlaVar
-      ? { kalemler: kodla.olculenIdler, katlar: kodKatlari, ozet: [betonarme ? betonarmeOzetMetni(betonarme) : "", ekBilgi].filter(Boolean).join("\n") }
+      ? { kalemler: kodla.olculenIdler, katlar: kodKatlari, ozet: [betonarme ? betonarmeOzetMetni(betonarme) : "", ekBilgi, kodla.mahalOzet].filter(Boolean).join("\n") }
       : undefined;
     let c: ProjeMetrajiCevabi | null = null;
     let aiHatasi: string | null = null;
@@ -344,7 +345,7 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
           ozet: [cevap.ozet, c.ozet].filter(Boolean).join(" "),
           eksikParcalar: c.eksikParcalar,
         });
-        setSatirlar((s) => [...s, ...yeni(c.kalemler)]);
+        setSatirlar((s) => [...s, ...yeni(aiCakismalariniAyikla(c.kalemler, kodla.kalemler))]);
         return;
       }
       if (!c && !kodlaVar) { setHata(aiHatasi); return; }
@@ -355,8 +356,8 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
         uyarilar: [...kodla.uyarilar, ...ai.uyarilar],
         ozet: [kodla.ozet, ai.ozet].filter(Boolean).join(" "),
       });
-      setSatirlar([...yeni(kodla.kalemler), ...yeni(ai.kalemler)]);
-      if (aiHatasi) setHata(`${betonarme ? "Betonarme statik çizimden ölçüldü" : "Çizimdeki metraj tablosu okundu"}; diğer kalemler alınamadı: ${aiHatasi}`);
+      setSatirlar([...yeni(kodla.kalemler), ...yeni(aiCakismalariniAyikla(ai.kalemler, kodla.kalemler))]);
+      if (aiHatasi) setHata(`Çizimden kodla ölçülen kalemler listelendi; AI'nın çıkaracağı diğer kalemler alınamadı: ${aiHatasi}`);
     } finally {
       if (iptal.current === ctrl) setDurum("bos");
     }
@@ -409,6 +410,7 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
           {cizimler.length} çizim birlikte incelenir: {cizimler.map((c) => TUR_ADI[cizimTuruTahmini(c.ad)]).join(" + ")}
           {betonarme && <> · Betonarme statik çizimden kodla ölçüldü ({betonarme.katlar.length} kat{betonarme.ham.radye ? " + radye" : ""})</>}
           {kodla.geoOzet && <> · Kuyu temel geoteknikteki metraj özetinden okundu</>}
+          {mahal && <> · Parke, zemin seramiği ve tavan boyası mimarideki oda damgalarından toplandı ({mahal.mahaller.length} oda)</>}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

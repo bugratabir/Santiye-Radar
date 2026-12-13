@@ -17,6 +17,7 @@
 import type { Geometri, Yazi } from "./geometri";
 import type { AiKalemSatiri, AiProjeKalemi } from "./eslestirme";
 import type { BetonarmeMetraji } from "./betonarme-metraj";
+import type { MahalMetraji } from "./mahal";
 
 export type TabloSatiri = { aciklama: string; miktar: number; birim: string };
 export type MetrajTablosu = { baslik: string; satirlar: TabloSatiri[] };
@@ -166,10 +167,10 @@ export function kuyuPerdeCakismasi(b: BetonarmeMetraji, geo: TabloMetraji): { ka
 }
 
 /** Kodla ölçülen/okunan her şeyi birleştirir: statikten betonarme + geoteknik metraj tabloları + çakışma minhaları. */
-export function kodlaOlculenler(betonarme: BetonarmeMetraji | null, tablolar: TabloMetraji[]) {
+export function kodlaOlculenler(betonarme: BetonarmeMetraji | null, tablolar: TabloMetraji[], mahal: MahalMetraji | null = null) {
   const geo = tablolar.filter((t) => t.geoteknik);
-  const kalemler: AiProjeKalemi[] = [...(betonarme?.kalemler ?? []), ...geo.flatMap((t) => t.kalemler)];
-  const uyarilar: string[] = [...(betonarme?.uyarilar ?? []), ...geo.flatMap((t) => t.uyarilar)];
+  const kalemler: AiProjeKalemi[] = [...(betonarme?.kalemler ?? []), ...geo.flatMap((t) => t.kalemler), ...(mahal?.kalemler ?? [])];
+  const uyarilar: string[] = [...(betonarme?.uyarilar ?? []), ...geo.flatMap((t) => t.uyarilar), ...(mahal?.uyarilar ?? [])];
   const ozet: string[] = betonarme ? [betonarme.ozet] : [];
   const geoKalem = geo.find((t) => t.kalemler.length);
   if (betonarme && geoKalem) {
@@ -183,5 +184,28 @@ export function kodlaOlculenler(betonarme: BetonarmeMetraji | null, tablolar: Ta
   const idler = new Set<string>();
   if (betonarme?.kalemler.length) ["beton-c30", "beton-c25", "kalip", "grobeton"].forEach((id) => idler.add(id));
   if (geo.some((t) => t.kalemler.some((k) => k.kalemId === "kuyu-temel"))) idler.add("kuyu-temel");
-  return { kalemler, uyarilar: [...new Set(uyarilar)], ozet: ozet.join(" "), geoOzet, olculenIdler: [...idler] };
+  // Oda damgaları: parke tamamen kodla; zemin seramiği ve tavan boyası kodla, duvar fayansı/boyası AI'da
+  const mahalIdleri = new Set(mahal?.kalemler.map((k) => k.kalemId) ?? []);
+  if (mahalIdleri.has("parke")) idler.add("parke");
+  let mahalOzet = "";
+  if (mahal?.kalemler.length) {
+    const kod = [...mahalIdleri].map((id) => (id === "seramik" ? "zemin seramiği" : id === "boya" ? "tavan boyası" : id)).join(", ");
+    mahalOzet = `MİMARİ ODA DAMGALARI kodla okundu ve şu kalemler kat kat yazıldı: ${kod}. Sen seramikte YALNIZCA duvar fayansını (ıslak hacim çevresi × kaplama yüksekliği), boyada YALNIZCA duvar boyasını yaz; zemin seramiği, parke ve tavan boyasını tekrar yazma. Oda listesi (alanlar damgalardan):\n${mahal.ozet}`;
+  }
+  return { kalemler, uyarilar: [...new Set(uyarilar)], ozet: ozet.join(" "), geoOzet, mahalOzet, olculenIdler: [...idler] };
+}
+
+/**
+ * AI kalemlerinden kodla yazılmış kısımlarla çakışan satırları ayıklar: kod zemin seramiğini yazdıysa
+ * AI'nın zemin/taban seramiği satırları, kod tavan boyasını yazdıysa AI'nın tavan boyası satırları düşer.
+ */
+export function aiCakismalariniAyikla(ai: AiProjeKalemi[], kod: AiProjeKalemi[]): AiProjeKalemi[] {
+  const kodda = (id: string) => kod.some((k) => k.kalemId === id && k.kaynak.startsWith("Mimari çizim: oda damgaları"));
+  const cakisir = (id: string, aciklama: string) =>
+    (id === "seramik" && kodda("seramik") && /zemin|taban|döşeme|doseme/i.test(aciklama) && !/duvar|fayans/i.test(aciklama)) ||
+    (id === "boya" && kodda("boya") && /tavan/i.test(aciklama) && !/duvar/i.test(aciklama)) ||
+    (id === "parke" && kodda("parke"));
+  return ai
+    .map((k) => ({ ...k, satirlar: k.satirlar.filter((s) => !cakisir(k.kalemId, `${k.ozelAd ?? ""} ${s.aciklama}`)) }))
+    .filter((k) => k.satirlar.length);
 }
