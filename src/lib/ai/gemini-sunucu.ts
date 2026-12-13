@@ -162,6 +162,9 @@ type Olay = { candidates?: { finishReason?: string; content?: { parts?: Parca[] 
 async function geminiAkis(o: { anahtar: string; govde: string; sure: number }):
   Promise<{ tur: "hata"; yanit: Response; tekrar: boolean; bekle?: number; durum?: number; dusunceYok?: boolean } | { tur: "tamam"; ham: string; bitis?: string; engel?: string; kullanim?: Record<string, number> }> {
   let cevap: Response;
+  const t0 = Date.now();
+  const gecen = () => `${(Math.round((Date.now() - t0) / 100) / 10).toString().replace(".", ",")} sn`;
+  const boyut = `${Math.round(Buffer.byteLength(o.govde) / 1024)} KB`;
   try {
     cevap = await gFetch(`${TABAN}/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:streamGenerateContent?alt=sse`, {
       method: "POST",
@@ -171,9 +174,12 @@ async function geminiAkis(o: { anahtar: string; govde: string; sure: number }):
     });
   } catch (e) {
     const zaman = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
-    if (!zaman) console.error("[gemini] istek başarısız:", e);
+    const kod = hataKodu(e);
+    // Bağlantı hatalarında tek satır yeter: ne kadar sürede ve hangi boyuttaki istekte koptuğu teşhis için yazılır
+    if (baglantiHatasi(kod)) console.warn(`[gemini] bağlantı koptu: ${kod} · ${boyut} istek · ${gecen()} sonra, Google'dan yanıt gelmeden`);
+    else if (!zaman) console.error("[gemini] istek başarısız:", e);
     return {
-      tur: "hata", tekrar: !zaman && baglantiHatasi(hataKodu(e)),
+      tur: "hata", tekrar: !zaman && baglantiHatasi(kod),
       yanit: hataYaniti(504, zaman ? "zaman-asimi" : "baglanti", zaman
         ? `Gemini ${Math.round(o.sure / 1000)} saniye içinde yanıt vermedi. Tekrar deneyin.`
         : BAGLANTI_MESAJI(hataKodu(e))),
@@ -213,7 +219,9 @@ async function geminiAkis(o: { anahtar: string; govde: string; sure: number }):
     isle(tampon);
   } catch (e) {
     const zaman = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
-    console.error("[gemini] cevap okunurken koptu:", e);
+    const kod = hataKodu(e);
+    if (baglantiHatasi(kod) || zaman) console.warn(`[gemini] cevap okunurken koptu: ${zaman ? "süre doldu" : kod} · ${gecen()} sonra, ${ham.length} karakter gelmişti`);
+    else console.error("[gemini] cevap okunurken koptu:", e);
     if (!ham) return { tur: "hata", tekrar: !zaman, yanit: hataYaniti(504, "kopma", zaman ? `Gemini ${Math.round(o.sure / 1000)} saniye içinde cevabı bitiremedi. Tekrar deneyin.` : "Gemini'nin cevabı yarıda koptu. Tekrar deneyin.") };
     bitis = bitis ?? "KOPMA";
   }
@@ -245,7 +253,7 @@ export async function geminiJson<T>(o: { anahtar: string; sistem: string; parcal
   // Uzun cevaplar (proje metrajı) dakikalarca sürer: süresi yetmeyecek bir denemeye başlanmaz
   const gerekenSure = Math.max(30_000, Math.min(120_000, sure * 0.4));
   let son: Sonuc<T> | null = null;
-  let sunucuHatasi = 0;
+  let sunucuHatasi = 0, baglantiKopmasi = 0;
   for (let deneme = 0; deneme < 8; deneme++) {
     const kalan = bitisZamani - Date.now();
     if (deneme > 0 && kalan < gerekenSure) break;
@@ -255,9 +263,11 @@ export async function geminiJson<T>(o: { anahtar: string; sistem: string; parcal
       son = { ok: false, yanit: r.yanit };
       if (r.dusunceYok) { console.warn("[gemini] model düşünce özetini desteklemiyor, onsuz deneniyor…"); govde = govdeYap(false); continue; }
       if (r.tekrar) {
+        // 5xx: 5, 10, 20, 40, 60 sn · 429: Google'ın önerdiği süre · bağlantı kopması: 3, 6, 12, 24, 30 sn
         const bekle = r.durum && r.durum >= 500
           ? Math.min(60_000, 5_000 * 2 ** sunucuHatasi++) + Math.round(Math.random() * 1500)
-          : r.bekle ?? 1500;
+          : r.durum === 429 ? r.bekle ?? 30_000
+            : Math.min(30_000, 3_000 * 2 ** baglantiKopmasi++) + Math.round(Math.random() * 1000);
         if (bitisZamani - Date.now() - bekle < gerekenSure) return son;
         console.warn(`[gemini] ${r.durum ? `HTTP ${r.durum}; ` : ""}${Math.round(bekle / 1000)} sn sonra yeniden deneniyor…`);
         await new Promise((ok) => setTimeout(ok, bekle));
