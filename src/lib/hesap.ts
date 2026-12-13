@@ -101,6 +101,15 @@ export function gunlukIscilikKurus(isci: number, yevmiye: number) {
   return Math.round(isci) * tlToKurus(yevmiye);
 }
 
+// ---------- Para birimi ----------
+/** Şantiyenin sözleşme bedeli / keşif tutarı bu para biriminde girilir. Harcamalar her zaman TL. */
+export type ParaBirimi = "TRY" | "EUR" | "USD";
+export const PARA_BIRIMLERI: Record<ParaBirimi, { ad: string; simge: string }> = {
+  TRY: { ad: "Türk Lirası", simge: "₺" },
+  EUR: { ad: "Euro", simge: "€" },
+  USD: { ad: "Dolar", simge: "$" },
+};
+
 // ---------- Biçimlendirme ----------
 const tlFmt = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 });
 const tlFmt2 = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -111,9 +120,17 @@ export const fmtKurus = (kurus: number) => tlFmt.format(kurus / 100);
 export const fmtKurusTam = (kurus: number) => tlFmt2.format(kurus / 100);
 export const fmtSayi = (n: number) => sayiFmt.format(n);
 
-/** 12.430.000 → "₺12,4 Mn" */
-export function fmtMilyon(tl: number) {
-  if (Math.abs(tl) >= 1_000_000) return `₺${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 }).format(tl / 1_000_000)}\u00a0Mn`;
-  if (Math.abs(tl) >= 1_000) return `₺${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 }).format(tl / 1_000)}\u00a0B`;
-  return fmtTL(tl);
+/** Tutarı seçilen para biriminde yazar: fmtPara(12400, "EUR") → "€12.400" */
+export function fmtPara(tutar: number, para: ParaBirimi = "TRY") {
+  if (para === "TRY") return fmtTL(tutar);
+  const kesirli = !Number.isInteger(tutar);
+  return new Intl.NumberFormat("tr-TR", { style: "currency", currency: para, minimumFractionDigits: kesirli ? 2 : 0, maximumFractionDigits: kesirli ? 2 : 0 }).format(tutar);
+}
+
+/** 12.430.000 → "₺12,4 Mn" (para birimi verilirse "€12,4 Mn") */
+export function fmtMilyon(tutar: number, para: ParaBirimi = "TRY") {
+  const simge = PARA_BIRIMLERI[para].simge;
+  if (Math.abs(tutar) >= 1_000_000) return `${simge}${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 }).format(tutar / 1_000_000)}\u00a0Mn`;
+  if (Math.abs(tutar) >= 1_000) return `${simge}${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 }).format(tutar / 1_000)}\u00a0B`;
+  return fmtPara(tutar, para);
 }
