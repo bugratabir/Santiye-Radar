@@ -53,6 +53,8 @@ export type BetonarmeMetraji = {
       hacim: { kolon: number; perde: number; kiris: number; doseme: number } | null;
       kalip: number | null;
       kolonSayisi: number; perdeSayisi: number; kirisSayisi: number;
+      /** Bina dışına bakan (çevre/bodrum) perdeler: kesit alanı (m²) ve kalıp açık çevresi (m) — kuyu perde çakışması için */
+      cevrePerdeleri?: { adlar: string[]; alan: number; acikCevre: number };
     }[];
     radye: { alan: number; kalinlik: number | null; cevre: number; kaynak: string } | null;
     grobeton: { ust: number; alt: number }[];
@@ -248,6 +250,11 @@ export function betonarmeMetrajiCikar(g: Geometri): BetonarmeMetraji | null {
       } : null,
       kalip: null,
       kolonSayisi: o.kolonlar.length, perdeSayisi: o.perdeler.length, kirisSayisi: o.kirisler.length,
+      cevrePerdeleri: {
+        adlar: o.perdeler.filter((e) => e.cevrede).map((e) => e.ad),
+        alan: o.perdeler.filter((e) => e.cevrede).reduce((t, e) => t + e.alan, 0),
+        acikCevre: o.perdeler.filter((e) => e.cevrede).reduce((t, e) => t + e.acikCevre, 0),
+      },
     };
     hamKatlar.push(ham);
     if (H === null || !dCm) {

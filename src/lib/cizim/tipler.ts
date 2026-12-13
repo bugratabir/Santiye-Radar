@@ -7,6 +7,7 @@
  * sunucuda metre cinsinden hesaplanır (birim, etiket ölçüleriyle çizim karşılaştırılarak bulunur).
  */
 import type { BetonarmeMetraji } from "./betonarme-metraj";
+import type { TabloMetraji } from "./tablo-metraji";
 
 export type Dikdortgen = { a: number; b: number; adet: number };
 
@@ -55,5 +56,7 @@ export type CizimOzeti = {
   notlar: string[];
   /** Statik çizimde kalıp planları varsa kodla ölçülmüş betonarme metrajı (temelden yukarı kat kat) */
   betonarme?: BetonarmeMetraji | null;
+  /** Çizimdeki müellif metraj tabloları (geoteknik: kuyu temel betonu, demiri, kalıbı) — kodla okunur */
+  tabloMetraji?: TabloMetraji | null;
   sureMs: number;
 };

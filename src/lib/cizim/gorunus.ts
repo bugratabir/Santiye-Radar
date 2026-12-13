@@ -166,6 +166,42 @@ export function gorunusleriBul(g: Geometri, onekler: Record<string, ElemanTuru> 
       .map((k) => ({ ust: k[0].kot, alt: k[1].kot }));
   }
 
+  // 4) Başlıksız parçayı aynı kata ait başlıklı görünüşe kat: planın bir bölümü etiketsiz geniş bir
+  //    alanla (büyük döşeme, boşluk) ayrılınca kümeleme planı ikiye böler. Etiket numaralarının kat
+  //    serisi (K601, S611, D604 → 6) aynı ve görünüşler yan yana/üst üste ise birleştirilir.
+  const seri = (v: Gorunus) => {
+    const say = new Map<number, number>();
+    for (const e of v.etiketler) {
+      const n = Number(/(\d{3,4})$/.exec(e.ad)?.[1]);
+      if (n >= 100) say.set(Math.floor(n / 100), (say.get(Math.floor(n / 100)) ?? 0) + 1);
+    }
+    const en = [...say.entries()].sort((a, b) => b[1] - a[1])[0];
+    return en && en[1] >= 0.6 * v.etiketler.length ? en[0] : null;
+  };
+  for (const parca of adaylar.filter((v) => !v.baslik)) {
+    const s = seri(parca);
+    if (s === null) continue;
+    const P = parca.kutu;
+    const hedef = adaylar
+      .filter((v) => v !== parca && v.baslik && /KALIP/i.test(v.baslik) && seri(v) === s)
+      .map((v) => {
+        const K = v.kutu;
+        const ortakX = Math.min(K.x1, P.x1) - Math.max(K.x0, P.x0), ortakY = Math.min(K.y1, P.y1) - Math.max(K.y0, P.y0);
+        const boslukX = Math.max(0, -ortakX), boslukY = Math.max(0, -ortakY);
+        const yanYana = ortakY > 0.5 * Math.min(K.y1 - K.y0, P.y1 - P.y0) && boslukX < 0.5 * (K.x1 - K.x0);
+        const ustUste = ortakX > 0.5 * Math.min(K.x1 - K.x0, P.x1 - P.x0) && boslukY < 0.5 * (K.y1 - K.y0);
+        return { v, uygun: yanYana || ustUste, bosluk: boslukX + boslukY };
+      })
+      .filter((x) => x.uygun)
+      .sort((a, b) => a.bosluk - b.bosluk)[0]?.v;
+    if (!hedef) continue;
+    const K = hedef.kutu;
+    hedef.kutu = { x0: Math.min(K.x0, P.x0), y0: Math.min(K.y0, P.y0), x1: Math.max(K.x1, P.x1), y1: Math.max(K.y1, P.y1) };
+    hedef.etiketler = [...hedef.etiketler, ...parca.etiketler];
+    for (const t of Object.keys(hedef.sayilar) as ElemanTuru[]) hedef.sayilar[t] += parca.sayilar[t];
+    adaylar.splice(adaylar.indexOf(parca), 1);
+  }
+
   adaylar.sort((a, b) => a.kutu.x0 - b.kutu.x0 || b.kutu.y1 - a.kutu.y1);
   adaylar.forEach((v, i) => {
     v.id = `g${i + 1}`;

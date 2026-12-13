@@ -12,6 +12,7 @@
 import { cizimiOlc, type CizimVeritabani } from "@/lib/cizim/olcum";
 import { DwgOkumaHatasi, cizimVeritabaniOku, libredwg, turBul } from "@/lib/cizim/dwg-oku";
 import { geometriCikar } from "@/lib/cizim/geometri";
+import { tabloMetrajiCikar } from "@/lib/cizim/tablo-metraji";
 import { betonarmeMetrajiCikar } from "@/lib/cizim/betonarme-metraj";
 
 export const runtime = "nodejs";
@@ -68,10 +69,22 @@ export async function POST(istek: Request) {
     if (!ozet.katmanlar.length)
       return hata(422, "bos", "Çizimin model alanında ölçülecek nesne bulunamadı. Çizim yalnızca kâğıt alanında (layout) veya dış referansta (xref) olabilir; xref'leri BIND ile çizime bağlayıp tekrar deneyin.");
     // Betonarme metrajı: kalıp planı olan (statik) çizimlerde kolon, perde, kiriş, döşeme ve radye KODLA ölçülür.
+    // Geoteknik çizimlerde müellifin metraj özeti tablosu (kuyu temel betonu, demiri, kalıbı) kodla okunur.
     try {
-      ozet.betonarme = betonarmeMetrajiCikar(geometriCikar(db));
+      const geometri = geometriCikar(db);
+      try {
+        ozet.betonarme = betonarmeMetrajiCikar(geometri);
+      } catch (e) {
+        console.error("Betonarme ölçümü yapılamadı", e);
+        ozet.notlar.push("Betonarme elemanları otomatik ölçülemedi; betonarme kalemleri AI ile çıkarılacak.");
+      }
+      try {
+        ozet.tabloMetraji = tabloMetrajiCikar(geometri);
+      } catch (e) {
+        console.error("Metraj tablosu okunamadı", e);
+      }
     } catch (e) {
-      console.error("Betonarme ölçümü yapılamadı", e);
+      console.error("Geometri çıkarılamadı", e);
       ozet.notlar.push("Betonarme elemanları otomatik ölçülemedi; betonarme kalemleri AI ile çıkarılacak.");
     }
     ozet.sureMs = Date.now() - baslangic;

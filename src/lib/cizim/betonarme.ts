@@ -42,6 +42,8 @@ export type DuseyEleman = {
   saplananlar: { ad: string; b: number; h: number }[];
   /** Şeklin köşeleri (çizim birimi) — çizim üzerinde göstermek için */
   sekil: Nokta[];
+  /** Uzun yüzlerinden biri bina dışına bakıyor (çevre / bodrum perdesi) */
+  cevrede?: boolean;
 };
 
 export type Kiris = {
@@ -154,7 +156,7 @@ export const gorunusYazilari = (g: Geometri, kutu: Kutu): Yazi[] => g.yazilar.fi
 // ------------------------------------------------------------------------------------
 // Kolon ve perde: etiket ↔ kapalı şekil eşleştirme
 // ------------------------------------------------------------------------------------
-function duseyElemanlariEsle(etiketler: Etiket[], cizgiler: Cizgi[], cmBirim: number, m: number, uyarilar: string[]) {
+function duseyElemanlariEsle(etiketler: Etiket[], cizgiler: Cizgi[], cmBirim: number, m: number) {
   const sekiller = cizgiler.filter((c) => c.kapali && c.p.length >= 4 && (c.alan ?? 0) > 0);
   const obb = new Map(sekiller.map((c) => [c, yonluKutu(c.p)]));
   const hedef = etiketler.filter((e) => e.tur === "kolon" || e.tur === "perde");
@@ -170,9 +172,15 @@ function duseyElemanlariEsle(etiketler: Etiket[], cizgiler: Cizgi[], cmBirim: nu
         const e1 = Math.max(Math.abs(o.kisa / dmin - 1), Math.abs(o.uzun / dmax - 1));
         const e2 = Math.abs((c.alan ?? 0) / (dmin * dmax) - 1);
         const hata = Math.min(e1, e2);
-        if (hata > 0.12) continue;
+        if (hata > 0.35) continue;
         const d = cokgenUzakligi({ x: e.x, y: e.y }, c.p);
         if (d > R) continue;
+        // Kenarları tutmayıp yalnızca alanı tutan (eğik kesit) ya da ölçüsü etiketten çok farklı şekil
+        // ancak etiketin hemen yanındaysa kabul edilir; ikincisi başka aday yoksa alınır (güven düşük).
+        if (e1 > 0.12) {
+          if (d > 4 * e.boy) continue;
+          if (hata > 0.12) { adaylar.push({ e, c, puan: 1000 + d / e.boy + 30 * hata, hata }); continue; }
+        }
         adaylar.push({ e, c, puan: d / e.boy + 30 * hata, hata });
       } else {
         // Ölçüsüz etiket ("P118"): yakındaki, makul boyutlu kapalı şekil
@@ -200,13 +208,49 @@ function duseyElemanlariEsle(etiketler: Etiket[], cizgiler: Cizgi[], cmBirim: nu
       guven: a.hata <= 0.05 ? "yuksek" : a.hata <= 0.12 ? "orta" : "dusuk",
       sekil: a.c.p,
     };
-    if (a.hata > 0.05 && a.hata <= 0.12) el.not = `Çizilen kesit etiketten %${Math.round(a.hata * 100)} farklı; şekil esas alındı.`;
+    if (a.hata > 0.05 && a.hata !== 1) el.not = `Çizilen kesit (${(o.kisa * m * 100).toFixed(0)}×${(o.uzun * m * 100).toFixed(0)} cm) etiketteki ölçüden (${a.e.a}/${a.e.b}) %${Math.round(a.hata * 100)} farklı; çizim esas alındı.`;
     if (a.hata === 1) el.not = "Etikette ölçü yok; yakındaki şekil alındı.";
     (el.tur === "kolon" ? kolonlar : perdeler).push(el);
   }
   const bulunamayan = hedef.filter((e) => !eAlindi.has(e));
-  if (bulunamayan.length) uyarilar.push(`Çizimde şekli bulunamayan ${bulunamayan.length} kolon/perde etiketi: ${bulunamayan.slice(0, 8).map((e) => e.ad).join(", ")}${bulunamayan.length > 8 ? " …" : ""}.`);
-  return { kolonlar, perdeler, kullanilanSekiller: cAlindi };
+  return { kolonlar, perdeler, kullanilanSekiller: cAlindi, bulunamayan };
+}
+
+const bulunamayanUyarisi = (b: Etiket[]) =>
+  `Çizimde şekli bulunamayan ${b.length} kolon/perde etiketi: ${b.slice(0, 8).map((e) => e.ad).join(", ")}${b.length > 8 ? " …" : ""}.`;
+
+/**
+ * Kapalı şekli olmayan perdeler: bazı programlar (ör. bodrum perdelerini) kiriş gibi, kalınlık kadar
+ * aralıklı iki kenar çizgisiyle çizer ("P108 (30/401)" = 30 cm kalınlık, 401 cm boy). Bu perdeler kiriş
+ * ölçümüyle (iki kenar çizgisi, mesnetler arası net boy) ölçülür; kesit = kalınlık × ölçülen boy.
+ */
+function cizgiPerdeleriniOlc(etiketler: Etiket[], cizgiler: Cizgi[], mesnetler: Nokta[][], cmBirim: number, m: number) {
+  const sahte = etiketler.map((e) => ({ ...e, tur: "kiris" as const, a: Math.min(e.a!, e.b!), b: Math.max(e.a!, e.b!) }));
+  const olculen = kirisleriOlc(sahte, cizgiler, mesnetler, cmBirim, m, []);
+  const perdeler: DuseyEleman[] = [];
+  const handles = new Set<string>();
+  for (const k of olculen) {
+    const e = sahte.find((x) => x.ad === k.ad)!;
+    const [p, q] = k.eksen;
+    const l = Math.hypot(q.x - p.x, q.y - p.y);
+    if (l < 1e-9 || k.boy <= 0) continue;
+    const t = k.b / 100;
+    const nx = (-(q.y - p.y) / l) * (k.b * cmBirim) / 2, ny = ((q.x - p.x) / l) * (k.b * cmBirim) / 2;
+    const sekil = [{ x: p.x + nx, y: p.y + ny }, { x: q.x + nx, y: q.y + ny }, { x: q.x - nx, y: q.y - ny }, { x: p.x - nx, y: p.y - ny }];
+    const etiketBoyu = e.b / 100;
+    const fark = Math.abs(k.boy - etiketBoyu) / etiketBoyu;
+    const el: DuseyEleman = {
+      ad: k.ad, tur: "perde", etiketOlcu: [e.a, e.b],
+      alan: t * k.boy, cevre: 2 * (t + k.boy), kisa: t, uzun: k.boy,
+      katman: "", handle: k.handles[0] ?? "", acikCevre: 2 * (t + k.boy), saplananlar: [],
+      guven: fark <= 0.05 ? "yuksek" : fark <= 0.15 ? "orta" : "dusuk",
+      not: `Perde iki kenar çizgisiyle çizilmiş; boy kenarlardan ölçüldü (${k.boy.toFixed(2)} m, etikette ${etiketBoyu.toFixed(2)} m).`,
+      sekil,
+    };
+    perdeler.push(el);
+    for (const h of k.handles) handles.add(h);
+  }
+  return { perdeler, handles };
 }
 
 // ------------------------------------------------------------------------------------
@@ -657,20 +701,42 @@ function temaslariBul(dusey: DuseyEleman[], kirisler: Kiris[], sinif: (p: Nokta)
   void m;
 }
 
+/** Şeklin uzun kenarlarından birinin dışı (kenara dik, `of` kadar ötesi) bina dışında mı? */
+function disaBakar(sekil: Nokta[], sinif: (p: Nokta) => "bina" | "bosluk" | "dis", of: number): boolean {
+  const n = sekil.length;
+  if (n < 3) return false;
+  const cx = sekil.reduce((t, p) => t + p.x, 0) / n, cy = sekil.reduce((t, p) => t + p.y, 0) / n;
+  const boylar = sekil.map((a, i) => Math.hypot(sekil[(i + 1) % n].x - a.x, sekil[(i + 1) % n].y - a.y));
+  const enUzun = Math.max(...boylar);
+  return sekil.some((a, i) => {
+    if (boylar[i] < 0.5 * enUzun) return false;
+    const b = sekil[(i + 1) % n];
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    let nx = -(b.y - a.y) / boylar[i], ny = (b.x - a.x) / boylar[i];
+    if (nx * (mx - cx) + ny * (my - cy) < 0) { nx = -nx; ny = -ny; }
+    return [0.25, 0.5, 0.75].filter((f) => sinif({ x: a.x + (b.x - a.x) * f + nx * of, y: a.y + (b.y - a.y) * f + ny * of }) === "dis").length >= 2;
+  });
+}
+
 // ------------------------------------------------------------------------------------
 // Görünüş ölçümü
 // ------------------------------------------------------------------------------------
 export function kalipPlaniniOlc(g: Geometri, v: Gorunus, cmBirim: number, m: number): GorunusOlcumu {
   const uyarilar: string[] = [];
   const cizgiler = gorunusCizgileri(g, v.kutu);
-  const { kolonlar, perdeler, kullanilanSekiller } = duseyElemanlariEsle(v.etiketler, cizgiler, cmBirim, m, uyarilar);
-  const mesnetler = [...kolonlar, ...perdeler].map((e) => e.sekil);
+  const { kolonlar, perdeler, kullanilanSekiller, bulunamayan } = duseyElemanlariEsle(v.etiketler, cizgiler, cmBirim, m);
   const kirisCizgileri = cizgiler.filter((c) => !kullanilanSekiller.has(c));
+  const cizgiPerde = cizgiPerdeleriniOlc(bulunamayan.filter((e) => e.tur === "perde" && e.a && e.b), kirisCizgileri, [...kolonlar, ...perdeler].map((e) => e.sekil), cmBirim, m);
+  perdeler.push(...cizgiPerde.perdeler);
+  const kalan = bulunamayan.filter((e) => !cizgiPerde.perdeler.some((p) => p.ad === e.ad));
+  if (kalan.length) uyarilar.push(bulunamayanUyarisi(kalan));
+  for (const el of [...kolonlar, ...perdeler]) if (el.guven === "dusuk" && el.not) uyarilar.push(`${el.ad}: ${el.not} Kontrol edin.`);
+  const mesnetler = [...kolonlar, ...perdeler].map((e) => e.sekil);
   const kirisler = kirisleriOlc(v.etiketler, kirisCizgileri, mesnetler, cmBirim, m, uyarilar);
 
-  // Yapısal çizgiler: eşleşen şekiller + kiriş kenarları (süs ayıklamada korunur)
+  // Yapısal çizgiler: eşleşen şekiller + kiriş ve çizgi perde kenarları (süs ayıklamada korunur)
   const yapisal = new Set<Cizgi>(kullanilanSekiller);
-  const handleSet = new Set(kirisler.flatMap((k) => k.handles));
+  const handleSet = new Set([...kirisler.flatMap((k) => k.handles), ...cizgiPerde.handles]);
   for (const c of cizgiler) if (handleSet.has(c.h)) yapisal.add(c);
 
   const dosemeEtiketleri = v.etiketler.filter((e) => e.tur === "doseme").map((e) => ({ ad: e.ad, x: e.x, y: e.y, kalinlik: e.kalinlik }));
@@ -684,6 +750,7 @@ export function kalipPlaniniOlc(g: Geometri, v: Gorunus, cmBirim: number, m: num
   ];
   const bolge = bolgeleriOlc(cizgiler, v.kutu, cmBirim, m, dosemeEtiketleri, elemanNoktalari, yapisal, false);
   temaslariBul([...kolonlar, ...perdeler], kirisler, bolge.sinif, cmBirim, m);
+  for (const p of perdeler) p.cevrede = disaBakar(p.sekil, bolge.sinif, 10 * cmBirim);
   const kenarKirisBoyu = kirisler.reduce((t, k) => t + (k.yanDoseme ?? [true, true]).filter((x) => !x).length * k.boy, 0);
 
   const kalinliklar = bolge.dosemeler.filter((d) => d.kalinlik).map((d) => d.kalinlik!);
@@ -731,7 +798,7 @@ export type TemelOlcumu = {
 export function temelPlaniniOlc(g: Geometri, v: Gorunus, cmBirim: number, m: number): TemelOlcumu {
   const uyarilar: string[] = [];
   const cizgiler = gorunusCizgileri(g, v.kutu);
-  const { kullanilanSekiller } = duseyElemanlariEsle(v.etiketler, cizgiler, cmBirim, m, []);
+  const { kullanilanSekiller } = duseyElemanlariEsle(v.etiketler, cizgiler, cmBirim, m);
   const bolge = bolgeleriOlc(cizgiler, v.kutu, cmBirim, m, [], [], new Set(kullanilanSekiller), true);
   const yazilar = gorunusYazilari(g, v.kutu);
   let kalinlik: number | null = null;
@@ -760,17 +827,50 @@ export function temelPlaniniOlc(g: Geometri, v: Gorunus, cmBirim: number, m: num
  */
 export function birimBul(g: Geometri, gorunusler: Gorunus[]): { cmBirim: number; kaynak: string } {
   const insunits: Record<number, number> = { 1: 1 / 2.54, 4: 10, 5: 1, 6: 0.01 };
-  const adaylar = [1, 10, 0.01, 1 / 2.54];
-  const ornek = gorunusler.filter((v) => v.tur === "kalip" || v.tur === "aplikasyon").slice(0, 3);
+  const ornek = [...gorunusler.filter((v) => v.tur === "kalip"), ...gorunusler.filter((v) => v.tur === "aplikasyon")].slice(0, 4);
   if (!ornek.length) return { cmBirim: insunits[g.insunits] ?? 1, kaynak: g.insunits ? "INSUNITS" : "varsayılan (cm)" };
+  const cizgiler = ornek.map((v) => gorunusCizgileri(g, v.kutu));
+  // Bilinen birimlerin yanında, kâğıt ölçeğinde çizilmiş paftalar için (ör. 1/50 ölçekte metre: 1 birim
+  // = 50 m) ölçek etiket–şekil oranlarından tahmin edilir; aday ne olursa olsun puanı eşleşen kolon sayısı.
+  const adaylar = [1, 10, 0.01, 1 / 2.54, ...olcekAdaylari(ornek, cizgiler)];
   let en = { cm: insunits[g.insunits] ?? 1, sayi: -1 };
   for (const cm of adaylar) {
     let sayi = 0;
-    for (const v of ornek) {
-      const c = gorunusCizgileri(g, v.kutu);
-      sayi += duseyElemanlariEsle(v.etiketler, c, cm, 0.01 / cm, []).kolonlar.filter((k) => k.etiketOlcu).length;
-    }
+    ornek.forEach((v, i) => {
+      sayi += duseyElemanlariEsle(v.etiketler, cizgiler[i], cm, 0.01 / cm).kolonlar.filter((k) => k.etiketOlcu).length;
+    });
     if (sayi > en.sayi || (sayi === en.sayi && cm === insunits[g.insunits])) en = { cm, sayi };
   }
   return { cmBirim: en.cm, kaynak: en.sayi > 0 ? "etiket ölçüleri ile çizim karşılaştırması" : "INSUNITS" };
+}
+
+/**
+ * Ölçeği bilinmeyen paftalar için aday "cm başına çizim birimi" değerleri: her ölçülü kolon/perde
+ * etiketinin yakınındaki kapalı şekillerden en/boy oranı etiketle tutanların ölçek oranı toplanır,
+ * en sık görülen birkaç değer döner (log ölçekte %2'lik kovalar).
+ */
+function olcekAdaylari(ornek: Gorunus[], cizgiler: Cizgi[][]): number[] {
+  const kova = new Map<number, { n: number; toplam: number }>();
+  ornek.forEach((v, i) => {
+    const sekiller = cizgiler[i].filter((c) => c.kapali && c.p.length >= 4).map((c) => {
+      const k = kutuBul(c.p);
+      return { w: k.x1 - k.x0, h: k.y1 - k.y0, x: (k.x0 + k.x1) / 2, y: (k.y0 + k.y1) / 2 };
+    }).filter((s) => s.w > 0 && s.h > 0);
+    for (const e of v.etiketler) {
+      if (e.tur === "kiris" || e.tur === "doseme" || !e.a || !e.b || e.a === e.b) continue; // kare kesit oran ayırt etmez
+      const r = 15 * (e.boy || 0);
+      for (const s of sekiller) {
+        if (!r || Math.hypot(s.x - e.x, s.y - e.y) > r) continue;
+        for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) {
+          const o1 = s.w / a, o2 = s.h / b;
+          if (Math.abs(o1 - o2) > 0.03 * o1) continue;
+          const anahtar = Math.round(Math.log(o1) / Math.log(1.02));
+          const x = kova.get(anahtar) ?? { n: 0, toplam: 0 };
+          x.n++; x.toplam += o1;
+          kova.set(anahtar, x);
+        }
+      }
+    }
+  });
+  return [...kova.values()].filter((x) => x.n >= 3).sort((a, b) => b.n - a.n).slice(0, 4).map((x) => x.toplam / x.n);
 }

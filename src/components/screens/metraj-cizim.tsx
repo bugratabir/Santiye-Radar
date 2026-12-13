@@ -29,6 +29,7 @@ import {
 } from "@/lib/cizim/eslestirme";
 import { CizimHatasi, aiEslestir, cizimOku, projeMetrajiIste, type AiEslestirmeCevabi, type ProjeMetrajiCevabi } from "@/lib/cizim/istemci";
 import { katSirasi } from "@/lib/cizim/kat-sirasi";
+import { kodlaOlculenler, type TabloMetraji } from "@/lib/cizim/tablo-metraji";
 import type { CizimOzeti, KatmanOzeti } from "@/lib/cizim/tipler";
 import { cn } from "@/lib/utils";
 
@@ -296,8 +297,12 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
   const [satirlar, setSatirlar] = React.useState<ProjeSatiri[]>([]);
   const iptal = React.useRef<AbortController | null>(null);
 
-  // Statik çizimden kodla ölçülmüş betonarme (birden fazla statik çizim varsa ilki)
+  // Statik çizimden kodla ölçülmüş betonarme (birden fazla statik çizim varsa ilki) ve geoteknik
+  // çizimdeki müellif metraj tabloları (kuyu temel) — ikisi de kodla; AI bu kalemleri yazmaz.
   const betonarme = cizimler.map((c) => c.ozet?.betonarme).find((b) => b && b.kalemler.length) ?? null;
+  const tablolar = cizimler.map((c) => c.ozet?.tabloMetraji).filter((t): t is TabloMetraji => !!t);
+  const kodla = kodlaOlculenler(betonarme, tablolar);
+  const kodlaVar = kodla.kalemler.length > 0;
 
   React.useEffect(() => {
     if (durum !== "calisiyor") return;
@@ -313,7 +318,10 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
     setDurum("calisiyor"); setGecen(0); setHata(null);
     const eksik = tamamla && cevap ? cevap.eksikParcalar : undefined;
     const kodKatlari = betonarme?.katlar.map((k) => ({ ad: k.ad, altKot: k.altKot, ustKot: k.ustKot, yukseklik: k.yukseklik ?? 0 })) ?? [];
-    const olculen = betonarme ? { kalemler: ["beton-c30", "beton-c25", "kalip", "grobeton"], katlar: kodKatlari, ozet: betonarmeOzetMetni(betonarme) } : undefined;
+    const ekBilgi = kodla.geoOzet ? `${kodla.geoOzet} Donatıyı (demir) yazarken bu tablodaki kuyu temel demirini tekrar ekleme.` : "";
+    const olculen = kodlaVar
+      ? { kalemler: kodla.olculenIdler, katlar: kodKatlari, ozet: [betonarme ? betonarmeOzetMetni(betonarme) : "", ekBilgi].filter(Boolean).join("\n") }
+      : undefined;
     let c: ProjeMetrajiCevabi | null = null;
     let aiHatasi: string | null = null;
     try {
@@ -339,16 +347,16 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
         setSatirlar((s) => [...s, ...yeni(c.kalemler)]);
         return;
       }
-      if (!c && !betonarme) { setHata(aiHatasi); return; }
+      if (!c && !kodlaVar) { setHata(aiHatasi); return; }
       const ai: ProjeMetrajiCevabi = c ?? { katlar: [], kalemler: [], uyarilar: [], ozet: "", model: "", eksikParcalar: [] };
       setCevap({
         ...ai,
         katlar: betonarme ? kodKatlari : ai.katlar,
-        uyarilar: [...(betonarme?.uyarilar ?? []), ...ai.uyarilar],
-        ozet: [betonarme?.ozet, ai.ozet].filter(Boolean).join(" "),
+        uyarilar: [...kodla.uyarilar, ...ai.uyarilar],
+        ozet: [kodla.ozet, ai.ozet].filter(Boolean).join(" "),
       });
-      setSatirlar([...yeni(betonarme?.kalemler ?? []), ...yeni(ai.kalemler)]);
-      if (aiHatasi) setHata(`Betonarme statik çizimden ölçüldü; diğer kalemler alınamadı: ${aiHatasi}`);
+      setSatirlar([...yeni(kodla.kalemler), ...yeni(ai.kalemler)]);
+      if (aiHatasi) setHata(`${betonarme ? "Betonarme statik çizimden ölçüldü" : "Çizimdeki metraj tablosu okundu"}; diğer kalemler alınamadı: ${aiHatasi}`);
     } finally {
       if (iptal.current === ctrl) setDurum("bos");
     }
@@ -400,6 +408,7 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
         <CardDescription>
           {cizimler.length} çizim birlikte incelenir: {cizimler.map((c) => TUR_ADI[cizimTuruTahmini(c.ad)]).join(" + ")}
           {betonarme && <> · Betonarme statik çizimden kodla ölçüldü ({betonarme.katlar.length} kat{betonarme.ham.radye ? " + radye" : ""})</>}
+          {kodla.geoOzet && <> · Kuyu temel geoteknikteki metraj özetinden okundu</>}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
