@@ -7,6 +7,7 @@
  * AI yalnızca eşleştirmeyi ÖNERİR; sayıları her zaman bu dosya hesaplar.
  */
 import { METRAJ_KALEMLERI, SERBEST_KALEM, kalemBul, type MetrajGirisi, type OlcuSatiri } from "@/lib/metraj";
+import type { BetonarmeMetraji } from "./betonarme-metraj";
 import type { CizimOzeti, KatmanOzeti } from "./tipler";
 
 // ---------------- Birim ----------------
@@ -270,21 +271,46 @@ export type AiKalemSatiri = { aciklama: string; adet: number; en: number; boy: n
 export type AiProjeKalemi = {
   kalemId: string; ozelAd?: string; birim?: string; yer: string; kaynak: string;
   satirlar: AiKalemSatiri[]; gerekce: string; guven: "yuksek" | "orta" | "dusuk";
+  /** Kat sırası (temelden yukarı); yoksa yer adından bulunur */
+  katSira?: number;
+  /** true: miktar çizimden KODLA ölçüldü (AI üretmedi) */
+  olculdu?: boolean;
 };
 
 /** AI'nın ölçü satırlarını metraj girişine çevirir. Çarpım lib/metraj.ts'te yapılır (0 = boş). */
 export function projeKalemiGirisi(k: AiProjeKalemi, id: string): MetrajGirisi {
-  const deger = (n: number) => (n > 0 ? sayiMetni(n) : "");
+  // 0 = boş çarpan; negatif adet "minha" satırıdır (kalıptan düşülen temas yüzeyleri)
+  const deger = (n: number) => (n !== 0 && Number.isFinite(n) ? sayiMetni(n) : "");
   return {
     id,
     kalemId: k.kalemId,
     yer: k.yer,
     mod: "olcu",
     miktar: "",
-    kaynak: "ai",
+    kaynak: k.olculdu ? "dosya" : "ai",
     olculer: k.satirlar.map((s, i) => ({
       id: `${id}-${i}`, aciklama: s.aciklama, adet: deger(s.adet), en: deger(s.en), boy: deger(s.boy), yukseklik: deger(s.yukseklik),
     })),
     ...(k.kalemId === SERBEST_KALEM ? { ozelAd: k.ozelAd || "Adsız kalem", ozelBirim: k.birim || "birim", ozelFiyat: "" } : {}),
   };
+}
+
+/**
+ * Kodla ölçülmüş betonarmenin AI'ya giden özeti ("Betonarme kontrolü" adımı). AI bu sayıları
+ * değiştirmez; yalnızca çizimdeki yazılarla karşılaştırıp kontrol notu yazar.
+ */
+export function betonarmeOzetMetni(b: BetonarmeMetraji): string {
+  const s = (n: number | null | undefined, k = 2) => (n === null || n === undefined ? "?" : String(Math.round(n * 10 ** k) / 10 ** k).replace(".", ","));
+  const satir: string[] = [`Beton sınıfı: ${b.betonSinifi}. Birim: ${b.birimKaynagi}.`, "Katlar (temelden yukarı):"];
+  for (const k of b.katlar) {
+    const h = b.ham.katlar.find((x) => x.ad === k.ad);
+    satir.push(`- ${k.ad}: ${s(k.altKot)} → ${s(k.ustKot)} (H ${s(k.yukseklik)} m), döşeme ${k.dosemeKalinligi ?? "?"} cm, plan "${k.plan}"` +
+      (h ? `; kolon ${h.kolonSayisi}, perde ${h.perdeSayisi}, kiriş ${h.kirisSayisi}, döşeme brüt ${s(h.dosemeAlani)} m², boşluklar ${h.bosluklar.map((x) => s(x)).join(" / ") || "yok"}` : ""));
+  }
+  const r = b.ham.radye;
+  if (r) satir.push(`Radye: ${s(r.alan)} m² × ${r.kalinlik ?? "?"} cm (${r.kaynak}).`);
+  if (b.ham.grobeton.length) satir.push(`Radye altı katmanlar: ${b.ham.grobeton.map((k) => `${s(k.ust)}/${s(k.alt)}`).join(", ")}.`);
+  satir.push(`Özet: ${b.ozet}`);
+  if (b.uyarilar.length) satir.push("Kodun uyarıları:", ...b.uyarilar.map((u) => `- ${u}`));
+  return satir.join("\n");
 }

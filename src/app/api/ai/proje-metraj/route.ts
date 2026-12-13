@@ -7,6 +7,9 @@
  *    "d=12cm" gibi kalınlıklar, donatı notları, mahal adları)
  * Gemini her kalem için ÖLÇÜ SATIRLARI (adet × en × boy × yükseklik) döner. Çarpımı ve toplamı
  * uygulama (lib/metraj.ts) yapar; tutarı birim fiyat kartı hesaplar. Fiyatlar AI'ya gitmez.
+ *
+ * Statik çizimden betonarme KODLA ölçüldüyse (istekte "olculen"), o kalemler AI'ya yazdırılmaz; AI
+ * yalnızca "Betonarme kontrolü" adımında ölçümü gözden geçirip uyarı yazar (sayı üretmez).
  */
 import { METRAJ_KALEMLERI, SERBEST_KALEM } from "@/lib/metraj";
 import { tarifleriOku } from "@/lib/cizim/tarif-deposu";
@@ -101,7 +104,22 @@ const semaYap = (kalemIdleri: string[]) => ({
  *    parçalar genelde 30-60 sn'de biter, biri koparsa yalnızca o parça yeniden denenir
  *  - bir parça yine de başarısız olursa diğerlerinin sonucu gösterilir, eksik grup uyarıda yazar
  */
-type Parca = { ad: string; kalemler: string[]; turler: string[]; katlar?: boolean };
+type Parca = { ad: string; kalemler: string[]; turler: string[]; katlar?: boolean; kontrol?: boolean };
+
+/** Kodla ölçülmüş betonarmeyi gözden geçirme adımı: AI sayı üretmez, yalnızca kontrol notu yazar. */
+const KONTROL = "Betonarme kontrolü";
+const KONTROL_TALIMATI = `BU ADIMDA METRAJ ÇIKARMIYORSUN. Betonarme (beton, kalıp, grobeton) bu projenin statik çiziminden KODLA ölçüldü; özeti aşağıda "KODLA ÖLÇÜLEN BETONARME" başlığında. Görevin bu ölçümü çizimdeki yazılarla karşılaştırıp bir mühendisin kontrol etmesi gereken noktaları bulmak:
+- Çizimde olup ölçülmemiş görünen kat veya plan (çatı/çekme kat, asansör kuyusu, perde duvarlı bodrum, saçak, konsol, merdiven, rampa, istinat duvarı …)
+- Kat adları, kotlar ve kat yükseklikleri tutarlı mı; başlıktaki kat sayısı ile ölçülen kat sayısı aynı mı
+- Beton sınıfı, radye kalınlığı, grobeton katmanları hakkında çizimdeki notlarla çelişki
+- Kodun kendi uyarılarından hangilerinin önemli olduğu
+KURALLAR: Sayı üretme, miktar düzeltme önerme, kalem yazma. En fazla 6 kısa uyarı yaz (her biri tek cümle, neyin kontrol edileceğini söylesin). Sorun yoksa boş dizi ver. "ozet": tek cümle.`;
+const KONTROL_SEMA = {
+  type: "OBJECT",
+  properties: { uyarilar: { type: "ARRAY", items: { type: "STRING" } }, ozet: { type: "STRING" } },
+  required: ["uyarilar", "ozet"],
+  propertyOrdering: ["uyarilar", "ozet"],
+};
 const PARCALAR: Parca[] = [
   { ad: "Toprak, iksa ve temel", kalemler: ["kazi", "dolgu", "kuyu-temel", "ankraj", "puskurtme", "grobeton", "su-yalitim"], turler: ["geoteknik", "statik"] },
   { ad: "Betonarme beton ve kalıp", kalemler: ["beton-c30", "beton-c25", "kalip"], turler: ["statik"], katlar: true },
@@ -121,7 +139,7 @@ export async function POST(istek: Request) {
   const anahtar = geminiAnahtari();
   if (!anahtar) return ANAHTAR_YOK();
 
-  let govde: { cizimler?: GelenCizim[]; not?: string; parcalar?: unknown };
+  let govde: { cizimler?: GelenCizim[]; not?: string; parcalar?: unknown; olculen?: { kalemler?: unknown; katlar?: unknown; ozet?: unknown } };
   try {
     govde = await istek.json();
   } catch {
@@ -140,6 +158,18 @@ export async function POST(istek: Request) {
   const tumTarifler = await tarifleriOku();
   const katalogSatiri = new Map(METRAJ_KALEMLERI.map((k) => [k.id, `- ${k.id}: ${k.ad} [${k.birim}]${k.ipucu ? ` — ${k.ipucu}` : ""}`]));
 
+  // Kodla ölçülen kalemler (statik çizimden betonarme): AI bunları yazmaz; kat bilgisi ve özet bağlam olarak verilir
+  const olculenKalemler = new Set(Array.isArray(govde.olculen?.kalemler) ? govde.olculen.kalemler.map(String).filter((id) => METRAJ_KALEMLERI.some((k) => k.id === id) && id !== SERBEST_KALEM) : []);
+  const olculenOzet = kisalt(govde.olculen?.ozet, 12_000);
+  const olculenKatlar = Array.isArray(govde.olculen?.katlar) ? JSON.stringify(govde.olculen.katlar).slice(0, 4000) : "";
+  const olculenMetni = olculenKalemler.size
+    ? `KODLA ÖLÇÜLEN BETONARME (bu kalemler zaten çizimden ölçüldü, SEN YAZMA: ${[...olculenKalemler].join(", ")}). Kat adlarını ve kat yüksekliklerini buradan al:\nKATLAR: ${olculenKatlar}\n${olculenOzet}`
+    : "";
+  const parcalarListesi: Parca[] = [
+    ...PARCALAR.map((p) => ({ ...p, kalemler: p.kalemler.filter((id) => !olculenKalemler.has(id)) })).filter((p) => p.kalemler.length),
+    ...(olculenKalemler.size ? [{ ad: KONTROL, kalemler: [], turler: ["statik"], kontrol: true }] : []),
+  ];
+
   type Ham = { katlar?: unknown[]; kalemler?: unknown[]; uyarilar?: unknown[]; ozet?: unknown };
   const calistir = async (p: Parca) => {
     // İlgili çizimler; türü bilinmeyenler her parçaya gider. Hiç eşleşen yoksa hepsi gönderilir.
@@ -147,11 +177,14 @@ export async function POST(istek: Request) {
     if (!secili.length) secili = cizimler.map((c, i) => ({ c, i }));
     // Mimari işler kat yüksekliği için statik çizimin kotlarına da bakabilsin diye sadece yazıları eklenir
     const metin = secili.map(({ c, i }) => cizimMetni(c, i)).join("\n\n");
-    const tarifler = tarifMetni(tumTarifler.filter((t) => t.kalemId === GENEL_TARIF || p.kalemler.includes(t.kalemId)));
+    const tarifler = tarifMetni(tumTarifler.filter((t) => t.kalemId === GENEL_TARIF || p.kalemler.includes(t.kalemId) || (p.kontrol && olculenKalemler.has(t.kalemId))));
     const sistem = [
       SISTEM,
-      `BU ADIMDA YALNIZCA ŞU KALEMLERİ ÇIKAR (${p.ad}); diğer kalemleri başka adımlar hesaplıyor, onları yazma:\n${p.kalemler.map((id) => katalogSatiri.get(id)).filter(Boolean).join("\n")}`,
-      p.katlar ? "" : `"katlar" alanını boş dizi bırakabilirsin; kat yüksekliklerini kendi hesabın için yine çizimden bul.`,
+      p.kontrol
+        ? KONTROL_TALIMATI
+        : `BU ADIMDA YALNIZCA ŞU KALEMLERİ ÇIKAR (${p.ad}); diğer kalemleri başka adımlar hesaplıyor, onları yazma:\n${p.kalemler.map((id) => katalogSatiri.get(id)).filter(Boolean).join("\n")}`,
+      p.katlar || p.kontrol ? "" : `"katlar" alanını boş dizi bırakabilirsin; kat yüksekliklerini kendi hesabın için yine çizimden bul.`,
+      olculenMetni,
       tarifler ? `METRAJ TARİFLERİ (bunlar firmanın standart ölçüm yöntemleridir; ÇAKIŞIRSA YUKARIDAKİ GENEL TALİMATLARDAN ÖNCE BUNLARA UY, sayıları her zaman bu projenin çiziminden al):\n${tarifler}` : "",
     ].filter(Boolean).join("\n\n");
     const t0 = Date.now();
@@ -159,7 +192,7 @@ export async function POST(istek: Request) {
       anahtar,
       sistem,
       parcalar: [{ text: `${metin}${not ? `\n\nKULLANICININ NOTU:\n${not}` : ""}` }],
-      sema: semaYap(p.kalemler),
+      sema: p.kontrol ? KONTROL_SEMA : semaYap(p.kalemler),
       zamanAsimiMs: 290_000,
       azamiCikti: 32_000,
     });
@@ -169,7 +202,7 @@ export async function POST(istek: Request) {
   // Ücretsiz katman dakikada ~5 istek: 4 parça 1,5 sn arayla başlar; 429 gelirse geminiJson bekleyip dener.
   // "Eksikleri tamamla": yalnızca istenen parçalar çalışır
   const istenen = Array.isArray(govde.parcalar) ? new Set(govde.parcalar.map(String)) : null;
-  const calisacak = istenen ? PARCALAR.filter((p) => istenen.has(p.ad)) : PARCALAR;
+  const calisacak = istenen ? parcalarListesi.filter((p) => istenen.has(p.ad)) : parcalarListesi;
   if (!calisacak.length) return hataYaniti(400, "parca", "Tamamlanacak kalem grubu bulunamadı. Metrajı yeniden çıkarın.");
   const sonuclar = await Promise.all(calisacak.map((p, i) => new Promise<void>((ok) => setTimeout(ok, i * 1500)).then(() => calistir(p))));
 
@@ -189,7 +222,9 @@ export async function POST(istek: Request) {
         const sirali = [...basarili].sort((x, y) => Number(!!y.p.katlar) - Number(!!x.p.katlar));
         return sirali.map((x) => parcaVeri(x).katlar).find((k) => Array.isArray(k) && k.length) ?? [];
       })(),
-      uyarilar: basarili.flatMap((x) => (Array.isArray(parcaVeri(x).uyarilar) ? parcaVeri(x).uyarilar!.slice(0, 3) : [])),
+      uyarilar: basarili.flatMap((x) => (Array.isArray(parcaVeri(x).uyarilar)
+        ? parcaVeri(x).uyarilar!.slice(0, x.p.kontrol ? 6 : 3).map((u) => (x.p.kontrol ? `AI kontrolü: ${String(u)}` : u))
+        : [])),
       ozet: basarili.map((x) => kisalt(parcaVeri(x).ozet, 300)).filter(Boolean).join(" "),
     },
   };
@@ -204,7 +239,7 @@ export async function POST(istek: Request) {
     if (!o || typeof o !== "object") continue;
     const r = o as Record<string, unknown>;
     const kalemId = String(r.kalemId ?? "");
-    if (!gecerli.has(kalemId)) continue;
+    if (!gecerli.has(kalemId) || olculenKalemler.has(kalemId)) continue;
     const satirlar = (Array.isArray(r.satirlar) ? r.satirlar : []).slice(0, 60).map((s) => {
       const x = (s ?? {}) as Record<string, unknown>;
       return { aciklama: kisalt(x.aciklama, 80), adet: sayi(x.adet), en: sayi(x.en), boy: sayi(x.boy), yukseklik: sayi(x.yukseklik) };
@@ -231,7 +266,7 @@ export async function POST(istek: Request) {
   return Response.json({
     katlar,
     kalemler,
-    uyarilar: [...ekUyarilar, ...sonuc.veri.uyarilar.map((u) => kisalt(u, 300)).filter(Boolean).slice(0, 12)],
+    uyarilar: [...ekUyarilar, ...sonuc.veri.uyarilar.map((u) => kisalt(u, 300)).filter(Boolean).slice(0, 18)],
     ozet: kisalt(sonuc.veri.ozet, 800),
     model: GEMINI_MODEL,
     eksikParcalar: sonuclar.filter((x) => !x.r.ok).map((x) => x.p.ad),

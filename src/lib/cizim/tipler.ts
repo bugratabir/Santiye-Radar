@@ -3,8 +3,10 @@
  * (katman eşleştirme, metraj hesabı) bu tipleri kullanır.
  *
  * Tüm ölçüler ÇİZİM BİRİMİNDEDİR (mm, cm veya m). Metreye çevirme, kullanıcının
- * onayladığı birimle tarayıcıda yapılır (lib/cizim/eslestirme.ts).
+ * onayladığı birimle tarayıcıda yapılır (lib/cizim/eslestirme.ts). İstisna: betonarme metrajı
+ * sunucuda metre cinsinden hesaplanır (birim, etiket ölçüleriyle çizim karşılaştırılarak bulunur).
  */
+import type { BetonarmeMetraji } from "./betonarme-metraj";
 
 export type Dikdortgen = { a: number; b: number; adet: number };
 
@@ -51,5 +53,7 @@ export type CizimOzeti = {
   sekiller: { k: string; x: number; y: number; a: number; b: number }[];
   /** Okuma sırasında atlanan/yaklaşık hesaplanan şeyler */
   notlar: string[];
+  /** Statik çizimde kalıp planları varsa kodla ölçülmüş betonarme metrajı (temelden yukarı kat kat) */
+  betonarme?: BetonarmeMetraji | null;
   sureMs: number;
 };
