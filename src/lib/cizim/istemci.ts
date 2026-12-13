@@ -73,6 +73,8 @@ export type ProjeMetrajiCevabi = {
   model: string;
   /** Alınamayan kalem grupları; "Eksikleri tamamla" yalnızca bunları tekrar ister. */
   eksikParcalar: string[];
+  /** Eksik gruplardan Google tarafındaki geçici bir hatayla (503, 500, kopma) alınamayanlar. */
+  geciciEksik?: string[];
 };
 
 /** Çizimden kodla ölçülmüş kalemler: AI bunları yazmaz, yalnızca kontrol eder. */
@@ -95,5 +97,5 @@ export async function projeMetrajiIste(cizimler: unknown[], not: string, sinyal?
   const veri = (await cevap.json().catch(() => null)) as (ProjeMetrajiCevabi & { hata?: string; kod?: string }) | null;
   if (cevap.status === 404 || cevap.status === 405) throw new CizimHatasi(SERVIS_YOK, "servis-yok");
   if (!cevap.ok || !veri || veri.hata) throw new CizimHatasi(veri?.hata ?? `Beklenmeyen bir hata oluştu (kod ${cevap.status}).`, veri?.kod ?? "bilinmiyor");
-  return { katlar: veri.katlar ?? [], kalemler: veri.kalemler ?? [], uyarilar: veri.uyarilar ?? [], ozet: veri.ozet ?? "", model: veri.model ?? "", eksikParcalar: veri.eksikParcalar ?? [] };
+  return { katlar: veri.katlar ?? [], kalemler: veri.kalemler ?? [], uyarilar: veri.uyarilar ?? [], ozet: veri.ozet ?? "", model: veri.model ?? "", eksikParcalar: veri.eksikParcalar ?? [], geciciEksik: veri.geciciEksik ?? [] };
 }

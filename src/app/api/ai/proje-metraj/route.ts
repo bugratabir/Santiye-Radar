@@ -209,9 +209,13 @@ export async function POST(istek: Request) {
   const basarili = sonuclar.filter((x) => x.r.ok);
   // Başarısız parçaların asıl sebebi (kota, bağlantı vb.) kullanıcıya aynen gösterilir
   const sebepler = new Map<string, string>();
+  // Google tarafındaki geçici hatalar: tarayıcı bu grupları bir kez kendiliğinden yeniden ister
+  const gecici = new Set(["servis", "zaman-asimi", "kopma", "cevap", "baglanti"]);
+  const geciciEksik: string[] = [];
   for (const x of sonuclar) if (!x.r.ok) {
-    const j = (await x.r.yanit.clone().json().catch(() => ({}))) as { hata?: string };
+    const j = (await x.r.yanit.clone().json().catch(() => ({}))) as { hata?: string; kod?: string };
     sebepler.set(x.p.ad, j.hata ?? "Gemini cevap vermedi.");
+    if (gecici.has(String(j.kod))) geciciEksik.push(x.p.ad);
   }
   if (!basarili.length) return (sonuclar[0].r as { ok: false; yanit: Response }).yanit;
   const parcaVeri = (x: (typeof sonuclar)[number]) => (x.r.ok ? x.r.veri : {}) as Ham;
@@ -270,5 +274,6 @@ export async function POST(istek: Request) {
     ozet: kisalt(sonuc.veri.ozet, 800),
     model: GEMINI_MODEL,
     eksikParcalar: sonuclar.filter((x) => !x.r.ok).map((x) => x.p.ad),
+    geciciEksik,
   });
 }
