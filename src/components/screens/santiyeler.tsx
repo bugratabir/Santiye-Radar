@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import { AppLink, useBugun, useDurum, useNav } from "@/lib/uygulama";
-import { fmtMilyon, fmtTL, planHesapla } from "@/lib/hesap";
+import { PARA_BIRIMLERI, fmtMilyon, fmtPara, fmtTL, planHesapla, type ParaBirimi } from "@/lib/hesap";
 import { DEMO_SEF_ID, KULLANICILAR, PLANLAR, kullaniciBul, tarihMetni, type Santiye } from "@/lib/ornek-veri";
 import { ayAnahtari, ayKisaAdi, programlariBul, santiyeIlerlemesi } from "@/lib/is-programi";
 import { cn } from "@/lib/utils";
@@ -56,10 +56,11 @@ export function SantiyelerEkrani() {
                   <Progress value={d.ilerleme} barClassName="bg-success" />
                   <p className="mt-1 text-xs text-muted-foreground">
                     Harcanan ÷ {s.bedelTuru === "sozlesme" ? "sözleşme bedeli" : "keşif tutarı"} · harcama {kaynakMetni}
+                    {s.paraBirimi !== "TRY" && s.kur ? ` · 1 ${PARA_BIRIMLERI[s.paraBirimi].simge} = ${fmtPara(s.kur)}` : ""}
                   </p>
                 </div>
                 <dl className="grid grid-cols-2 gap-3 text-sm">
-                  {finansGorur && <Bilgi etiket={s.bedelTuru === "sozlesme" ? "Sözleşme bedeli" : "Keşif tutarı"} deger={fmtMilyon(s.sozlesmeBedeli)} />}
+                  {finansGorur && <Bilgi etiket={s.bedelTuru === "sozlesme" ? "Sözleşme bedeli" : "Keşif tutarı"} deger={fmtMilyon(s.sozlesmeBedeli, s.paraBirimi)} />}
                   {finansGorur && <Bilgi etiket={`Harcanan (${kaynakMetni})`} deger={fmtMilyon(d.harcanan)} />}
                   {finansGorur && <Bilgi etiket="Ocak tahmini" deger={ocak ? fmtMilyon(ocak) : "—"} vurgu />}
                   <Bilgi etiket="Şantiye şefi" deger={kullaniciBul(s.sefId)?.ad ?? "—"} />
@@ -93,14 +94,23 @@ function Bilgi({ etiket, deger, vurgu, ikon }: { etiket: string; deger: string; 
 const yeniSantiyeId = () => "s" + Date.now().toString(36);
 const sayi = (v: string) => Number(v.replace(/\./g, "").replace(",", ".")) || 0;
 const binlik = (v: string) => { const n = sayi(v); return n ? n.toLocaleString("tr-TR") : ""; };
+/** Kur gibi küsuratlı değerler: nokta da virgüle çevrilir, tek virgül kalır ("55.2" → "55,2") */
+const ondalik = (v: string) => {
+  const t = v.replace(/\./g, ",").replace(/[^\d,]/g, "");
+  const i = t.indexOf(",");
+  return i < 0 ? t : t.slice(0, i + 1) + t.slice(i + 1).replace(/,/g, "");
+};
+const PARA_SIRASI: ParaBirimi[] = ["TRY", "EUR", "USD"];
+const KUR_ORNEGI: Record<ParaBirimi, string> = { TRY: "", EUR: "Örn: 55,20", USD: "Örn: 51,01" };
 
-/** İki seçenekli büyük düğme grubu */
-function Secim<T extends string>({ deger, setDeger, secenekler }: { deger: T; setDeger: (v: T) => void; secenekler: { v: T; ad: string }[] }) {
+/** Büyük düğmeli seçim grubu (2 veya 3 seçenek) */
+function Secim<T extends string>({ deger, setDeger, secenekler, etiket }: { deger: T; setDeger: (v: T) => void; secenekler: { v: T; ad: string; simge?: string }[]; etiket?: string }) {
   return (
-    <div className="grid grid-cols-2 gap-1 rounded-xl bg-card p-1" role="radiogroup">
+    <div className={cn("grid gap-1 rounded-xl bg-card p-1", secenekler.length === 3 ? "grid-cols-3" : "grid-cols-2")} role="radiogroup" aria-label={etiket}>
       {secenekler.map((s) => (
         <button key={s.v} type="button" role="radio" aria-checked={deger === s.v} onClick={() => setDeger(s.v)}
-          className={cn("h-11 rounded-lg px-2 text-sm font-semibold text-muted-foreground", deger === s.v && "bg-celik text-celik-foreground shadow-sm")}>
+          className={cn("h-11 rounded-lg px-2 text-sm font-semibold text-muted-foreground", s.simge && "flex h-14 flex-col items-center justify-center gap-0.5 leading-none whitespace-nowrap", deger === s.v && "bg-celik text-celik-foreground shadow-sm")}>
+          {s.simge && <span aria-hidden className="font-display text-lg leading-none">{s.simge}</span>}
           {s.ad}
         </button>
       ))}
@@ -119,13 +129,28 @@ function SantiyeEklePenceresi({ acik, onKapat }: { acik: boolean; onKapat: () =>
   const [baslangic, setBaslangic] = React.useState("");
   const [bitis, setBitis] = React.useState("");
   const [bedelTuru, setBedelTuru] = React.useState<Santiye["bedelTuru"]>("sozlesme");
+  const [paraBirimi, setParaBirimi] = React.useState<ParaBirimi>("TRY");
+  const [kur, setKur] = React.useState("");
   const [bedel, setBedel] = React.useState("");
   const [harcamaKaynagi, setHarcamaKaynagi] = React.useState<Santiye["harcamaKaynagi"]>("elle");
   const [harcanan, setHarcanan] = React.useState("");
 
+  const para = PARA_BIRIMLERI[paraBirimi];
+  const yabanci = paraBirimi !== "TRY";
+  const kurSayi = Number(kur.replace(",", ".")) || 0;
   const bedelSayi = sayi(bedel);
+  // Harcamalar TL; Euro / Dolar bedel kurla TL'ye çevrilip karşılaştırılır
+  const bedelTLSayi = yabanci ? bedelSayi * kurSayi : bedelSayi;
   const harcananSayi = harcamaKaynagi === "elle" ? sayi(harcanan) : 0;
-  const tamam = ad.trim().length > 1 && bedelSayi > 0;
+  const tarihHatasi = baslangic && bitis && bitis <= baslangic ? "Bitiş tarihi, başlangıç tarihinden sonra olmalı." : "";
+  const eksikler = [
+    ad.trim().length < 2 && "şantiye adı",
+    !baslangic && "başlangıç tarihi",
+    !bitis && "bitiş tarihi",
+    bedelSayi <= 0 && (bedelTuru === "sozlesme" ? "sözleşme bedeli" : "keşif tutarı"),
+    yabanci && kurSayi <= 0 && `${para.ad} kuru`,
+  ].filter((e): e is string => !!e);
+  const tamam = eksikler.length === 0 && !tarihHatasi;
 
   const kaydet = () => {
     santiyeEkle({
@@ -137,13 +162,15 @@ function SantiyeEklePenceresi({ acik, onKapat }: { acik: boolean; onKapat: () =>
       bedelTuru,
       sozlesmeBedeli: bedelSayi,
       harcamaKaynagi,
+      paraBirimi,
+      ...(yabanci ? { kur: kurSayi } : {}),
       harcanan: harcananSayi,
       sefId,
       durum: "yolunda",
       bugunIsci: 0,
       sonRapor: "Henüz yok",
-      baslangic: baslangic || new Date().toISOString().slice(0, 10),
-      bitis: bitis || new Date().toISOString().slice(0, 10),
+      baslangic,
+      bitis,
     });
     onKapat();
   };
@@ -161,8 +188,8 @@ function SantiyeEklePenceresi({ acik, onKapat }: { acik: boolean; onKapat: () =>
 
         <div className="space-y-4 px-5 py-4">
           <div className="space-y-2">
-            <Label htmlFor="s-ad">Şantiye adı</Label>
-            <Input id="s-ad" value={ad} onChange={(e) => setAd(e.target.value)} placeholder="Örn: Pendik Konut A Blok" />
+            <Label htmlFor="s-ad">Şantiye adı<Zorunlu /></Label>
+            <Input id="s-ad" required value={ad} onChange={(e) => setAd(e.target.value)} placeholder="Örn: Pendik Konut A Blok" />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2"><Label htmlFor="s-konum">Konum</Label><Input id="s-konum" value={konum} onChange={(e) => setKonum(e.target.value)} placeholder="İstanbul, Pendik" /></div>
@@ -174,18 +201,39 @@ function SantiyeEklePenceresi({ acik, onKapat }: { acik: boolean; onKapat: () =>
               {sefler.map((k) => <option key={k.id} value={k.id}>{k.ad}</option>)}
             </NativeSelect>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2"><Label htmlFor="s-bas">Başlangıç</Label><Input id="s-bas" type="date" value={baslangic} onChange={(e) => setBaslangic(e.target.value)} /></div>
-            <div className="space-y-2"><Label htmlFor="s-bit">Teslim</Label><Input id="s-bit" type="date" value={bitis} onChange={(e) => setBitis(e.target.value)} /></div>
+          <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2"><Label htmlFor="s-bas">Başlangıç tarihi<Zorunlu /></Label><Input id="s-bas" type="date" required value={baslangic} onChange={(e) => setBaslangic(e.target.value)} /></div>
+              <div className="space-y-2">
+                <Label htmlFor="s-bit">Bitiş tarihi<Zorunlu /></Label>
+                <Input id="s-bit" type="date" required min={baslangic || undefined} value={bitis} onChange={(e) => setBitis(e.target.value)}
+                  aria-invalid={!!tarihHatasi} aria-describedby={tarihHatasi ? "s-tarih-hata" : undefined} className={cn(tarihHatasi && "border-destructive")} />
+              </div>
+            </div>
+            {tarihHatasi && <p id="s-tarih-hata" role="alert" className="text-sm text-destructive">{tarihHatasi}</p>}
           </div>
 
           <fieldset className="space-y-3 rounded-xl border border-turuncu-cizgi bg-turuncu-yuzey p-4">
             <legend className="px-1 text-sm font-semibold text-accent-foreground">1. İşin toplam bedeli</legend>
             <Secim deger={bedelTuru} setDeger={setBedelTuru} secenekler={[{ v: "sozlesme", ad: "Sözleşme bedeli var" }, { v: "kesif", ad: "Keşif tutarı gireceğim" }]} />
             <div className="space-y-2">
-              <Label htmlFor="s-bedel">{bedelTuru === "sozlesme" ? "Sözleşme bedeli (₺, KDV hariç)" : "Keşif tutarı (₺)"}</Label>
-              <Input id="s-bedel" inputMode="numeric" value={bedel} onChange={(e) => setBedel(binlik(e.target.value))} placeholder="Örn: 85.000.000" className="tabular" />
+              <div className="text-sm font-semibold">Para birimi</div>
+              <Secim etiket="Para birimi" deger={paraBirimi} setDeger={setParaBirimi} secenekler={PARA_SIRASI.map((k) => ({ v: k, ad: PARA_BIRIMLERI[k].ad, simge: PARA_BIRIMLERI[k].simge }))} />
             </div>
+            <div className="space-y-2">
+              <Label htmlFor="s-bedel">{bedelTuru === "sozlesme" ? `Sözleşme bedeli (${para.simge}, KDV hariç)` : `Keşif tutarı (${para.simge})`}<Zorunlu /></Label>
+              <Input id="s-bedel" required inputMode="numeric" value={bedel} onChange={(e) => setBedel(binlik(e.target.value))} placeholder="Örn: 85.000.000" className="tabular" />
+            </div>
+            {yabanci && (
+              <div className="space-y-2">
+                <Label htmlFor="s-kur">{para.ad} kuru (1 {para.simge} kaç ₺)<Zorunlu /></Label>
+                <Input id="s-kur" required inputMode="decimal" value={kur} onChange={(e) => setKur(ondalik(e.target.value))} placeholder={KUR_ORNEGI[paraBirimi]} className="tabular" />
+                <p className="text-xs text-accent-foreground">
+                  Harcamalar TL tutulduğu için ilerleme bu kurla hesaplanır.
+                  {bedelSayi > 0 && kurSayi > 0 && <> <span className="font-semibold tabular">{fmtMilyon(bedelSayi, paraBirimi)} ≈ {fmtMilyon(bedelTLSayi)}</span></>}
+                </p>
+              </div>
+            )}
             {bedelTuru === "kesif" && (
               <div className="rounded-lg border border-dashed border-primary/50 bg-card p-3">
                 <p className="text-sm">Keşif yapmadınız mı? Proje dosyasını yükleyin, AI birkaç dakikada metraj ve keşif çıkarsın.</p>
@@ -212,10 +260,13 @@ function SantiyeEklePenceresi({ acik, onKapat }: { acik: boolean; onKapat: () =>
           <div className="flex items-baseline justify-between gap-3 rounded-xl bg-accent px-4 py-3 text-sm text-accent-foreground">
             <span>Başlangıç ilerlemesi</span>
             <span className="font-display text-xl font-bold text-primary tabular">
-              {bedelSayi ? `%${Math.min(100, Math.round((harcananSayi / bedelSayi) * 100))}` : "—"}
+              {bedelTLSayi ? `%${Math.min(100, Math.round((harcananSayi / bedelTLSayi) * 100))}` : "—"}
               {harcananSayi > 0 && <span className="ml-2 text-sm font-semibold text-accent-foreground">({fmtTL(harcananSayi)})</span>}
             </span>
           </div>
+          {!tamam && eksikler.length > 0 && (
+            <p className="text-sm text-muted-foreground">Doldurulması gereken: {eksikler.join(", ")}</p>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <Button type="button" variant="outline" size="xl" onClick={onKapat}><X />Vazgeç</Button>
             <Button type="button" size="xl" disabled={!tamam} onClick={kaydet}><Check />Şantiyeyi ekle</Button>
@@ -224,4 +275,9 @@ function SantiyeEklePenceresi({ acik, onKapat }: { acik: boolean; onKapat: () =>
       </DialogContent>
     </Dialog>
   );
+}
+
+/** Zorunlu alan işareti */
+function Zorunlu() {
+  return <span aria-hidden className="ml-0.5 text-destructive">*</span>;
 }

@@ -2,7 +2,7 @@
  * ÖRNEK VERİ — Aşama 1 prototipi içindir. Supabase bağlanınca bu dosyadaki
  * sabitler veritabanı sorgularıyla değiştirilecek. Tüm kişi ve firma adları kurgudur.
  */
-import type { BirimFiyat, PlanSatiri } from "./hesap";
+import type { BirimFiyat, ParaBirimi, PlanSatiri } from "./hesap";
 
 export type Rol = "patron" | "muhasebe" | "sef";
 
@@ -30,7 +30,11 @@ export type Santiye = {
   ilerleme: number; // %
   /** "sozlesme": sözleşme bedeli belli · "kesif": sözleşme yok, keşif tutarı esas alınır */
   bedelTuru: "sozlesme" | "kesif";
-  sozlesmeBedeli: number; // TL (bedelTuru'na göre sözleşme bedeli veya keşif tutarı)
+  sozlesmeBedeli: number; // paraBirimi cinsinden (bedelTuru'na göre sözleşme bedeli veya keşif tutarı)
+  /** Sözleşme bedelinin para birimi. Harcamalar her zaman TL tutulur. */
+  paraBirimi: ParaBirimi;
+  /** Euro / Dolar şantiyelerde 1 birimin TL karşılığı (ilerleme hesabında kullanılır) */
+  kur?: number;
   /** "elle": harcama elle girilir · "is-programi": iş programından gün gün hesaplanır */
   harcamaKaynagi: "elle" | "is-programi";
   harcanan: number; // TL (elle girilen değer)
@@ -43,10 +47,10 @@ export type Santiye = {
 };
 
 export const SANTIYELER: Santiye[] = [
-  { id: "s1", ad: "Kartal Konut Projesi B Blok", konum: "İstanbul, Kartal", tip: "Konut · 12 kat · 48 daire", ilerleme: 46, bedelTuru: "sozlesme", harcamaKaynagi: "is-programi", sozlesmeBedeli: 186_000_000, harcanan: 79_400_000, sefId: "u3", durum: "yolunda", bugunIsci: 42, sonRapor: "Bugün 17:42", baslangic: "2026-03-02", bitis: "2027-11-30" },
-  { id: "s2", ad: "Bornova Ofis ve Çarşı", konum: "İzmir, Bornova", tip: "Ticari · 6 kat", ilerleme: 72, bedelTuru: "sozlesme", harcamaKaynagi: "elle", sozlesmeBedeli: 94_500_000, harcanan: 71_900_000, sefId: "u4", durum: "dikkat", bugunIsci: 27, sonRapor: "Bugün 18:05", baslangic: "2025-10-14", bitis: "2027-05-31" },
-  { id: "s3", ad: "Çayyolu Villa Sitesi", konum: "Ankara, Çankaya", tip: "Konut · 8 villa", ilerleme: 18, bedelTuru: "kesif", harcamaKaynagi: "is-programi", sozlesmeBedeli: 132_000_000, harcanan: 21_300_000, sefId: "u5", durum: "yolunda", bugunIsci: 31, sonRapor: "Dün 18:20", baslangic: "2026-08-03", bitis: "2028-02-28" },
-  { id: "s4", ad: "Nilüfer Okul Ek Binası", konum: "Bursa, Nilüfer", tip: "Kamu · 3 kat · 12 derslik", ilerleme: 91, bedelTuru: "sozlesme", harcamaKaynagi: "elle", sozlesmeBedeli: 38_200_000, harcanan: 36_900_000, sefId: "u6", durum: "risk", bugunIsci: 14, sonRapor: "Bugün 16:58", baslangic: "2025-06-09", bitis: "2027-02-15" },
+  { id: "s1", ad: "Kartal Konut Projesi B Blok", konum: "İstanbul, Kartal", tip: "Konut · 12 kat · 48 daire", ilerleme: 46, bedelTuru: "sozlesme", harcamaKaynagi: "is-programi", sozlesmeBedeli: 186_000_000, paraBirimi: "TRY", harcanan: 79_400_000, sefId: "u3", durum: "yolunda", bugunIsci: 42, sonRapor: "Bugün 17:42", baslangic: "2026-03-02", bitis: "2027-11-30" },
+  { id: "s2", ad: "Bornova Ofis ve Çarşı", konum: "İzmir, Bornova", tip: "Ticari · 6 kat", ilerleme: 72, bedelTuru: "sozlesme", harcamaKaynagi: "elle", sozlesmeBedeli: 94_500_000, paraBirimi: "TRY", harcanan: 71_900_000, sefId: "u4", durum: "dikkat", bugunIsci: 27, sonRapor: "Bugün 18:05", baslangic: "2025-10-14", bitis: "2027-05-31" },
+  { id: "s3", ad: "Çayyolu Villa Sitesi", konum: "Ankara, Çankaya", tip: "Konut · 8 villa", ilerleme: 18, bedelTuru: "kesif", harcamaKaynagi: "is-programi", sozlesmeBedeli: 132_000_000, paraBirimi: "TRY", harcanan: 21_300_000, sefId: "u5", durum: "yolunda", bugunIsci: 31, sonRapor: "Dün 18:20", baslangic: "2026-08-03", bitis: "2028-02-28" },
+  { id: "s4", ad: "Nilüfer Okul Ek Binası", konum: "Bursa, Nilüfer", tip: "Kamu · 3 kat · 12 derslik", ilerleme: 91, bedelTuru: "sozlesme", harcamaKaynagi: "elle", sozlesmeBedeli: 38_200_000, paraBirimi: "TRY", harcanan: 36_900_000, sefId: "u6", durum: "risk", bugunIsci: 14, sonRapor: "Bugün 16:58", baslangic: "2025-06-09", bitis: "2027-02-15" },
 ];
 
 export type Kullanici = { id: string; ad: string; eposta: string; rol: Rol; santiyeId?: string; telefon: string; aktif: boolean };

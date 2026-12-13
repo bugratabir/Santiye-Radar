@@ -164,7 +164,7 @@ export function IsProgramiEkrani() {
                 </div>
                 {finans && santiye && (
                   <dl className="space-y-1.5">
-                    <div className="flex justify-between gap-2"><dt className="text-muted-foreground">{santiye.bedelTuru === "sozlesme" ? "Sözleşme bedeli" : "Keşif tutarı"}</dt><dd className="font-semibold tabular">{fmtMilyon(santiye.sozlesmeBedeli)}</dd></div>
+                    <div className="flex justify-between gap-2"><dt className="text-muted-foreground">{santiye.bedelTuru === "sozlesme" ? "Sözleşme bedeli" : "Keşif tutarı"}</dt><dd className="font-semibold tabular">{fmtMilyon(santiye.sozlesmeBedeli, santiye.paraBirimi)}</dd></div>
                     {ONCEKI_DONEM[santiyeId] && <div className="flex justify-between gap-2"><dt className="text-muted-foreground">{ONCEKI_DONEM[santiyeId].aciklama}</dt><dd className="font-semibold tabular">{fmtMilyon(ONCEKI_DONEM[santiyeId].tutar)}</dd></div>}
                     <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Programa göre bugüne kadar</dt><dd className="font-semibold tabular">{fmtTL(Math.round(programHarcanan))}</dd></div>
                   </dl>
