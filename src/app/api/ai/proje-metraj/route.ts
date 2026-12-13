@@ -199,12 +199,20 @@ export async function POST(istek: Request) {
     console.info(`[proje-metraj] ${p.ad}: ${r.ok ? "tamam" : "başarısız"} (${Math.round((Date.now() - t0) / 1000)} sn)`);
     return { p, r };
   };
-  // Ücretsiz katman dakikada ~5 istek: 4 parça 1,5 sn arayla başlar; 429 gelirse geminiJson bekleyip dener.
+  // Aynı anda en çok PARALEL parça Gemini'ye gider (varsayılan 2): beş büyük isteğin birden gitmesi
+  // bazı ağlarda (antivirüs HTTPS taraması, modem) bağlantıların koparılmasına yol açıyor.
+  // Ücretli katmanda .env.local'a GEMINI_PARALEL=5 yazılarak hepsi birlikte çalıştırılabilir.
   // "Eksikleri tamamla": yalnızca istenen parçalar çalışır
   const istenen = Array.isArray(govde.parcalar) ? new Set(govde.parcalar.map(String)) : null;
   const calisacak = istenen ? parcalarListesi.filter((p) => istenen.has(p.ad)) : parcalarListesi;
   if (!calisacak.length) return hataYaniti(400, "parca", "Tamamlanacak kalem grubu bulunamadı. Metrajı yeniden çıkarın.");
-  const sonuclar = await Promise.all(calisacak.map((p, i) => new Promise<void>((ok) => setTimeout(ok, i * 1500)).then(() => calistir(p))));
+  const PARALEL = Math.max(1, Math.min(6, Number(process.env.GEMINI_PARALEL) || 2));
+  const sonuclar: Awaited<ReturnType<typeof calistir>>[] = new Array(calisacak.length);
+  let sirada = 0;
+  await Promise.all(Array.from({ length: Math.min(PARALEL, calisacak.length) }, async (_, k) => {
+    await new Promise((ok) => setTimeout(ok, k * 1500));
+    for (let i = sirada++; i < calisacak.length; i = sirada++) sonuclar[i] = await calistir(calisacak[i]);
+  }));
 
   const basarili = sonuclar.filter((x) => x.r.ok);
   // Başarısız parçaların asıl sebebi (kota, bağlantı vb.) kullanıcıya aynen gösterilir
