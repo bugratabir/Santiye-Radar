@@ -9,18 +9,31 @@ import { VARSAYILAN_TARIFLER, type MetrajTarifi } from "./tarifler";
 
 const DOSYA = path.join(process.cwd(), "veri", "metraj-tarifleri.json");
 
+const ayni = (a: MetrajTarifi, b: MetrajTarifi) => a.baslik === b.baslik && a.tarif.trim() === b.tarif.trim() && a.aktif === b.aktif;
+
+/**
+ * Varsayılan tarifler + kaydedilmiş DEĞİŞİKLİKLER. Dosyada yalnızca varsayılandan farklı tarifler
+ * tutulur; böylece ürün varsayılanları güncellendiğinde (yeni öğrenilen yöntemler) değiştirilmemiş
+ * tarifler otomatik olarak yenilenir.
+ */
 export async function tarifleriOku(): Promise<MetrajTarifi[]> {
   try {
     const kayitli = JSON.parse(await fs.readFile(DOSYA, "utf8")) as MetrajTarifi[];
     if (!Array.isArray(kayitli)) return VARSAYILAN_TARIFLER;
-    // Sonradan eklenen varsayılan tarifler kaybolmasın
-    return [...kayitli, ...VARSAYILAN_TARIFLER.filter((v) => !kayitli.some((k) => k.kalemId === v.kalemId))];
+    return [
+      ...VARSAYILAN_TARIFLER.map((v) => kayitli.find((k) => k.kalemId === v.kalemId) ?? v),
+      ...kayitli.filter((k) => !VARSAYILAN_TARIFLER.some((v) => v.kalemId === k.kalemId)),
+    ];
   } catch {
     return VARSAYILAN_TARIFLER;
   }
 }
 
 export async function tarifleriYaz(t: MetrajTarifi[]) {
+  const degisen = t.filter((x) => {
+    const v = VARSAYILAN_TARIFLER.find((d) => d.kalemId === x.kalemId);
+    return !v || !ayni(v, x);
+  });
   await fs.mkdir(path.dirname(DOSYA), { recursive: true });
-  await fs.writeFile(DOSYA, JSON.stringify(t, null, 2), "utf8");
+  await fs.writeFile(DOSYA, JSON.stringify(degisen, null, 2), "utf8");
 }

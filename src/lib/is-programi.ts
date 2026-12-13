@@ -128,11 +128,15 @@ export function programdanHarcanan(programlar: AylikProgram[], santiyeId: string
 
 export type SantiyeIlerleme = { harcanan: number; ilerleme: number; kaynak: "elle" | "is-programi"; programVar: boolean };
 
-/** İlerleme = harcanan ÷ (sözleşme bedeli veya keşif tutarı) */
+/** Sözleşme bedelinin TL karşılığı (Euro / Dolar şantiyede girilen kurla) */
+export const bedelTL = (s: Santiye) => (s.paraBirimi === "TRY" ? s.sozlesmeBedeli : s.sozlesmeBedeli * (s.kur ?? 0));
+
+/** İlerleme = harcanan (TL) ÷ (sözleşme bedeli veya keşif tutarı, TL karşılığı) */
 export function santiyeIlerlemesi(s: Santiye, programlar: AylikProgram[], bugun: string): SantiyeIlerleme {
   const programVar = programlariBul(programlar, s.id).length > 0;
   const harcanan = s.harcamaKaynagi === "is-programi" && programVar ? programdanHarcanan(programlar, s.id, bugun) : s.harcanan;
-  const ilerleme = s.sozlesmeBedeli > 0 ? Math.min(100, Math.round((harcanan / s.sozlesmeBedeli) * 100)) : 0;
+  const bedel = bedelTL(s);
+  const ilerleme = bedel > 0 ? Math.min(100, Math.round((harcanan / bedel) * 100)) : 0;
   return { harcanan, ilerleme, kaynak: s.harcamaKaynagi, programVar };
 }
 

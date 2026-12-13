@@ -75,13 +75,16 @@ export type ProjeMetrajiCevabi = {
   eksikParcalar: string[];
 };
 
-export async function projeMetrajiIste(cizimler: unknown[], not: string, sinyal?: AbortSignal, parcalar?: string[]): Promise<ProjeMetrajiCevabi> {
+/** Çizimden kodla ölçülmüş kalemler: AI bunları yazmaz, yalnızca kontrol eder. */
+export type OlculenBilgisi = { kalemler: string[]; katlar: ProjeMetrajiCevabi["katlar"]; ozet: string };
+
+export async function projeMetrajiIste(cizimler: unknown[], not: string, sinyal?: AbortSignal, parcalar?: string[], olculen?: OlculenBilgisi): Promise<ProjeMetrajiCevabi> {
   let cevap: Response;
   try {
     cevap = await fetch("/api/ai/proje-metraj", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cizimler, not, ...(parcalar ? { parcalar } : {}) }),
+      body: JSON.stringify({ cizimler, not, ...(parcalar ? { parcalar } : {}), ...(olculen ? { olculen } : {}) }),
       signal: sinyal,
     });
   } catch (e) {
