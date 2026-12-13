@@ -5,7 +5,7 @@
  *  2. Sunucu her çizimi okur: katman bazında KESİN ölçüler + metraj için anlamlı yazılar (/api/cizim/oku).
  *  3. Proje metrajı: betonarme (beton, kalıp, grobeton) statik çizimden KODLA ölçülür (okuma sırasında,
  *     lib/cizim/betonarme-metraj.ts); AI bu ölçümü yalnızca kontrol eder ve diğer kalemler için ÖLÇÜ
- *     SATIRLARI önerir (/api/ai/proje-metraj). Sonuç temelden yukarı kat kat sıralanır.
+ *     SATIRLARI önerir (/api/ai/proje-metraj). Sonuç kalem kalem gösterilir; her kalemde katlar temelden yukarı.
  *  4. Gelişmiş: tek çizimde katmanları kalemlerle elle/AI ile eşleme (/api/ai/cizim).
  *  Miktar (adet × en × boy × yükseklik) ve tutar her zaman saf JS ile (lib/metraj.ts) hesaplanır.
  */
@@ -196,7 +196,7 @@ export function CizimMetraj({ onOnayla, ilkDosyalar }: { onOnayla: (l: MetrajGir
           <CardContent className="space-y-2 text-sm text-muted-foreground">
             <p><span className="font-semibold text-foreground">1. Çizimler kodla ölçülür:</span> Her DWG sunucumuzda açılır. Statikten kolon, perde, kiriş, döşeme, radye ve kalıp kat kat ölçülür; geoteknikteki müellif metraj özeti (kuyu temel) okunur; mimarideki oda damgalarından parke, zemin seramiği ve tavan boyası alanları toplanır.</p>
             <p><span className="font-semibold text-foreground">2. AI eksikleri tamamlar:</span> Kodla ölçülemeyen kalemleri (kazı, donatı, duvar, sıva, fayans, doğrama …) metraj tariflerine göre kalem kalem ölçü satırı olarak yazar ve kod ölçümünü kontrol eder. 1-3 dakika sürebilir.</p>
-            <p><span className="font-semibold text-foreground">3. Çarpımı uygulama yapar:</span> Her satır adet × en × boy × yükseklik olarak hesaplanır, tutar fiyat kartınızdan gelir. Siz satırları kontrol edip onaylarsınız.</p>
+            <p><span className="font-semibold text-foreground">3. Çarpımı uygulama yapar:</span> Her satır adet × en × boy × yükseklik olarak hesaplanır, tutar fiyat kartınızdan gelir. Sonuç kalem kalem gelir (beton, kalıp, donatı …); her kalemin içinde katlar temelden yukarı dizilir. Siz satırları kontrol edip onaylarsınız.</p>
           </CardContent>
         </Card>
       </div>
@@ -240,18 +240,23 @@ const kalemSirasi = (id: string) => {
 
 type KatKutusu = { anahtar: string; ad: string; sira: number; satirlar: ProjeSatiri[] };
 type KatBlogu = { tur: "kat"; kat: KatKutusu } | { tur: "benzer"; katlar: KatKutusu[] };
+/** Bir kalemin (ör. C30 betonu) tüm katlardaki satırları; katlar temelden yukarı. */
+type KalemBolumu = { anahtar: string; kalemId: string; satirlar: ProjeSatiri[]; bloklar: KatBlogu[] };
 
-/** Ardışık katların kalemleri aynı ve miktarları en fazla bu oranda farklıysa katlar tek blokta toplanır. */
+/** Ardışık katlarda bir kalemin miktarı en fazla bu oranda farklıysa o katlar açılır tek satırda toplanır. */
 const BENZERLIK = 0.02;
+/** Kat adı tanınmayan yerler ("Genel", "Cephe") kalemin en sonunda gösterilir. */
+const yukariSira = (s: AiProjeKalemi) => {
+  const k = siraBul(s);
+  return k === 500 ? 5000 : k;
+};
+const kalemAnahtari = (s: AiProjeKalemi) => `${s.kalemId}|${s.ozelAd ?? ""}`;
 
-/**
- * Satırları temelden yukarı KAT KAT dizer; kat içinde kalem sırası (grobeton → beton → kalıp → donatı).
- * Birbirinin aynısı (ya da çok yakını) olan ardışık katlar açılır tek blokta toplanır.
- */
+/** Tek kalemin satırlarını temelden yukarı KAT KAT dizer; miktarı aynı ya da çok yakın ardışık katları tek blokta toplar. */
 function katBloklari(satirlar: ProjeSatiri[], miktar: (s: ProjeSatiri) => number): KatBlogu[] {
   const sirali = satirlar
     .map((s, i) => ({ s, i }))
-    .sort((a, b) => siraBul(a.s) - siraBul(b.s) || kalemSirasi(a.s.kalemId) - kalemSirasi(b.s.kalemId) || a.i - b.i)
+    .sort((a, b) => yukariSira(a.s) - yukariSira(b.s) || a.i - b.i)
     .map((x) => x.s);
   const katlar: KatKutusu[] = [];
   for (const s of sirali) {
@@ -266,25 +271,45 @@ function katBloklari(satirlar: ProjeSatiri[], miktar: (s: ProjeSatiri) => number
     if (s.olculdu) k.ad = s.yer;
     k.satirlar.push(s);
   }
-  const imza = (k: KatKutusu) => {
-    const m = new Map<string, number>();
-    for (const s of k.satirlar) m.set(`${s.kalemId}|${s.ozelAd ?? ""}`, (m.get(`${s.kalemId}|${s.ozelAd ?? ""}`) ?? 0) + miktar(s));
-    return m;
-  };
-  const benzer = (a: Map<string, number>, b: Map<string, number>) =>
-    a.size === b.size && [...a].every(([k, v]) => b.has(k) && Math.abs(v - b.get(k)!) <= Math.max(BENZERLIK * Math.max(Math.abs(v), Math.abs(b.get(k)!)), 0.01));
+  const toplam = (k: KatKutusu) => k.satirlar.reduce((t, s) => t + miktar(s), 0);
+  const benzer = (a: number, b: number) => Math.abs(a - b) <= Math.max(BENZERLIK * Math.max(Math.abs(a), Math.abs(b)), 0.01);
+  const katMi = (k: KatKutusu) => k.anahtar.startsWith("k") && k.sira !== -1000;
   const bloklar: KatBlogu[] = [];
   for (let i = 0; i < katlar.length; ) {
     let j = i + 1;
-    const katMi = (k: KatKutusu) => k.anahtar.startsWith("k") && k.sira !== -1000;
     if (katMi(katlar[i])) {
-      const ilk = imza(katlar[i]);
-      while (j < katlar.length && katMi(katlar[j]) && benzer(ilk, imza(katlar[j]))) j++;
+      const ilk = toplam(katlar[i]);
+      while (j < katlar.length && katMi(katlar[j]) && benzer(ilk, toplam(katlar[j]))) j++;
     }
     bloklar.push(j - i >= 2 ? { tur: "benzer", katlar: katlar.slice(i, j) } : { tur: "kat", kat: katlar[i] });
     i = j;
   }
   return bloklar;
+}
+
+/**
+ * Sonuç KALEM KALEM gösterilir (grobeton → beton → kalıp → donatı …): önce bir kalemin
+ * tüm katları temelden yukarı, sonra bir sonraki kalemin tüm katları.
+ */
+function kalemBolumleri(satirlar: ProjeSatiri[], miktar: (s: ProjeSatiri) => number): KalemBolumu[] {
+  const gruplar = new Map<string, ProjeSatiri[]>();
+  for (const s of satirlar) gruplar.set(kalemAnahtari(s), [...(gruplar.get(kalemAnahtari(s)) ?? []), s]);
+  return [...gruplar]
+    .map(([anahtar, l]) => ({ anahtar, kalemId: l[0].kalemId, satirlar: l, bloklar: katBloklari(l, miktar) }))
+    .sort((a, b) => kalemSirasi(a.kalemId) - kalemSirasi(b.kalemId));
+}
+
+/** Otomatik tekrarın sonucunu ilk sonuca ekler; tekrar istenen grupların eski "alınamadı" uyarıları düşer. */
+function cevaplariBirlestir(ilk: ProjeMetrajiCevabi, ek: ProjeMetrajiCevabi, istenen: string[]): ProjeMetrajiCevabi {
+  return {
+    ...ilk,
+    katlar: ilk.katlar.length ? ilk.katlar : ek.katlar,
+    kalemler: [...ilk.kalemler, ...ek.kalemler],
+    uyarilar: [...ek.uyarilar, ...ilk.uyarilar.filter((u) => !istenen.some((p) => u.startsWith(`"${p}"`)))],
+    ozet: [ilk.ozet, ek.ozet].filter(Boolean).join(" "),
+    eksikParcalar: [...ilk.eksikParcalar.filter((p) => !istenen.includes(p)), ...ek.eksikParcalar],
+    geciciEksik: [],
+  };
 }
 
 function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosyasi[]; bekleniyor: boolean; onOnayla: (l: MetrajGirisi[]) => void }) {
@@ -295,6 +320,7 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
   const [hata, setHata] = React.useState<string | null>(null);
   const [cevap, setCevap] = React.useState<ProjeMetrajiCevabi | null>(null);
   const [satirlar, setSatirlar] = React.useState<ProjeSatiri[]>([]);
+  const [otomatikTekrar, setOtomatikTekrar] = React.useState<string[] | null>(null);
   const iptal = React.useRef<AbortController | null>(null);
 
   // Statik çizimden kodla ölçülmüş betonarme (birden fazla statik çizim varsa ilki) ve geoteknik
@@ -316,7 +342,7 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
     iptal.current?.abort();
     const ctrl = new AbortController();
     iptal.current = ctrl;
-    setDurum("calisiyor"); setGecen(0); setHata(null);
+    setDurum("calisiyor"); setGecen(0); setHata(null); setOtomatikTekrar(null);
     const eksik = tamamla && cevap ? cevap.eksikParcalar : undefined;
     const kodKatlari = betonarme?.katlar.map((k) => ({ ad: k.ad, altKot: k.altKot, ustKot: k.ustKot, yukseklik: k.yukseklik ?? 0 })) ?? [];
     const ekBilgi = kodla.geoOzet ? `${kodla.geoOzet} Donatıyı (demir) yazarken bu tablodaki kuyu temel demirini tekrar ekleme.` : "";
@@ -328,6 +354,16 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
     try {
       const paket = projeAiPaketi(cizimler.map((x) => ({ ozet: x.ozet!, ayar: x.ayar })));
       c = await projeMetrajiIste(paket, not, ctrl.signal, eksik, olculen);
+      // Google'ın geçici hatasıyla (503 yoğunluk, 500 iç hata) alınamayan gruplar bir kez kendiliğinden yeniden istenir
+      const tekrar = c.geciciEksik ?? [];
+      if (tekrar.length) {
+        setOtomatikTekrar(tekrar);
+        try {
+          c = cevaplariBirlestir(c, await projeMetrajiIste(paket, not, ctrl.signal, tekrar, olculen), tekrar);
+        } catch (e) {
+          if (ctrl.signal.aborted) throw e;
+        }
+      }
     } catch (e) {
       if (ctrl.signal.aborted) { if (iptal.current === ctrl) setDurum("bos"); return; }
       aiHatasi = e instanceof CizimHatasi ? e.message : "Beklenmeyen bir hata oluştu. Tekrar deneyin.";
@@ -359,7 +395,7 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
       setSatirlar([...yeni(kodla.kalemler), ...yeni(aiCakismalariniAyikla(ai.kalemler, kodla.kalemler))]);
       if (aiHatasi) setHata(`Çizimden kodla ölçülen kalemler listelendi; AI'nın çıkaracağı diğer kalemler alınamadı: ${aiHatasi}`);
     } finally {
-      if (iptal.current === ctrl) setDurum("bos");
+      if (iptal.current === ctrl) { setDurum("bos"); setOtomatikTekrar(null); }
     }
   };
 
@@ -367,20 +403,15 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
   const satirMiktari = (s: ProjeSatiri) => girisMiktari(girisBul(s));
   const gruplar = Array.from(new Set(METRAJ_KALEMLERI.map((k) => k.grup)));
   const grupBul = (id: string) => METRAJ_KALEMLERI.find((k) => k.id === id)?.grup ?? "Diğer";
-  const grupBloklari = gruplar
-    .map((gr) => ({ gr, bloklar: katBloklari(satirlar.filter((s) => grupBul(s.kalemId) === gr), satirMiktari) }))
-    .filter((x) => x.bloklar.length);
-  // Ekran, Excel ve onay aynı sırayı (grup → temelden yukarı kat → kalem) kullanır
-  const siraliSatirlar = grupBloklari.flatMap((x) => x.bloklar.flatMap((b) => (b.tur === "kat" ? [b.kat] : b.katlar).flatMap((k) => k.satirlar)));
+  const grupBolumleri = gruplar
+    .map((gr) => ({ gr, bolumler: kalemBolumleri(satirlar.filter((s) => grupBul(s.kalemId) === gr), satirMiktari) }))
+    .filter((x) => x.bolumler.length);
+  // Ekran, Excel ve onay aynı sırayı (grup → kalem → temelden yukarı kat) kullanır
+  const siraliSatirlar = grupBolumleri.flatMap((x) => x.bolumler.flatMap((b) => b.bloklar.flatMap((k) => (k.tur === "kat" ? [k.kat] : k.katlar).flatMap((kat) => kat.satirlar))));
   const girisler = siraliSatirlar.filter((s) => s.secili).map(girisBul);
   const ozet = metrajOzeti(girisler, fiyatlar);
   const sure = `${Math.floor(gecen / 60)}:${String(gecen % 60).padStart(2, "0")}`;
   const kodlu = satirlar.some((s) => s.olculdu);
-  const katBilgisi = (ad: string) => {
-    const k = cevap?.katlar.find((x) => x.ad.toLocaleLowerCase("tr") === ad.toLocaleLowerCase("tr"));
-    if (!k || !k.yukseklik) return "";
-    return ` · H ${fmtSayi(k.yukseklik)} m${k.altKot !== null && k.ustKot !== null ? ` (${kotMetni(k.altKot)} → ${kotMetni(k.ustKot)})` : ""}`;
-  };
   const secimDegis = (id: string, secili: boolean) => setSatirlar((l) => l.map((x) => (x.id === id ? { ...x, secili } : x)));
   const excelAl = () => {
     const satir: (string | number)[][] = [["Kalem", "Yer", "Açıklama", "Adet", "En", "Boy", "Yükseklik", "Miktar", "Birim", "Kaynak"]];
@@ -393,14 +424,54 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
     dosyaIndir("proje-metraji.csv", csvOlustur(satir));
   };
 
-  const katKutusu = (k: KatKutusu) => (
-    <div key={k.anahtar} className="overflow-hidden rounded-lg border">
-      <div className="border-b bg-muted/50 px-3 py-1.5 text-xs font-semibold">{k.ad}<span className="font-normal text-muted-foreground">{katBilgisi(k.ad)}</span></div>
-      <ul className="divide-y">
-        {k.satirlar.map((s) => <ProjeKalemSatiri key={s.id} s={s} giris={girisBul(s)} onSecim={(v) => secimDegis(s.id, v)} />)}
-      </ul>
-    </div>
-  );
+  const yuvarla = (n: number) => fmtSayi(Math.round(n * 100) / 100);
+  const katSatirlari = (k: KatKutusu) =>
+    k.satirlar.map((s) => <ProjeKalemSatiri key={s.id} s={s} baslik={k.ad} giris={girisBul(s)} onSecim={(v) => secimDegis(s.id, v)} />);
+  const kalemBolumu = (b: KalemBolumu) => {
+    const g = girisBul(b.satirlar[0]);
+    const birim = girisBirimi(g);
+    const toplam = b.satirlar.filter((s) => s.secili).reduce((t, s) => t + satirMiktari(s), 0);
+    const yerSayisi = b.bloklar.reduce((t, k) => t + (k.tur === "kat" ? 1 : k.katlar.length), 0);
+    return (
+      <section key={b.anahtar} className="overflow-hidden rounded-lg border">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-b bg-muted/50 px-3 py-2">
+          <h4 className="text-sm font-semibold">{girisAdi(g)}</h4>
+          <span className="text-sm font-semibold tabular">
+            {yuvarla(toplam)} {birim}
+            {yerSayisi > 1 && <span className="font-normal text-muted-foreground"> · {yerSayisi} kat, temelden yukarı</span>}
+          </span>
+        </div>
+        <ul className="divide-y">
+          {b.bloklar.map((k) => {
+            if (k.tur === "kat") return katSatirlari(k.kat);
+            const katToplamlari = k.katlar.map((kat) => kat.satirlar.reduce((t, s) => t + satirMiktari(s), 0));
+            const enAz = Math.min(...katToplamlari), enCok = Math.max(...katToplamlari);
+            return (
+              <li key={k.katlar[0].anahtar}>
+                <details className="group">
+                  <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 p-3 text-sm [&::-webkit-details-marker]:hidden">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <ChevronDown className="size-4 shrink-0 transition-transform group-open:rotate-180" />
+                      <span>
+                        <span className="font-semibold">{k.katlar[0].ad} – {k.katlar[k.katlar.length - 1].ad}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {k.katlar.length} kat · her katta {enAz === enCok ? yuvarla(enAz) : `${yuvarla(enAz)}–${yuvarla(enCok)}`} {birim} · kat kat görmek için tıklayın
+                        </span>
+                      </span>
+                    </span>
+                    <span className="font-display text-lg font-bold tabular whitespace-nowrap">
+                      {yuvarla(katToplamlari.reduce((t, x) => t + x, 0))} <span className="text-sm text-muted-foreground">{birim}</span>
+                    </span>
+                  </summary>
+                  <ul className="divide-y border-t bg-muted/20">{k.katlar.flatMap(katSatirlari)}</ul>
+                </details>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    );
+  };
 
   return (
     <Card>
@@ -427,7 +498,9 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
         {bekleniyor && <p className="text-xs text-muted-foreground">Tüm çizimler okununca başlatabilirsiniz.</p>}
         {durum === "calisiyor" && (
           <div className="space-y-2 rounded-lg bg-muted p-3 text-sm">
-            <p>{betonarme ? "Betonarme çizimden ölçüldü; AI ölçümü kontrol ediyor ve diğer kalemleri (kazı, donatı, mimari işler) çıkarıyor." : "AI kat başlıklarını, kotları, eleman etiketlerini ve katman ölçülerini inceliyor."} Büyük projelerde 1-3 dakika sürer; sayfadan ayrılmayın.</p>
+            <p>{otomatikTekrar
+              ? `Gemini (Google) şu gruplarda geçici bir sunucu hatası verdi: ${otomatikTekrar.join(", ")}. Bu gruplar kendiliğinden bir kez daha isteniyor; diğer kalemler hazır.`
+              : betonarme ? "Betonarme çizimden ölçüldü; AI ölçümü kontrol ediyor ve diğer kalemleri (kazı, donatı, mimari işler) çıkarıyor." : "AI kat başlıklarını, kotları, eleman etiketlerini ve katman ölçülerini inceliyor."} Büyük projelerde 1-3 dakika sürer; sayfadan ayrılmayın.</p>
             <Progress value={Math.min(95, (gecen / 150) * 100)} />
           </div>
         )}
@@ -462,30 +535,10 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
               <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">AI bu çizimlerden kalem çıkaramadı. Nota katları ve çizimlerin ne olduğunu yazıp tekrar deneyin.</p>
             ) : (
               <div className="space-y-4">
-                {grupBloklari.map(({ gr, bloklar }) => (
+                {grupBolumleri.map(({ gr, bolumler }) => (
                   <div key={gr}>
                     <div className="mb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{gr}</div>
-                    <div className="space-y-2">
-                      {bloklar.map((b) => b.tur === "kat" ? katKutusu(b.kat) : (
-                        <details key={b.katlar[0].anahtar} className="group rounded-lg border">
-                          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
-                            <span className="flex items-center gap-1.5">
-                              <ChevronDown className="size-4 shrink-0 transition-transform group-open:rotate-180" />
-                              <span className="font-semibold">{b.katlar[0].ad} – {b.katlar[b.katlar.length - 1].ad}</span>
-                              <span className="text-xs text-muted-foreground">{b.katlar.length} kat, miktarlar aynı ya da çok yakın · kat kat görmek için tıklayın</span>
-                            </span>
-                            <span className="text-xs font-medium tabular">
-                              {Array.from(new Set(b.katlar.flatMap((k) => k.satirlar.map((s) => s.kalemId + "|" + (s.ozelAd ?? ""))))).map((anahtar) => {
-                                const l = b.katlar.flatMap((k) => k.satirlar).filter((s) => s.kalemId + "|" + (s.ozelAd ?? "") === anahtar);
-                                const g = girisBul(l[0]);
-                                return `${girisAdi(g)}: ${fmtSayi(Math.round(l.reduce((t, s) => t + satirMiktari(s), 0) * 100) / 100)} ${girisBirimi(g)}`;
-                              }).join(" · ")}
-                            </span>
-                          </summary>
-                          <div className="space-y-2 border-t p-2">{b.katlar.map(katKutusu)}</div>
-                        </details>
-                      ))}
-                    </div>
+                    <div className="space-y-2">{bolumler.map(kalemBolumu)}</div>
                   </div>
                 ))}
                 <div className="flex items-end justify-between rounded-lg bg-muted p-3">
@@ -511,7 +564,8 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
   );
 }
 
-function ProjeKalemSatiri({ s, giris: g, onSecim }: { s: ProjeSatiri; giris: MetrajGirisi; onSecim: (secili: boolean) => void }) {
+/** Kalem bölümündeki bir satır: başlıkta kat adı (baslik), altında yer ve kaynak. */
+function ProjeKalemSatiri({ s, baslik, giris: g, onSecim }: { s: ProjeSatiri; baslik: string; giris: MetrajGirisi; onSecim: (secili: boolean) => void }) {
   const { fiyatlar } = useDurum();
   const miktar = girisMiktari(g);
   const t = girisMaliyeti(g, fiyatlar);
@@ -519,14 +573,14 @@ function ProjeKalemSatiri({ s, giris: g, onSecim }: { s: ProjeSatiri; giris: Met
   return (
     <li className={cn("p-3 text-sm", !s.secili && "opacity-50")}>
       <div className="flex items-start gap-3">
-        <input type="checkbox" aria-label={`${ad} kalemini dahil et`} checked={s.secili} onChange={(e) => onSecim(e.target.checked)} className="mt-1 size-5 accent-[var(--primary)]" />
+        <input type="checkbox" aria-label={`${ad}, ${baslik}: dahil et`} checked={s.secili} onChange={(e) => onSecim(e.target.checked)} className="mt-1 size-5 accent-[var(--primary)]" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-semibold">{ad}</span>
+            <span className="font-semibold">{baslik}</span>
             {s.olculdu && <Badge variant="secondary">Çizimden ölçüldü</Badge>}
             {GUVEN[s.guven]}
           </div>
-          <div className="text-xs text-muted-foreground">{s.yer}{s.kaynak ? ` · ${s.kaynak}` : ""}</div>
+          <div className="text-xs text-muted-foreground">{[s.yer !== baslik ? s.yer : "", s.kaynak].filter(Boolean).join(" · ")}</div>
         </div>
         <div className="text-right">
           <div className="font-display text-lg font-bold tabular whitespace-nowrap">{fmtSayi(miktar)} <span className="text-sm text-muted-foreground">{birim}</span></div>

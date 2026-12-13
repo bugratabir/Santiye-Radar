@@ -12,14 +12,20 @@ const TABAN = process.env.GEMINI_API_TABAN?.trim() || "https://generativelanguag
  * ağlarında (bozuk IPv6, yavaş DNS, antivirüs/VPN) bu süre aşılıp "fetch failed" olur.
  * Bu yüzden Gemini istekleri, bağlantı için 30 sn bekleyen ve IPv4/IPv6'yı sırayla
  * deneyen ayrı bir undici bağlantı havuzuyla gider; bağlantı hatalarında 2 kez yeniden denenir.
+ * TLS oturumu yeniden kullanılmaz (maxCachedSessions: 0): HTTPS tarayan antivirüsler ve bazı
+ * VPN'ler önceki oturumu reddedip ERR_SSL_INVALID_SESSION_ID hatası verdiriyor; her bağlantı
+ * tam el sıkışmayla kurulur (yalnızca birkaç ms fark eder).
  */
 const ajan = new Agent({
-  connect: { timeout: 30_000, autoSelectFamily: true, autoSelectFamilyAttemptTimeout: 1_000, keepAlive: true, keepAliveInitialDelay: 10_000 },
+  connect: { timeout: 30_000, autoSelectFamily: true, autoSelectFamilyAttemptTimeout: 1_000, keepAlive: true, keepAliveInitialDelay: 10_000, maxCachedSessions: 0 },
   headersTimeout: 300_000,
   bodyTimeout: 300_000,
 });
 
 const BAGLANTI_KODLARI = new Set(["UND_ERR_CONNECT_TIMEOUT", "UND_ERR_SOCKET", "ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "ENETUNREACH", "EHOSTUNREACH", "EAI_AGAIN", "ENOTFOUND"]);
+/** TLS el sıkışma hataları (ERR_SSL_…, ERR_TLS_…): istek henüz gitmediği için yeniden denemek güvenli. */
+const tlsHatasi = (kod: string) => kod.startsWith("ERR_SSL_") || kod.startsWith("ERR_TLS_");
+const baglantiHatasi = (kod: string) => BAGLANTI_KODLARI.has(kod) || tlsHatasi(kod);
 
 /** Hatanın asıl sebebinin kodu (ör. UND_ERR_CONNECT_TIMEOUT). */
 function hataKodu(e: unknown): string {
@@ -41,7 +47,7 @@ async function gFetch(adres: string, ayar: RequestInit = {}): Promise<Response> 
       const kod = hataKodu(e);
       const zaman = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
       // Yalnızca bağlantı KURULAMADIYSA burada dene; kurulup koptuysa (ECONNRESET) üst katman bir kez dener.
-      if (zaman || deneme >= 2 || !BAGLANTI_KODLARI.has(kod) || kod === "ECONNRESET" || kod === "UND_ERR_SOCKET") throw e;
+      if (zaman || deneme >= 2 || !baglantiHatasi(kod) || kod === "ECONNRESET" || kod === "UND_ERR_SOCKET") throw e;
       console.warn(`[gemini] bağlantı hatası (${kod}), ${deneme + 1}. yeniden deneme…`);
       await new Promise((r) => setTimeout(r, 1500 * (deneme + 1)));
     }
@@ -75,9 +81,11 @@ function kotaBekle(token: number): Promise<void> {
   return is;
 }
 
-const BAGLANTI_MESAJI = (kod: string) =>
-  `Bilgisayarınız Gemini sunucusuna (generativelanguage.googleapis.com) bağlanamadı (hata: ${kod}). ` +
-  "VPN, kurumsal ağ, antivirüs veya güvenlik duvarı Google'ı engelliyor olabilir. Başka bir ağda (ör. telefon interneti) tekrar deneyin.";
+const BAGLANTI_MESAJI = (kod: string) => tlsHatasi(kod)
+  ? `Google ile güvenli bağlantı (TLS) kurulurken hata oldu (${kod}); birkaç kez yeniden denendi. ` +
+    "Genelde antivirüsün HTTPS/SSL tarama (web koruması) özelliği veya VPN araya girdiğinde olur. Tekrar deneyin; sürerse antivirüste bu özelliği kapatın ya da başka bir ağda deneyin."
+  : `Bilgisayarınız Gemini sunucusuna (generativelanguage.googleapis.com) bağlanamadı (hata: ${kod}). ` +
+    "VPN, kurumsal ağ, antivirüs veya güvenlik duvarı Google'ı engelliyor olabilir. Başka bir ağda (ör. telefon interneti) tekrar deneyin.";
 
 export const hataYaniti = (durum: number, kod: string, mesaj: string) => Response.json({ hata: mesaj, kod }, { status: durum });
 
@@ -100,8 +108,15 @@ export function geminiHatasi(durum: number, govde: string): Response {
     return hataYaniti(502, "model", `Gemini modeli bulunamadı (${GEMINI_MODEL}). .env.local içindeki GEMINI_MODEL değerini kaldırın veya geçerli bir model adı yazın.`);
   if (durum === 400 && g.includes("location"))
     return hataYaniti(400, "bolge", "Gemini API bulunduğunuz bölgede bu anahtarla kullanılamıyor.");
-  if (durum >= 500)
-    return hataYaniti(502, "servis", "Gemini şu anda yanıt vermiyor. Birkaç dakika sonra tekrar deneyin.");
+  if (durum >= 500) {
+    // Google'ın kendi tarafındaki geçici hatalar: 503 aşırı yoğunluk, 500 iç hata, 504 süre aşımı
+    const neden = durum === 503 || g.includes("overloaded") || g.includes("unavailable")
+      ? "Google'ın Gemini sunucuları şu an aşırı yoğun"
+      : durum === 504 || g.includes("deadline")
+        ? "Gemini isteği kendi süresi içinde işleyemedi"
+        : "Gemini sunucusunda geçici bir iç hata oluştu";
+    return hataYaniti(502, "servis", `${neden} (HTTP ${durum}). Bu hata bizden değil Google'dan kaynaklanır; genelde birkaç dakika içinde geçer.`);
+  }
   return hataYaniti(502, "gemini", `Gemini isteği reddetti (kod ${durum}). Dosyayı veya metni sadeleştirip tekrar deneyin.`);
 }
 
@@ -145,7 +160,7 @@ type Olay = { candidates?: { finishReason?: string; content?: { parts?: Parca[] 
 
 /** Tek deneme: akışlı (SSE) istek; uzun cevaplarda bağlantının kopmasını önler. */
 async function geminiAkis(o: { anahtar: string; govde: string; sure: number }):
-  Promise<{ tur: "hata"; yanit: Response; tekrar: boolean; bekle?: number; dusunceYok?: boolean } | { tur: "tamam"; ham: string; bitis?: string; engel?: string; kullanim?: Record<string, number> }> {
+  Promise<{ tur: "hata"; yanit: Response; tekrar: boolean; bekle?: number; durum?: number; dusunceYok?: boolean } | { tur: "tamam"; ham: string; bitis?: string; engel?: string; kullanim?: Record<string, number> }> {
   let cevap: Response;
   try {
     cevap = await gFetch(`${TABAN}/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:streamGenerateContent?alt=sse`, {
@@ -158,7 +173,7 @@ async function geminiAkis(o: { anahtar: string; govde: string; sure: number }):
     const zaman = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
     if (!zaman) console.error("[gemini] istek başarısız:", e);
     return {
-      tur: "hata", tekrar: !zaman && BAGLANTI_KODLARI.has(hataKodu(e)),
+      tur: "hata", tekrar: !zaman && baglantiHatasi(hataKodu(e)),
       yanit: hataYaniti(504, zaman ? "zaman-asimi" : "baglanti", zaman
         ? `Gemini ${Math.round(o.sure / 1000)} saniye içinde yanıt vermedi. Tekrar deneyin.`
         : BAGLANTI_MESAJI(hataKodu(e))),
@@ -173,7 +188,7 @@ async function geminiAkis(o: { anahtar: string; govde: string; sure: number }):
       return { tur: "hata", tekrar: false, yanit: hataYaniti(429, "gunluk-kota", "Gemini'nin GÜNLÜK ücretsiz kotası doldu (ücretsiz katmanda günde yaklaşık 20 istek; her proje metrajı 4 istek kullanır). Kota Türkiye saatiyle 11:00 civarında sıfırlanır. Kalıcı çözüm: Google AI Studio'da faturalandırmayı açmak (Tier 1)." ) };
     const oneri = Number(/"retryDelay":\s*"(\d+(?:\.\d+)?)s"/.exec(govde)?.[1] ?? NaN);
     const bekle = cevap.status === 429 ? Math.min(60_000, (Number.isFinite(oneri) ? oneri : 30) * 1000 + 1000) : 1500;
-    return { tur: "hata", yanit: geminiHatasi(cevap.status, govde), tekrar: cevap.status >= 500 || cevap.status === 429, bekle, dusunceYok: cevap.status === 400 && /thinking/i.test(govde) };
+    return { tur: "hata", yanit: geminiHatasi(cevap.status, govde), tekrar: cevap.status >= 500 || cevap.status === 429, bekle, durum: cevap.status, dusunceYok: cevap.status === 400 && /thinking/i.test(govde) };
   }
 
   let dusunce = 0;
@@ -206,7 +221,11 @@ async function geminiAkis(o: { anahtar: string; govde: string; sure: number }):
   return { tur: "tamam", ham, bitis, engel, kullanim };
 }
 
-/** JSON şemalı Gemini çağrısı. Sunucu hatasında veya bozuk cevapta bir kez yeniden dener. */
+/**
+ * JSON şemalı Gemini çağrısı. Bozuk cevapta yeniden dener; Google tarafındaki geçici
+ * hatalarda (503 aşırı yoğunluk, 500 iç hata) 5, 10, 20, 40, 60 sn bekleyerek tekrar dener.
+ * Yeniden denemeye ancak cevabın üretilmesine yetecek süre kaldıysa başlanır.
+ */
 export async function geminiJson<T>(o: { anahtar: string; sistem: string; parcalar: Record<string, unknown>[]; sema: unknown; zamanAsimiMs?: number; azamiCikti?: number }): Promise<Sonuc<T>> {
   const sure = o.zamanAsimiMs ?? 55_000;
   const bitisZamani = Date.now() + sure;
@@ -223,19 +242,24 @@ export async function geminiJson<T>(o: { anahtar: string; sistem: string; parcal
   });
   let govde = govdeYap(true);
 
+  // Uzun cevaplar (proje metrajı) dakikalarca sürer: süresi yetmeyecek bir denemeye başlanmaz
+  const gerekenSure = Math.max(30_000, Math.min(120_000, sure * 0.4));
   let son: Sonuc<T> | null = null;
-  for (let deneme = 0; deneme < 3; deneme++) {
+  let sunucuHatasi = 0;
+  for (let deneme = 0; deneme < 8; deneme++) {
     const kalan = bitisZamani - Date.now();
-    if (deneme > 0 && kalan < 30_000) break;
+    if (deneme > 0 && kalan < gerekenSure) break;
     await kotaBekle(Math.ceil(govde.length / 3));
     const r = await geminiAkis({ anahtar: o.anahtar, govde, sure: Math.max(30_000, bitisZamani - Date.now()) });
     if (r.tur === "hata") {
       son = { ok: false, yanit: r.yanit };
       if (r.dusunceYok) { console.warn("[gemini] model düşünce özetini desteklemiyor, onsuz deneniyor…"); govde = govdeYap(false); continue; }
       if (r.tekrar) {
-        const bekle = r.bekle ?? 1500;
-        if (bitisZamani - Date.now() - bekle < 30_000) return son;
-        console.warn(`[gemini] ${Math.round(bekle / 1000)} sn sonra yeniden deneniyor…`);
+        const bekle = r.durum && r.durum >= 500
+          ? Math.min(60_000, 5_000 * 2 ** sunucuHatasi++) + Math.round(Math.random() * 1500)
+          : r.bekle ?? 1500;
+        if (bitisZamani - Date.now() - bekle < gerekenSure) return son;
+        console.warn(`[gemini] ${r.durum ? `HTTP ${r.durum}; ` : ""}${Math.round(bekle / 1000)} sn sonra yeniden deneniyor…`);
         await new Promise((ok) => setTimeout(ok, bekle));
         continue;
       }
