@@ -118,7 +118,8 @@ export function tabloMetrajiCikar(g: Geometri): TabloMetraji | null {
     for (const t of tablolar) {
       const kaynak = `Geoteknik çizim: ${t.baslik} (müellifin metraj tablosu)`;
       const ekle = (kalemId: string, s: TabloSatiri, satir: AiKalemSatiri, gerekce: string) =>
-        kalemler.push({ kalemId, yer: "Temel", katSira: -1000, olculdu: true, kaynak, satirlar: [satir], gerekce, guven: "yuksek" });
+        // Yer adı elemanı söyler ("Kuyu temel / kuyu perde"); sıralamada temel seviyesindedir
+        kalemler.push({ kalemId, yer: eleman, katSira: -1000, olculdu: true, kaynak, satirlar: [satir], gerekce, guven: "yuksek" });
       for (const s of t.satirlar) {
         const a = s.aciklama.toLocaleUpperCase("tr");
         if (/ORAN/.test(a)) continue; // "Demir/Beton Oranı kg/m3"
@@ -197,17 +198,36 @@ export function kodlaOlculenler(betonarme: BetonarmeMetraji | null, tablolar: Ta
   return { kalemler, uyarilar: [...new Set(uyarilar)], ozet: ozet.join(" "), geoOzet, mahalOzet, olculenIdler: [...idler] };
 }
 
+export type AyiklananSatir = { kalemId: string; yer: string; aciklama: string; neden: string };
+
 /**
  * AI kalemlerinden kodla yazılmış kısımlarla çakışan satırları ayıklar: kod zemin seramiğini yazdıysa
- * AI'nın zemin/taban seramiği satırları, kod tavan boyasını yazdıysa AI'nın tavan boyası satırları düşer.
+ * AI'nın zemin/taban seramiği satırları, kod tavan boyasını yazdıysa AI'nın tavan boyası satırları,
+ * kod geoteknik demirini okuduysa AI'nın kuyu temel / iksa donatısı satırları düşer.
+ * Ayıklanan satırlar nedeniyle birlikte döner (analiz kaydı için).
  */
-export function aiCakismalariniAyikla(ai: AiProjeKalemi[], kod: AiProjeKalemi[]): AiProjeKalemi[] {
+export function aiCakismalari(ai: AiProjeKalemi[], kod: AiProjeKalemi[]): { kalan: AiProjeKalemi[]; ayiklanan: AyiklananSatir[] } {
   const kodda = (id: string) => kod.some((k) => k.kalemId === id && k.kaynak.startsWith("Mimari çizim: oda damgaları"));
-  const cakisir = (id: string, aciklama: string) =>
-    (id === "seramik" && kodda("seramik") && /zemin|taban|döşeme|doseme/i.test(aciklama) && !/duvar|fayans/i.test(aciklama)) ||
-    (id === "boya" && kodda("boya") && /tavan/i.test(aciklama) && !/duvar/i.test(aciklama)) ||
-    (id === "parke" && kodda("parke"));
-  return ai
-    .map((k) => ({ ...k, satirlar: k.satirlar.filter((s) => !cakisir(k.kalemId, `${k.ozelAd ?? ""} ${s.aciklama}`)) }))
+  const geoDemir = kod.some((k) => k.kalemId === "demir" && k.kaynak.startsWith("Geoteknik çizim:"));
+  const neden = (id: string, metin: string): string | null => {
+    if (id === "seramik" && kodda("seramik") && /zemin|taban|döşeme|doseme/i.test(metin) && !/duvar|fayans/i.test(metin)) return "Zemin seramiği oda damgalarından kodla yazıldı.";
+    if (id === "boya" && kodda("boya") && /tavan/i.test(metin) && !/duvar/i.test(metin)) return "Tavan boyası oda damgalarından kodla yazıldı.";
+    if (id === "parke" && kodda("parke")) return "Parke oda damgalarından kodla yazıldı.";
+    if (id === "demir" && geoDemir && /kuyu|iksa|istinat|geotekn/i.test(metin)) return "Kuyu temel / iksa donatısı geoteknikteki müellif metraj özetinden kodla okundu.";
+    return null;
+  };
+  const ayiklanan: AyiklananSatir[] = [];
+  const kalan = ai
+    .map((k) => ({
+      ...k,
+      satirlar: k.satirlar.filter((s) => {
+        const n = neden(k.kalemId, `${k.ozelAd ?? ""} ${k.yer} ${s.aciklama}`);
+        if (n) ayiklanan.push({ kalemId: k.kalemId, yer: k.yer, aciklama: s.aciklama, neden: n });
+        return !n;
+      }),
+    }))
     .filter((k) => k.satirlar.length);
+  return { kalan, ayiklanan };
 }
+
+export const aiCakismalariniAyikla = (ai: AiProjeKalemi[], kod: AiProjeKalemi[]) => aiCakismalari(ai, kod).kalan;

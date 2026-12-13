@@ -14,7 +14,7 @@
 import { METRAJ_KALEMLERI, SERBEST_KALEM } from "@/lib/metraj";
 import { tarifleriOku } from "@/lib/cizim/tarif-deposu";
 import { GENEL_TARIF, tarifMetni } from "@/lib/cizim/tarifler";
-import { ANAHTAR_YOK, GEMINI_MODEL, geminiAnahtari, geminiJson, hataYaniti } from "@/lib/ai/gemini-sunucu";
+import { ANAHTAR_YOK, GEMINI_MODEL, geminiAnahtari, geminiJson, hataYaniti, type GeminiIzi } from "@/lib/ai/gemini-sunucu";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -38,6 +38,7 @@ Katalogda olmayan iş için kalemId="${SERBEST_KALEM}", ozelAd ve birim yaz.
 ÇOK ÖNEMLİ KURALLAR:
 1. ASLA toplam miktar veya tutar hesaplama. Her kalem için "satirlar" ver: her satır adet × en × boy × yukseklik çarpımıdır (metre, kalemin birimini verecek şekilde). Kullanılmayan çarpana 0 yaz (çarpıma girmez). Uygulama çarpar ve toplar.
    Örnekler: kolon S101 35/60, net yükseklik 2,48 → {aciklama:"S101 (35/60)", adet:1, en:0.35, boy:0.60, yukseklik:2.48}. Aynı kesitli 4 kolon → adet:4. Döşeme 90,09 m², d=12 → {adet:1, en:90.09, boy:0, yukseklik:0.12}. Donatı ton: {aciklama:"12Ø16 l=4,25", adet:12, en:4.25, boy:1.578 (kg/m), yukseklik:0.001 (kg→ton)}.
+   Düşülen boşluklar (minha: kapı, pencere, şaft) ayrı satırdır ve adet EKSİ yazılır: 3 pencere 120/150 → {aciklama:"Minha: P1 pencere 120/150", adet:-3, en:1.20, boy:0, yukseklik:1.50}.
 2. Ölçüleri çizimdeki yazılardan ve katman ölçülerinden AL. Çizimde olmayan bir değeri tahmin ediyorsan (ör. sıva için duvar yüksekliği, demir için kg/m³ oranı) bunu gerekce'de açıkça yaz ve guven="dusuk" ver.
 3. Çift sayma: kolon ve perde yüksekliği = kat yüksekliği − döşeme kalınlığı; kiriş yüksekliği = kiriş yüksekliği − döşeme kalınlığı. Aynı elemanı hem mimari hem statik çizimden sayma: betonarmeyi STATİK, ince işleri MİMARİ, iksayı GEOTEKNİK çizimden al.
 4. Her kat ayrı satır veya ayrı kalem olsun; "yer" alanına kat ve eleman grubunu yaz (ör. "Zemin kat kolonları", "2. bodrum perdeler").
@@ -123,7 +124,8 @@ const KONTROL_SEMA = {
 const PARCALAR: Parca[] = [
   { ad: "Toprak, iksa ve temel", kalemler: ["kazi", "dolgu", "kuyu-temel", "ankraj", "puskurtme", "grobeton", "su-yalitim"], turler: ["geoteknik", "statik"] },
   { ad: "Betonarme beton ve kalıp", kalemler: ["beton-c30", "beton-c25", "kalip"], turler: ["statik"], katlar: true },
-  { ad: "Donatı", kalemler: ["demir"], turler: ["statik"] },
+  // Geoteknik de gider: müellifin METRAJ ÖZETİ kodla okunamadıysa kuyu temel / iksa donatısı oradaki donatı listesinden hesaplanır
+  { ad: "Donatı", kalemler: ["demir"], turler: ["statik", "geoteknik"] },
   {
     ad: "Mimari işler",
     kalemler: ["duvar", "gazbeton", "siva", "dis-siva", "sap", "seramik", "parke", "boya", "dis-boya", "asma-tavan", "mermer", "mantolama", "cati", "ic-kapi", "celik-kapi", "pencere", "korkuluk", "vitrifiye", SERBEST_KALEM],
@@ -134,6 +136,8 @@ const PARCALAR: Parca[] = [
 type GelenCizim = { dosya?: string; tur?: string; birim?: string; boyutM?: string; katmanlar?: unknown[]; yazilar?: string; sekiller?: string };
 const kisalt = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 const sayi = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 1e6 ? Math.round(v * 10000) / 10000 : 0);
+/** Adet eksi olabilir: düşülen boşluk (minha) satırları */
+const adetSayisi = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && Math.abs(v) < 1e6 ? Math.round(v * 10000) / 10000 : 0);
 
 export async function POST(istek: Request) {
   const anahtar = geminiAnahtari();
@@ -171,12 +175,14 @@ export async function POST(istek: Request) {
   ];
 
   type Ham = { katlar?: unknown[]; kalemler?: unknown[]; uyarilar?: unknown[]; ozet?: unknown };
+  // Analiz kaydı: her adıma ne gönderildi (sistem talimatı + hangi çizimler) ve ne döndü
+  const cizimMetinleri = cizimler.map((c, i) => cizimMetni(c, i));
+  type ParcaIzi = { ad: string; kalemler: string[]; cizimler: number[]; sistem: string; gemini: GeminiIzi; sureMs: number; basarili: boolean; hata?: string };
   const calistir = async (p: Parca) => {
     // İlgili çizimler; türü bilinmeyenler her parçaya gider. Hiç eşleşen yoksa hepsi gönderilir.
     let secili = cizimler.map((c, i) => ({ c, i })).filter(({ c }) => p.turler.includes(String(c.tur)) || !["mimari", "statik", "geoteknik"].includes(String(c.tur)));
     if (!secili.length) secili = cizimler.map((c, i) => ({ c, i }));
-    // Mimari işler kat yüksekliği için statik çizimin kotlarına da bakabilsin diye sadece yazıları eklenir
-    const metin = secili.map(({ c, i }) => cizimMetni(c, i)).join("\n\n");
+    const metin = secili.map(({ i }) => cizimMetinleri[i]).join("\n\n");
     const tarifler = tarifMetni(tumTarifler.filter((t) => t.kalemId === GENEL_TARIF || p.kalemler.includes(t.kalemId) || (p.kontrol && olculenKalemler.has(t.kalemId))));
     const sistem = [
       SISTEM,
@@ -188,6 +194,7 @@ export async function POST(istek: Request) {
       tarifler ? `METRAJ TARİFLERİ (bunlar firmanın standart ölçüm yöntemleridir; ÇAKIŞIRSA YUKARIDAKİ GENEL TALİMATLARDAN ÖNCE BUNLARA UY, sayıları her zaman bu projenin çiziminden al):\n${tarifler}` : "",
     ].filter(Boolean).join("\n\n");
     const t0 = Date.now();
+    const gemini: GeminiIzi = { model: GEMINI_MODEL, denemeler: [] };
     const r = await geminiJson<Ham>({
       anahtar,
       sistem,
@@ -195,9 +202,11 @@ export async function POST(istek: Request) {
       sema: p.kontrol ? KONTROL_SEMA : semaYap(p.kalemler),
       zamanAsimiMs: 290_000,
       azamiCikti: 32_000,
+      iz: gemini,
     });
     console.info(`[proje-metraj] ${p.ad}: ${r.ok ? "tamam" : "başarısız"} (${Math.round((Date.now() - t0) / 1000)} sn)`);
-    return { p, r };
+    const iz: ParcaIzi = { ad: p.ad, kalemler: p.kalemler, cizimler: secili.map(({ i }) => i), sistem, gemini, sureMs: Date.now() - t0, basarili: r.ok };
+    return { p, r, iz };
   };
   // Aynı anda en çok PARALEL parça Gemini'ye gider (varsayılan 2): beş büyük isteğin birden gitmesi
   // bazı ağlarda (antivirüs HTTPS taraması, modem) bağlantıların koparılmasına yol açıyor.
@@ -225,7 +234,18 @@ export async function POST(istek: Request) {
     sebepler.set(x.p.ad, j.hata ?? "Gemini cevap vermedi.");
     if (gecici.has(String(j.kod))) geciciEksik.push(x.p.ad);
   }
-  if (!basarili.length) return (sonuclar[0].r as { ok: false; yanit: Response }).yanit;
+  const izGovdesi = (elenenler: { kalemId: string; yer: string; neden: string }[]) => ({
+    model: GEMINI_MODEL,
+    girdi: { cizimMetinleri, not },
+    parcalar: sonuclar.map((x) => ({ ...x.iz, hata: sebepler.get(x.p.ad) })),
+    elenenler,
+  });
+  if (!basarili.length) {
+    // Hiçbir adım cevap alamadı: hata mesajı aynen, analiz kaydı için iz de eklenir
+    const ilk = sonuclar[0].r as { ok: false; yanit: Response };
+    const j = (await ilk.yanit.clone().json().catch(() => ({}))) as Record<string, unknown>;
+    return Response.json({ ...j, iz: izGovdesi([]) }, { status: ilk.yanit.status });
+  }
   const parcaVeri = (x: (typeof sonuclar)[number]) => (x.r.ok ? x.r.veri : {}) as Ham;
   const sonuc = {
     veri: {
@@ -247,16 +267,21 @@ export async function POST(istek: Request) {
 
   const gecerli = new Set(METRAJ_KALEMLERI.map((k) => k.id));
   const kalemler = [];
+  // AI'nın yazıp bizim almadığımız kalemler, nedeniyle (analiz kaydı)
+  const elenenler: { kalemId: string; yer: string; neden: string }[] = [];
   for (const o of Array.isArray(sonuc.veri.kalemler) ? sonuc.veri.kalemler : []) {
     if (!o || typeof o !== "object") continue;
     const r = o as Record<string, unknown>;
     const kalemId = String(r.kalemId ?? "");
-    if (!gecerli.has(kalemId) || olculenKalemler.has(kalemId)) continue;
+    const yer = kisalt(r.yer, 100);
+    if (!gecerli.has(kalemId)) { elenenler.push({ kalemId, yer, neden: "Katalogda olmayan kalem kodu." }); continue; }
+    if (olculenKalemler.has(kalemId)) { elenenler.push({ kalemId, yer, neden: "Bu kalem kodla ölçüldü; AI'nın yazdığı alınmadı." }); continue; }
+    if (kalemler.length >= 80) { elenenler.push({ kalemId, yer, neden: "Kalem sınırı (80) aşıldı." }); continue; }
     const satirlar = (Array.isArray(r.satirlar) ? r.satirlar : []).slice(0, 60).map((s) => {
       const x = (s ?? {}) as Record<string, unknown>;
-      return { aciklama: kisalt(x.aciklama, 80), adet: sayi(x.adet), en: sayi(x.en), boy: sayi(x.boy), yukseklik: sayi(x.yukseklik) };
-    }).filter((s) => s.adet > 0 && (s.en > 0 || s.boy > 0 || s.yukseklik > 0 || s.adet > 0));
-    if (!satirlar.length) continue;
+      return { aciklama: kisalt(x.aciklama, 80), adet: adetSayisi(x.adet), en: sayi(x.en), boy: sayi(x.boy), yukseklik: sayi(x.yukseklik) };
+    }).filter((s) => s.adet !== 0 && (s.adet > 0 || s.en > 0 || s.boy > 0 || s.yukseklik > 0));
+    if (!satirlar.length) { elenenler.push({ kalemId, yer, neden: "Geçerli ölçü satırı yok (adet 0 ya da ölçüler boş)." }); continue; }
     kalemler.push({
       kalemId,
       ...(kalemId === SERBEST_KALEM ? { ozelAd: kisalt(r.ozelAd, 80) || "Adsız kalem", birim: kisalt(r.birim, 16) || "birim" } : {}),
@@ -266,7 +291,6 @@ export async function POST(istek: Request) {
       gerekce: kisalt(r.gerekce, 400),
       guven: r.guven === "yuksek" || r.guven === "dusuk" ? r.guven : "orta",
     });
-    if (kalemler.length >= 80) break;
   }
 
   const katlar = (Array.isArray(sonuc.veri.katlar) ? sonuc.veri.katlar : []).slice(0, 30).map((k) => {
@@ -283,5 +307,6 @@ export async function POST(istek: Request) {
     model: GEMINI_MODEL,
     eksikParcalar: sonuclar.filter((x) => !x.r.ok).map((x) => x.p.ad),
     geciciEksik,
+    iz: izGovdesi(elenenler),
   });
 }

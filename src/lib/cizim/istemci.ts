@@ -8,9 +8,12 @@ import type { AiProjeKalemi, OlcuTuru } from "./eslestirme";
 
 export class CizimHatasi extends Error {
   kod: string;
-  constructor(message: string, kod: string) {
+  /** Sunucunun hata cevabındaki analiz izi (proje metrajı), varsa */
+  iz?: unknown;
+  constructor(message: string, kod: string, iz?: unknown) {
     super(message);
     this.kod = kod;
+    this.iz = iz;
     this.name = "CizimHatasi";
   }
 }
@@ -75,6 +78,8 @@ export type ProjeMetrajiCevabi = {
   eksikParcalar: string[];
   /** Eksik gruplardan Google tarafındaki geçici bir hatayla (503, 500, kopma) alınamayanlar. */
   geciciEksik?: string[];
+  /** Analiz kaydı için: her AI adımına giden talimat ve çizim metinleri, denemeler, ham cevap, elenen kalemler */
+  iz?: unknown;
 };
 
 /** Çizimden kodla ölçülmüş kalemler: AI bunları yazmaz, yalnızca kontrol eder. */
@@ -96,6 +101,6 @@ export async function projeMetrajiIste(cizimler: unknown[], not: string, sinyal?
   }
   const veri = (await cevap.json().catch(() => null)) as (ProjeMetrajiCevabi & { hata?: string; kod?: string }) | null;
   if (cevap.status === 404 || cevap.status === 405) throw new CizimHatasi(SERVIS_YOK, "servis-yok");
-  if (!cevap.ok || !veri || veri.hata) throw new CizimHatasi(veri?.hata ?? `Beklenmeyen bir hata oluştu (kod ${cevap.status}).`, veri?.kod ?? "bilinmiyor");
-  return { katlar: veri.katlar ?? [], kalemler: veri.kalemler ?? [], uyarilar: veri.uyarilar ?? [], ozet: veri.ozet ?? "", model: veri.model ?? "", eksikParcalar: veri.eksikParcalar ?? [], geciciEksik: veri.geciciEksik ?? [] };
+  if (!cevap.ok || !veri || veri.hata) throw new CizimHatasi(veri?.hata ?? `Beklenmeyen bir hata oluştu (kod ${cevap.status}).`, veri?.kod ?? "bilinmiyor", veri?.iz);
+  return { katlar: veri.katlar ?? [], kalemler: veri.kalemler ?? [], uyarilar: veri.uyarilar ?? [], ozet: veri.ozet ?? "", model: veri.model ?? "", eksikParcalar: veri.eksikParcalar ?? [], geciciEksik: veri.geciciEksik ?? [], iz: veri.iz };
 }
