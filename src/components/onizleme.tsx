@@ -1,5 +1,6 @@
 "use client";
 import { AppShell } from "@/components/shell/app-shell";
+import { PaletSecici } from "@/components/palet-secici";
 import { HashNavSaglayici, useNav, type Ekran } from "@/lib/uygulama";
 import { GirisEkrani } from "./screens/giris";
 import { KurulumEkrani } from "./screens/kurulum";
@@ -42,6 +43,7 @@ export function Onizleme() {
   return (
     <HashNavSaglayici>
       <Yonlendirici />
+      <PaletSecici />
     </HashNavSaglayici>
   );
 }

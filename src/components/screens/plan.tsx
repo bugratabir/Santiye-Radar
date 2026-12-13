@@ -353,7 +353,7 @@ function PdfOnizleme({ ozet, santiyeId, kdv, aiHazir, satirlar }: { ozet: PlanOz
   const s = santiyeBul(santiyeId);
   return (
     <div className="mt-4 rounded-lg border bg-white p-5 text-[13px] text-neutral-900">
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b-2 border-[#ea580c] pb-3">
+      <div className="flex flex-wrap items-start justify-between gap-2 border-b-2 border-primary pb-3">
         <div>
           <div className="font-display text-lg font-bold">{GELECEK_AY} Maliyet Tahmini</div>
           <div className="text-neutral-600">{s?.ad} · {s?.konum}</div>
@@ -362,7 +362,7 @@ function PdfOnizleme({ ozet, santiyeId, kdv, aiHazir, satirlar }: { ozet: PlanOz
       </div>
       <div className="my-4 flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="font-semibold">Toplam nakit ihtiyacı {kdv ? "(KDV dahil)" : "(KDV hariç)"}</span>
-        <span className="font-display text-2xl font-bold text-[#ea580c]">{fmtKurusTam(ozet.genelToplamKurus)}</span>
+        <span className="font-display text-2xl font-bold text-primary">{fmtKurusTam(ozet.genelToplamKurus)}</span>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-left">

@@ -174,3 +174,194 @@
   --secim-cizgi: #fdba74;
   color: var(--foreground);
 }
+
+/* ------------------------------------------------------------------
+   RENK PALETİ SEÇENEKLERİ (yalnızca önizleme)
+   <html data-palet="a|b|c|d|e"> ile açılır; önizlemedeki palet
+   seçicisi ayarlar. Seçim yapılınca kazanan palet :root'a taşınacak,
+   bu blok silinecek.
+   Ortak kural: turuncu YAZI için bir ton koyusu kullanılır
+   (--vurgu-yazi), çünkü açık mercan beyaz üstünde 2,3:1 kontrastla
+   güneşte okunmaz. Buton dolgusu paletin kendi rengidir.
+------------------------------------------------------------------- */
+
+/* Ortak serin taban: #F8FAFC zemin, #1E293B metin */
+[data-palet] {
+  --foreground: #1e293b;
+  --card: #ffffff;
+  --card-foreground: #1e293b;
+  --popover: #ffffff;
+  --popover-foreground: #1e293b;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #1e293b;
+  --muted: #f1f5f9;
+  --muted-foreground: #5b6678;
+  --destructive: #dc2626;
+  --success: #15803d;
+  --warning: #b45309;
+  --border: #e5eaf0;
+  --input: #cbd5e1;
+  --yuzey: #f1f5f9;
+  --yuzey-border: #dde4ec;
+  --celik: #3b82f6;
+  --celik-foreground: #ffffff;
+  --celik-soft: #eff6ff;
+  --chart-3: #64748b;
+  --chart-4: #93c5fd;
+  --chart-5: #cbd5e1;
+  --kart-golge: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 14px rgb(15 23 42 / 0.05);
+}
+[data-palet] [data-slot="card"] { box-shadow: var(--kart-golge); }
+[data-palet] .text-primary { color: var(--vurgu-yazi); }
+
+/* Mercan #FF8A5B */
+[data-palet="a"], [data-palet="c"] {
+  --primary: #ff8a5b;
+  --ring: #ff8a5b;
+  --vurgu-yazi: #c8431a;
+  --accent: #fff0e9;
+  --accent-foreground: #b83c15;
+  --turuncu-yuzey: #fff6f2;
+  --turuncu-cizgi: #ffd4c3;
+  --chart-1: #ff8a5b;
+  --chart-2: #3b82f6;
+}
+/* Turuncu #FB923C */
+[data-palet="b"], [data-palet="d"], [data-palet="e"] {
+  --primary: #fb923c;
+  --ring: #fb923c;
+  --vurgu-yazi: #c2410c;
+  --accent: #fff1e3;
+  --accent-foreground: #b03a0a;
+  --turuncu-yuzey: #fff7ee;
+  --turuncu-cizgi: #fed7aa;
+  --chart-1: #fb923c;
+  --chart-2: #3b82f6;
+}
+[data-palet="a"], [data-palet="c"], [data-palet="d"] { --background: #f8fafc; }
+
+/* Sıcak taban: #FAF9F6 kırık beyaz */
+[data-palet="b"], [data-palet="e"] {
+  --background: #faf9f6;
+  --secondary: #f3f1ec;
+  --muted: #f3f1ec;
+  --border: #ebe7e0;
+  --input: #d8d2c8;
+  --yuzey: #f4f1eb;
+  --yuzey-border: #e3ddd3;
+  --muted-foreground: #5f646d;
+  --chart-5: #d6d1c7;
+}
+
+/* Açık kenar menüsü ve alt menü (A, B, D, E) */
+[data-palet] .lacivert {
+  --sidebar: #ffffff;
+  --background: #ffffff;
+  --foreground: #1e293b;
+  --card: #ffffff;
+  --card-foreground: #1e293b;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #1e293b;
+  --muted: #f3f5f8;
+  --muted-foreground: #5b6678;
+  --border: #e8edf2;
+  --accent: #fff0e9;
+  --accent-foreground: #b83c15;
+  --secim-cizgi: transparent;
+  --rozet-yazi: var(--vurgu-yazi);
+}
+[data-palet] aside.lacivert a[aria-current="page"] { box-shadow: none; }
+[data-palet] nav.lacivert { box-shadow: 0 -4px 16px rgb(15 23 42 / 0.05); }
+[data-palet] nav.lacivert a[aria-current="page"] { color: var(--vurgu-yazi); }
+[data-palet] nav.lacivert a[aria-current="page"] > span { box-shadow: none; }
+[data-palet="b"] .lacivert, [data-palet="e"] .lacivert {
+  --secondary: #f3f1ec;
+  --muted: #f5f3ef;
+  --border: #ece8e1;
+}
+
+/* A — Buz beyazı + mercan: dolu mercan menü seçimi, mavi ikincil */
+
+/* B — Kırık beyaz + turuncu: yumuşak açık mavi #60A5FA, kenarsız gölgeli kartlar,
+   menüde dolu değil açık turuncu seçim */
+[data-palet="b"] {
+  --celik: #60a5fa;
+  --celik-foreground: #1e293b;
+  --celik-soft: #eef5ff;
+  --chart-2: #60a5fa;
+  --chart-4: #bfdbfe;
+  --kart-golge: 0 1px 2px rgb(41 37 36 / 0.04), 0 6px 20px rgb(41 37 36 / 0.06);
+}
+[data-palet="b"] [data-slot="card"] { border-color: transparent; }
+/* Öne çıkan kart dolu turuncu değil, açık turuncu zemin + turuncu rakam */
+[data-palet="b"] [data-slot="card"].bg-primary {
+  background: #fff1e3;
+  color: #1e293b;
+  border-color: #fed7aa;
+}
+[data-palet="b"] [data-slot="card"].bg-primary .font-display { color: #c2410c; }
+[data-palet="b"] aside.lacivert a[aria-current="page"],
+[data-palet="b"] nav.lacivert a[aria-current="page"] > span {
+  background: #fff1e3;
+  color: #b03a0a;
+}
+
+/* C — Koyu lacivert-gri (#1E293B) kenar menüsü ve alt menü, mercan seçim */
+[data-palet="c"] .lacivert {
+  --sidebar: #1e293b;
+  --background: #1e293b;
+  --foreground: #ffffff;
+  --card: #273449;
+  --card-foreground: #ffffff;
+  --secondary: #273449;
+  --secondary-foreground: #ffffff;
+  --muted: #2a3850;
+  --muted-foreground: #aab6c7;
+  --border: #2e3c53;
+  --accent: #3d2b24;
+  --accent-foreground: #ffc6ae;
+  --secim-cizgi: #ffb497;
+  --rozet-yazi: #ffb497;
+}
+[data-palet="c"] aside.lacivert a[aria-current="page"] { box-shadow: 0 0 0 3px rgb(255 138 91 / 0.22); }
+[data-palet="c"] nav.lacivert a[aria-current="page"] { color: #ffffff; }
+/* Mobil üst bar da koyu */
+[data-palet="c"] .ust-bar {
+  --card: #1e293b;
+  --foreground: #ffffff;
+  --secondary: #273449;
+  --muted: #2a3850;
+  --muted-foreground: #aab6c7;
+  --border: #2e3c53;
+  color: #ffffff;
+}
+[data-palet="c"] .ust-bar [role="radio"][aria-checked="true"] { background: #3a4a63; color: #ffffff; }
+[data-palet="c"] nav.lacivert a[aria-current="page"] > span { box-shadow: 0 0 0 3px rgb(255 138 91 / 0.22); }
+
+/* D — Mavi başlıklar: sayfa ve kart başlıkları #3B82F6, menü seçimi açık mavi */
+[data-palet="d"] main h1,
+[data-palet="d"] main h2,
+[data-palet="d"] main [data-slot="card-title"] { color: #3b82f6; }
+[data-palet="d"] aside.lacivert a[aria-current="page"],
+[data-palet="d"] nav.lacivert a[aria-current="page"] > span {
+  background: #eaf2ff;
+  color: #2563eb;
+}
+[data-palet="d"] nav.lacivert a[aria-current="page"] { color: #2563eb; }
+[data-palet="d"] .lacivert { --rozet-yazi: #2563eb; }
+/* Öne çıkan kart mavi */
+[data-palet="d"] [data-slot="card"].bg-primary { background: #3b82f6; border-color: #3b82f6; color: #ffffff; }
+
+/* E — Güneş modu: turuncu butonda koyu yazı (6:1 kontrast), daha belirgin çizgiler */
+[data-palet="e"] {
+  --primary-foreground: #1e293b;
+  --muted-foreground: #4b5260;
+  --border: #e2ddd4;
+  --yuzey-border: #d9d2c6;
+  --kart-golge: 0 1px 2px rgb(41 37 36 / 0.06), 0 3px 10px rgb(41 37 36 / 0.06);
+}
+[data-palet="e"] .lacivert { --muted-foreground: #4b5260; --border: #e2ddd4; }
+[data-palet="e"] nav.lacivert a[aria-current="page"] { color: #1e293b; }
+/* Öne çıkan kart lacivert zemin + turuncu rakam (iş makinesi / tabela kontrastı) */
+[data-palet="e"] [data-slot="card"].bg-primary { background: #1e293b; border-color: #1e293b; color: #ffffff; }
+[data-palet="e"] [data-slot="card"].bg-primary .font-display { color: #fb923c; }

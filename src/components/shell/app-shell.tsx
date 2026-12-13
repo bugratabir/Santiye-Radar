@@ -110,6 +110,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <AppLink
                     key={o.ekran}
                     to={o.ekran}
+                    aria-current={ekran === o.ekran ? "page" : undefined}
                     className={cn(
                       "flex h-11 items-center gap-3 rounded-lg border-2 border-transparent px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
                       ekran === o.ekran && SECILI
@@ -118,7 +119,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <o.ikon className="size-5" />
                     {o.ad}
                     {o.ekran === "bildirimler" && okunmamis > 0 && <span className={cn("ml-auto rounded-full px-2 text-xs", ekran === o.ekran ? "bg-white text-primary" : "bg-primary text-primary-foreground")}>{okunmamis}</span>}
-                    {o.ekran === "metraj" && <span className={cn("ml-auto rounded px-1.5 text-[10px] font-bold", ekran === o.ekran ? "bg-white text-primary" : "bg-primary/20 text-[#fdba74]")}>YENİ</span>}
+                    {o.ekran === "metraj" && <span className={cn("ml-auto rounded px-1.5 text-[10px] font-bold", ekran === o.ekran ? "bg-white text-primary" : "bg-primary/20 text-[var(--rozet-yazi,#fdba74)]")}>YENİ</span>}
                   </AppLink>
                 ))}
               </React.Fragment>
@@ -139,7 +140,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="flex min-h-dvh flex-col">
         {/* Üst bar (mobil) */}
-        <header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur lg:hidden">
+        <header className="ust-bar sticky top-0 z-30 border-b bg-card/95 backdrop-blur lg:hidden">
           <div className="flex h-14 items-center gap-2 px-4">
             <Logo />
             <div className="font-display text-lg font-bold">ŞantiyeRadar</div>
@@ -169,6 +170,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <AppLink
                   key={o.ekran}
                   to={o.ekran}
+                  aria-current={aktif ? "page" : undefined}
                   className={cn("flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold text-muted-foreground", aktif && "text-white")}
                 >
                   <span className={cn("grid h-8 w-14 place-items-center rounded-full border-2 border-transparent", aktif && SECILI)}>
