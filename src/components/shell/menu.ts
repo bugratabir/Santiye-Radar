@@ -83,9 +83,15 @@ export const MENU: MenuKategorisi[] = [
     ikon: Settings,
     ogeler: [
       { ekran: "dokumanlar", ad: "Doküman Arşivi", kisa: "Dokümanlar", ikon: FolderOpen },
-      { ekran: "ayarlar", ad: "Fiyatlar ve Ekip", kisa: "Ayarlar", ikon: Settings },
+      { ekran: "ayarlar", ad: "Fiyatlar ve Ekip", kisa: "Fiyatlar", ikon: Settings },
       { ekran: "bildirimler", ad: "Bildirimler", ikon: Bell },
     ],
+  },
+  {
+    id: "ayar",
+    ad: "Ayarlar",
+    ikon: Settings,
+    ogeler: [{ ekran: "tercihler", ad: "Ayarlar", ikon: Settings }],
   },
 ];
 
