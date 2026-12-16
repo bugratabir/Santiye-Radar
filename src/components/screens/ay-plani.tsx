@@ -38,7 +38,7 @@ export function GunGunListe({ program, bugun, sadeceIsGunleri = true, bugunuOrta
             className={cn(
               "flex gap-3 rounded-xl border px-3 py-2.5",
               d === "bitti" && "border-transparent bg-muted/70 opacity-55",
-              d === "bugun" && "border-2 border-primary bg-turuncu-yuzey",
+              d === "bugun" && "border border-turuncu-cizgi bg-turuncu-yuzey",
               d === "gelecek" && "border-turuncu-cizgi bg-turuncu-yuzey/60"
             )}
           >
@@ -114,7 +114,7 @@ export function AyPlaniPenceresi({ santiyeId, acik, onKapat }: { santiyeId: stri
     <Dialog open={acik} onOpenChange={(a) => !a && onKapat()}>
       <DialogContent className="max-w-xl bg-yuzey p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
         <div className="flex items-center gap-3 border-b border-yuzey-border bg-card px-5 py-4 pr-14">
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-celik text-celik-foreground"><CalendarRange className="size-5" /></span>
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-celik-soft text-info-text"><CalendarRange className="size-5" /></span>
           <div className="min-w-0">
             <DialogTitle className="pr-0 text-lg leading-tight">{ayAdi(ay)} planı</DialogTitle>
             <DialogDescription>{santiyeBul(santiyeId)?.ad ?? "Şantiye"} · yüklenen iş programından</DialogDescription>
@@ -130,7 +130,7 @@ export function AyPlaniPenceresi({ santiyeId, acik, onKapat }: { santiyeId: stri
                   role="tab"
                   aria-selected={p.ay === ay}
                   onClick={() => setAy(p.ay)}
-                  className={cn("h-10 rounded-lg border px-3.5 text-sm font-semibold", p.ay === ay ? "border-celik bg-celik text-celik-foreground" : "border-yuzey-border bg-card")}
+                  className={cn("h-10 rounded-lg border px-3.5 text-sm font-semibold", p.ay === ay ? "border-celik/20 bg-celik-soft text-info-text" : "border-yuzey-border bg-card")}
                 >
                   {ayAdi(p.ay)}
                 </button>
@@ -143,7 +143,7 @@ export function AyPlaniPenceresi({ santiyeId, acik, onKapat }: { santiyeId: stri
               <FileSpreadsheet className="mx-auto size-8 text-primary" />
               <p className="mt-2 font-semibold">Bu ay için iş programı yüklenmemiş</p>
               <p className="mt-1 text-sm text-muted-foreground">Excel, Primavera P6 veya MS Project dosyasını İş Programı ekranından yükleyin.</p>
-              <AppLink to="isprogrami" className="mt-3 inline-flex h-11 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground" onClick={onKapat}>İş programı yükle</AppLink>
+              <AppLink to="isprogrami" className="mt-3 inline-flex h-11 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-foreground" onClick={onKapat}>İş programı yükle</AppLink>
             </div>
           ) : (
             <>
@@ -155,13 +155,13 @@ export function AyPlaniPenceresi({ santiyeId, acik, onKapat }: { santiyeId: stri
               {finans && (programMaliyeti > 0 || planOzeti) && (
                 <div className="grid gap-2 sm:grid-cols-2">
                   {programMaliyeti > 0 && (
-                    <div className="rounded-xl bg-celik px-4 py-3 text-celik-foreground">
+                    <div className="rounded-xl bg-celik-soft px-4 py-3 text-info-text">
                       <div className="text-xs opacity-80">İş programındaki maliyet</div>
                       <div className="font-display text-2xl font-bold tabular">{fmtTL(programMaliyeti)}</div>
                     </div>
                   )}
                   {planOzeti && (
-                    <div className="rounded-xl bg-primary px-4 py-3 text-primary-foreground">
+                    <div className="rounded-xl bg-accent px-4 py-3 text-accent-foreground">
                       <div className="text-xs opacity-90">Gelecek ay planına göre ödenecek</div>
                       <div className="font-display text-2xl font-bold tabular">{fmtKurus(planOzeti.genelToplamKurus)}</div>
                       <div className="text-xs opacity-90">Malzeme {fmtKurus(planOzeti.malzemeKurus)} · İşçilik {fmtKurus(planOzeti.iscilikKurus)}</div>
