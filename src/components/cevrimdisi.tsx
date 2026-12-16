@@ -13,6 +13,7 @@ import {
   GIDEN_TUR_ADI, baglantiDeposu, baglantiyiGuncelle, gidenDeposu, gidenleriYukle, kutuyuGonder, testModu, type GidenKayit,
 } from "@/lib/cevrimdisi";
 import { dokumanGeriKoy, type Dokuman } from "@/lib/dokuman";
+import { calismaDeposu, yakitDeposu, type Calisma, type YakitKaydi } from "@/lib/makine";
 import { isgKontrolDeposu, olayDeposu, zimmetDeposu, type IsgKontrol, type KkdZimmet, type Olay } from "@/lib/isg";
 import type { Gorev, GunlukRapor } from "@/lib/ornek-veri";
 import { satinAlmaDeposu, type SatinAlma } from "@/lib/satin-alma";
@@ -87,6 +88,19 @@ function geriKoy(k: GidenKayit, d: DurumRef) {
     }
     case "dokuman": {
       dokumanGeriKoy(k.veri as { dokuman: Dokuman; cevapVerilen?: string; yerine?: string }, k.fotolar?.[0]);
+      break;
+    }
+    case "calisma": {
+      const x = k.veri as Calisma[];
+      calismaDeposu.ayarla((l) => {
+        const yeni = x.filter((c) => !varMi(l, c.id));
+        return [...yeni, ...l.filter((o) => !yeni.some((c) => c.makineId === o.makineId && c.tarih === o.tarih))];
+      });
+      break;
+    }
+    case "yakit": {
+      const x = k.veri as YakitKaydi;
+      yakitDeposu.ayarla((l) => (varMi(l, x.id) ? l : [{ ...x, fotoUrl }, ...l]));
       break;
     }
     case "teslim": {

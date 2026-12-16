@@ -41,7 +41,7 @@ npm run onizleme   # tek klasörlük tarayıcı önizlemesi üretir (dist-onizle
 
 Ana 6 modül: Giriş/şirket kurulumu/roller · Patron paneli · Birim fiyat kartı · Günlük saha raporu · Gelecek ay iş planı ve maliyet tahmini · Bildirimler
 
-Ek modüller: Puantaj · Hakediş ve sözleşmeler · Satın alma · İSG ve kalite · Doküman arşivi · Malzeme ve stok (irsaliyeden otomatik kayıt) · Kasa ve cari · Metraj (manuel + AI) · Görevler ve eksikler
+Ek modüller: Puantaj · Hakediş ve sözleşmeler · Satın alma · İSG ve kalite · Doküman arşivi · Makine ve araçlar · Malzeme ve stok (irsaliyeden otomatik kayıt) · Kasa ve cari · Metraj (manuel + AI) · Görevler ve eksikler
 
 ## Şantiye-M uyumu
 
@@ -113,13 +113,27 @@ girişi hızlandırır ve takip eder (`src/lib/santiye-m.ts`, `src/components/sc
 - Panelde şantiye kartında belge durumu. Belge sahada fotoğrafla da eklenir (sıkıştırılır) ve çevrimdışıyken giden kutusunda bekler.
 - Prototipte dosyalar tarayıcı belleğindedir; Aşama 2'de Supabase Storage'a yüklenecek.
 
+## Makine, araç ve yakıt
+
+`src/lib/makine.ts` ve `src/components/screens/makineler.tsx`:
+
+- Şef akşam "Günlük sayaç gir" ile şantiyedeki bütün makinelerin sayacını (iş makinesinde saat, araçta km) tek formda girer;
+  çalıştı / boşta / arızalı seçilir, süre kendiliğinden hesaplanır.
+- Yakıt dolumu: litre ve dolumdaki sayaç. Tüketim dolumdan doluma hesaplanır (lt/saat, lt/100 km); normalin %20 üstü daha
+  kaydederken uyarı verir ve patronun ekranına düşer (yakıt kaybı, kaçak, arıza). Fiş veya sayaç fotoğrafı damgalı eklenir.
+- Kiralık makine: saatlik / günlük / aylık ücret, operatör ve yakıt kimde; ay içi kira tahakkuku, boşta bekleyen günlük ya da aylık
+  kiralık makine uyarısı ("iade etmeyi düşünün"), firmaya WhatsApp ile kira dökümü. Arızalı günler tahakkuka girmez.
+- Bakım aralığı (saat / km) ve sonraki bakım, muayene, trafik sigortası, kasko, periyodik kontrol bitişleri; arıza bildirince acil
+  görev açılır; patron makineyi başka şantiyeye gönderebilir. Panelde şantiye kartında makine uyarıları.
+- Şef fiyat ve kira tutarlarını görmez. Sayaç ve yakıt kayıtları çevrimdışıyken giden kutusunda bekler.
+
 ## Çevrimdışı çalışma
 
-- `public/sw.js`: kurulumda saha ekranları (rapor, görevler, İSG, stok, puantaj, satın alma, menü…) ve derlenmiş dosyaları
+- `public/sw.js`: kurulumda saha ekranları (rapor, görevler, İSG, stok, puantaj, satın alma, dokümanlar, makineler, menü…) ve derlenmiş dosyaları
   önbelleğe alır; sinyal yokken sayfa son haliyle açılır. Sayfalar önce ağdan, derlenmiş dosyalar önce önbellekten gelir.
   `next.config.ts` sw.js için `Cache-Control: no-cache` gönderir. Yalnızca HTTPS'te (ve localhost'ta) kaydedilir.
 - `src/lib/cevrimdisi.ts`: giden kutusu (IndexedDB). Rapor, görev, İSG kontrolü, kaza / ramak kala, KKD zimmeti, satın alma talebi
-  teslim kayıtları ve yüklenen belgeler fotoğraflarıyla önce telefona yazılır; bağlantı gelince sırayla gönderilir. Uygulama kapanıp açılırsa
+  teslim kayıtları, yüklenen belgeler, makine sayaçları ve yakıt dolumları fotoğraflarıyla önce telefona yazılır; bağlantı gelince sırayla gönderilir. Uygulama kapanıp açılırsa
   bekleyen kayıtlar ekranlara geri konur. Prototipte "gönderme" kutudan silmektir; Aşama 2'de Supabase'e yüklenecek.
 - Rapor formu yazılırken taslak telefona kaydedilir; yarım kalan rapor geri gelir.
 - Her ekranın üstünde bağlantı şeridi; Menü'de bekleyen kayıtlar ve "bağlantı yokmuş gibi dene" anahtarı.

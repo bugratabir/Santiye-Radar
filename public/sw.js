@@ -1,8 +1,8 @@
 // ŞantiyeRadar service worker: uygulamayı telefona önbelleğe alır, sinyal yokken de açılır.
 // Kayıtlar çevrimdışıyken IndexedDB'deki giden kutusunda bekler (src/lib/cevrimdisi.ts); bu dosya yalnızca sayfaları ve dosyaları saklar.
-const SURUM = "sr-v2";
+const SURUM = "sr-v3";
 // Şantiyede en çok açılan ekranlar kurulumda önbelleğe alınır
-const ON_YUKLE = ["/", "/rapor", "/raporlar", "/gorevler", "/isg", "/stok", "/puantaj", "/satinalma", "/menu", "/panel", "/santiyeler", "/manifest.webmanifest", "/icon-192.png", "/icon.svg"];
+const ON_YUKLE = ["/", "/rapor", "/raporlar", "/gorevler", "/isg", "/stok", "/puantaj", "/satinalma", "/dokumanlar", "/makineler", "/menu", "/panel", "/santiyeler", "/manifest.webmanifest", "/icon-192.png", "/icon.svg"];
 
 // Sayfadaki derlenmiş dosyalar: /_next/static/chunks/app/(uygulama)/rapor/page-x.js gibi; parantezler adın parçası
 const DOSYA = /\/_next\/static\/[^"'\s\\<>]+?\.(?:js|css|woff2?)/g;

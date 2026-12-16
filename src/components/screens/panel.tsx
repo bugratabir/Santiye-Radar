@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from "recharts";
-import { ArrowRight, Camera, FolderOpen, Landmark, ListChecks, ShieldCheck, Sparkles, Users } from "lucide-react";
+import { ArrowRight, Camera, FolderOpen, Landmark, ListChecks, ShieldCheck, Sparkles, Tractor, Users } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { DurumRozeti, HAVA_IKON, OrnekVeriNotu, SANTIYE_RENK, SeviyeIkonu } from
 import { SantiyeMSeridi, useEksikGun } from "./santiye-m";
 import { useGorevOzeti } from "./gorevler";
 import { useIsgOzeti } from "./isg";
+import { useMakineOzeti } from "./makineler";
 import { useKesinOdemeler } from "@/lib/odemeler";
 import { donemAdi, sonrakiDonem } from "@/lib/hakedis";
 import { useDepo } from "@/lib/depo";
@@ -215,6 +216,9 @@ function SahaUyumu({ santiyeId }: { santiyeId: string }) {
   const eksikGun = useEksikGun(santiyeId);
   const g = useGorevOzeti(santiyeId);
   const isg = useIsgOzeti(santiyeId);
+  const makine = useMakineOzeti(santiyeId);
+  const makineRisk = makine.uyarilar.filter((u) => u.seviye === "risk");
+  const makineEtiketleri = [...new Set((makineRisk.length ? makineRisk : makine.uyarilar).map((u) => u.kisa))].slice(0, 2);
   const bugun = useBugun();
   const belgeler = takipListesi(useDepo(dokumanDeposu).filter((d) => d.santiyeId === santiyeId), bugun);
   const dolan = belgeler.filter((t) => t.tur === "sure" && t.gun < 0).length;
@@ -249,6 +253,16 @@ function SahaUyumu({ santiyeId }: { santiyeId: string }) {
           {belgeParcalari.length ? belgeParcalari.flatMap((p, i) => (i ? [" · ", p] : [p])) : <span className="text-success">Güncel</span>}
         </span>
       </AppLink>
+      {makine.sayi > 0 && (
+        <AppLink to="makineler" className="flex items-center justify-between gap-2 text-sm">
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-muted-foreground"><Tractor className="size-4" />Makineler</span>
+          <span className="text-right font-semibold">
+            {makine.uyarilar.length
+              ? <span className={makineRisk.length ? "text-destructive" : "text-warning"}>{makineEtiketleri.join(" · ")}{makine.uyarilar.length > makineEtiketleri.length && ` · ${makine.uyarilar.length - makineEtiketleri.length} uyarı daha`}</span>
+              : <span className="text-success">{makine.sayi} makine, sorun yok</span>}
+          </span>
+        </AppLink>
+      )}
     </div>
   );
 }
