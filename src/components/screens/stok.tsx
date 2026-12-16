@@ -63,7 +63,7 @@ export function StokEkrani() {
       />
 
       {/* Otomatik stok takip */}
-      <Card className="mb-4 border-celik/30 bg-celik-soft">
+      <Card className="mb-4 border-celik/15 bg-celik-soft">
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><Boxes className="size-5 text-celik" />Otomatik stok takip</CardTitle>
           <CardDescription>Saha raporundaki imalat metrajdan bulunur, kullanılan malzeme hesaplanır. Onaylarsanız stoktan düşer.</CardDescription>
@@ -215,7 +215,7 @@ function ManuelPencere({
     <Dialog open={!!yon} onOpenChange={(a) => !a && onKapat()}>
       <DialogContent className="max-w-md bg-yuzey p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
         <div className="flex items-center gap-3 border-b border-yuzey-border bg-card px-5 py-4 pr-14">
-          <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", giris ? "bg-accent text-primary" : "bg-celik text-celik-foreground")}>
+          <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", giris ? "bg-accent text-primary" : "bg-celik-soft text-info-text")}>
             {giris ? <PackagePlus className="size-5" /> : <PackageMinus className="size-5" />}
           </span>
           <div className="min-w-0">
@@ -268,7 +268,7 @@ function OneriPenceresi({ oneri, stok, onKapat, onOnay }: { oneri: StokOnerisi; 
     <Dialog open onOpenChange={(a) => !a && onKapat()}>
       <DialogContent className="max-w-lg bg-yuzey p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
         <div className="flex items-center gap-3 border-b border-yuzey-border bg-card px-5 py-4 pr-14">
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-celik text-celik-foreground"><Boxes className="size-5" /></span>
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-celik-soft text-info-text"><Boxes className="size-5" /></span>
           <div className="min-w-0">
             <DialogTitle className="pr-0 text-lg leading-tight">Stoktan düşülsün mü?</DialogTitle>
             <DialogDescription>{oneri.is} · {fmtSayi(oneri.metraj)} {oneri.birim}</DialogDescription>
