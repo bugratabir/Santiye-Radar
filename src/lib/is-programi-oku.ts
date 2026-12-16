@@ -45,7 +45,7 @@ const sayiAl = (v?: string | null) => {
 
 /** "2. kat duvar örümü (450 m²)" → 450 m² */
 export function addanMiktar(ad: string): { miktar?: number; birim?: string } {
-  const m = ad.match(/(\d+(?:[.,]\d+)?)\s*(m³|m3|m²|m2|ton|adet|mt|m)\b/i);
+  const m = ad.match(/(\d+(?:[.,]\d+)?)\s*(m³|m3|m²|m2|ton|adet|mt|m)(?![a-zçğıöşü])/i);
   if (!m) return {};
   const birim = m[2].toLowerCase().replace("m3", "m³").replace("m2", "m²").replace("mt", "m");
   return { miktar: Number(m[1].replace(",", ".")), birim };
@@ -248,7 +248,7 @@ const KURALLAR: [RegExp, string | ((ad: string) => string)][] = [
   [/beton|döküm|dokum/i, (ad) => (/c25/i.test(ad) ? "beton-c25" : "beton-c30")],
   [/demir bağla|demir bagla|donatı bağ/i, "demir-isc"],
   [/demir|donatı|donati|nervürlü/i, "demir"],
-  [/kalıp|kalip/i, "kalip-isc"],
+  [/kal[ıi][pb]/i, "kalip-isc"],
   [/gazbeton|ytong/i, "gazbeton"],
   [/duvar|tuğla|tugla/i, "duvar-isc"],
   [/dış sıva|dis siva|dış cephe sıva/i, "dis-siva"],

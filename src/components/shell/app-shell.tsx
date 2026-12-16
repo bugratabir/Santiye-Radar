@@ -17,8 +17,8 @@ export const MODULLER: Oge[] = TUM_OGELER;
 
 /** Mobil alt menü: en sık 4 iş + Menü */
 const ALT_MENU: Record<Rol, Ekran[]> = {
-  patron: ["panel", "santiyeler", "plan", "metraj"],
-  muhasebe: ["panel", "kasa", "hakedis", "plan"],
+  patron: ["panel", "santiyeler", "nakit", "plan"],
+  muhasebe: ["panel", "nakit", "cekler", "hakedis"],
   sef: ["rapor", "puantaj", "gorevler", "stok"],
 };
 
@@ -219,14 +219,14 @@ function KenarKategori({ kategori, ekran, okunmamis }: { kategori: MenuKategoris
               to={o.ekran}
               aria-current={ekran === o.ekran ? "page" : undefined}
               className={cn(
-                "flex h-10 items-center gap-3 rounded-xl border border-transparent px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                "flex min-h-10 items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-sm leading-tight font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
                 ekran === o.ekran && SECILI
               )}
             >
               <o.ikon className="size-[18px]" />
-              <span className="truncate">{o.ad}</span>
+              <span>{o.ad}</span>
               {o.ekran === "bildirimler" && okunmamis > 0 && <span className={cn("ml-auto rounded-full px-2 text-xs", ekran === o.ekran ? "bg-white text-primary" : "bg-primary text-primary-foreground")}>{okunmamis}</span>}
-              {o.yeni && <span className={cn("ml-auto rounded px-1.5 text-[10px] font-bold", ekran === o.ekran ? "bg-white text-primary" : "bg-accent text-accent-foreground")}>YENİ</span>}
+              {o.yeni && <span className={cn("ml-auto shrink-0 rounded px-1.5 text-[10px] font-bold", ekran === o.ekran ? "bg-white text-primary" : "bg-accent text-accent-foreground")}>YENİ</span>}
             </AppLink>
           ))}
         </div>

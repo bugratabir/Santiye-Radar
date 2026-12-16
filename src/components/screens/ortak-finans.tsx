@@ -11,11 +11,12 @@ const AYLAR = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", 
 export const kisaTarih = (iso?: string) => (iso ? `${Number(iso.slice(8, 10))} ${AYLAR[Number(iso.slice(5, 7)) - 1]} ${iso.slice(2, 4)}` : "");
 export const tlMetni = (kurus: number) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 }).format(Math.round(kurus / 100));
 export const kisaTL = (kurus: number) => {
-  const tl = kurus / 100;
+  const tl = Math.abs(kurus / 100);
+  const isaret = kurus < 0 ? "−" : "";
   const f = (n: number, k: number) => new Intl.NumberFormat("tr-TR", { maximumFractionDigits: k }).format(n);
-  if (Math.abs(tl) >= 1_000_000) return `₺${f(tl / 1_000_000, 1)} Mn`;
-  if (Math.abs(tl) >= 1_000) return `₺${f(tl / 1_000, 0)} B`;
-  return `₺${f(tl, 0)}`;
+  if (tl >= 999_950) return `${isaret}₺${f(tl / 1_000_000, 1)} Mn`;
+  if (tl >= 1_000) return `${isaret}₺${f(tl / 1_000, 0)} B`;
+  return `${isaret}₺${f(tl, 0)}`;
 };
 
 /** TL tutar girişi; değer kuruş olarak tutulur. Odak dışında biçimli görünür. */
