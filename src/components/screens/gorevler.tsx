@@ -8,7 +8,6 @@ import * as React from "react";
 import { AlertTriangle, Building2, CalendarDays, Camera, CheckCircle2, Circle, Clock3, HardHat, MoreHorizontal, RefreshCw, ImagePlus, ListChecks, Loader2, MapPin, MessageCircle, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { CsvButonu } from "@/components/csv-butonu";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -172,7 +171,7 @@ export function GorevlerEkrani() {
             const gec = gecikti(g, bugun);
             const durum = g.durum;
             const Ikon = durum === "kapandi" ? CheckCircle2 : durum === "kontrol" ? Clock3 : gec || g.acil ? AlertTriangle : durum === "yapiliyor" ? RefreshCw : Circle;
-            const ikonRenk = durum === "kapandi" ? "bg-success-surface text-success" : durum === "kontrol" ? "bg-warning-surface text-warning" : gec || g.acil ? "bg-danger-surface text-destructive" : durum === "yapiliyor" ? "bg-celik-soft text-info-text" : "bg-muted text-muted-foreground";
+            const ikonRenk = durum === "kapandi" ? "bg-[#E1F1E4] text-[#287442] dark:bg-success-surface dark:text-success" : durum === "kontrol" ? "bg-[#FFEDCA] text-[#945C09] dark:bg-warning-surface dark:text-warning" : gec || g.acil ? "bg-[#FBE4E6] text-[#AD3441] dark:bg-danger-surface dark:text-destructive" : durum === "yapiliyor" ? "bg-[#E1EDF9] text-[#245E95] dark:bg-celik-soft dark:text-info-text" : "bg-muted text-muted-foreground";
             const projeAdi = santiyeler.find((s) => s.id === g.santiyeId)?.ad ?? santiyeBul(g.santiyeId)?.ad ?? "Şantiye";
             const fotograf = durum === "kapandi" && g.fotoUrl?.length ? g.fotoUrl[g.fotoUrl.length - 1] : undefined;
             return (
@@ -191,7 +190,7 @@ export function GorevlerEkrani() {
                     </span>
                   </span>
                   <span className="ml-auto flex items-center gap-3 sm:gap-5">
-                    <Badge variant={durum === "kapandi" ? "success" : durum === "kontrol" ? "warning" : durum === "acik" && (gec || g.acil) ? "danger" : "secondary"} className={cn(durum === "yapiliyor" && "bg-celik-soft text-info-text")}>{durum === "kapandi" ? "Tamamlandı" : GOREV_DURUM_ADLARI[durum]}</Badge>
+                    <span className={cn("inline-flex h-8 w-[132px] shrink-0 items-center justify-center rounded-full px-2 text-center text-xs font-bold whitespace-nowrap sm:w-36 sm:text-[13px]", durum === "kapandi" ? "bg-[#E1F1E4] text-[#287442] dark:bg-success-surface dark:text-success" : durum === "kontrol" ? "bg-[#FFEDCA] text-[#945C09] dark:bg-warning-surface dark:text-warning" : durum === "yapiliyor" ? "bg-[#E1EDF9] text-[#245E95] dark:bg-celik-soft dark:text-info-text" : "bg-[#FBE4E6] text-[#AD3441] dark:bg-danger-surface dark:text-destructive")}>{durum === "kapandi" ? "Tamamlandı" : GOREV_DURUM_ADLARI[durum]}</span>
                     <span className={cn("flex min-w-[72px] items-center gap-1.5 whitespace-nowrap text-xs font-medium sm:text-sm", gec ? "text-destructive" : "text-muted-foreground")} title={sonTarihMetni(g, bugun)}>
                       <CalendarDays className="size-4 shrink-0" aria-hidden />{goreliGun(g.sonTarih, bugun)}
                     </span>
