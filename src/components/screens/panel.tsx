@@ -86,16 +86,14 @@ export function PanelEkrani() {
                   <BarChart data={harcamaTrend} margin={{ left: -12, right: 8, top: 12 }}>
                     <defs>
                       <linearGradient id="harcamaSoft" gradientUnits="objectBoundingBox" x1="0%" y1="0%" x2="0%" y2="100%">
-                        <stop offset="0%" stopColor="#F9B989" />
-                        <stop offset="45%" stopColor="#FCD1B2" />
-                        <stop offset="80%" stopColor="#FDE8DA" />
-                        <stop offset="100%" stopColor="var(--card)" />
+                        <stop offset="0%" stopColor="#FFC696" />
+                        <stop offset="55%" stopColor="#FFD0AC" />
+                        <stop offset="100%" stopColor="#FFE1CB" />
                       </linearGradient>
                       <linearGradient id="harcamaSon" gradientUnits="objectBoundingBox" x1="0%" y1="0%" x2="0%" y2="100%">
-                        <stop offset="0%" stopColor="#F58A3C" />
-                        <stop offset="45%" stopColor="#FFAD70" />
-                        <stop offset="80%" stopColor="#FDDCC4" />
-                        <stop offset="100%" stopColor="var(--card)" />
+                        <stop offset="0%" stopColor="#FF8B32" />
+                        <stop offset="55%" stopColor="#FF9F54" />
+                        <stop offset="100%" stopColor="#FFB476" />
                       </linearGradient>
                     </defs>
                     <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" />
