@@ -3,7 +3,7 @@
   IDEA    şantiye panosu + baret turuncusu ikaz etiketi
   PICTURE nakit ihtiyacı grafiği ve büyük rakamlar ana resim
   COLOUR  turuncu-beyaz: beyaz zemin, koyu mürekkep, ikaz turuncusu vurgu, yeşil sadece "yolunda"
-  TYPE    Barlow (tabela harfleri) başlıklar + Inter gövde
+  TYPE    Inter başlıklar ve gövde; sıcak nötr yüzeyler
 */
 @import "tailwindcss";
 @import "tw-animate-css";
@@ -14,36 +14,36 @@
 @custom-variant dark (&:is(.dark *, [data-theme="dark"] *));
 
 :root {
-  --radius: 0.75rem;
-  --background: #f7f7f8;
-  --foreground: #17191c;
+  --radius: 1rem;
+  --background: #faf7f4;
+  --foreground: #25232a;
   --card: #ffffff;
-  --card-foreground: #17191c;
+  --card-foreground: #25232a;
   --popover: #ffffff;
-  --popover-foreground: #17191c;
-  --primary: #ea580c;
+  --popover-foreground: #25232a;
+  --primary: #c54b0c;
   --primary-foreground: #ffffff;
-  --secondary: #f1f1f3;
-  --secondary-foreground: #17191c;
-  --muted: #f1f1f3;
-  --muted-foreground: #5d6168;
-  --accent: #fff1e8;
-  --accent-foreground: #9a3412;
+  --secondary: #f4efeb;
+  --secondary-foreground: #25232a;
+  --muted: #f6f1ed;
+  --muted-foreground: #6e6460;
+  --accent: #ffead9;
+  --accent-foreground: #a33d0b;
   --destructive: #c62828;
   --success: #1f7a4d;
   --warning: #b7791f;
-  --border: #e4e4e7;
-  --input: #d4d4d8;
-  --ring: #ea580c;
-  --sidebar: #ffffff;
-  --yuzey: #eceef1;
-  --yuzey-border: #d8dce1;
+  --border: #eee3dc;
+  --input: #ddcfc5;
+  --ring: #c54b0c;
+  --sidebar: #fffdfb;
+  --yuzey: #f5efeb;
+  --yuzey-border: #e5d8cf;
   --celik: #2f4858;
   --celik-foreground: #ffffff;
   --celik-soft: #eaf0f3;
-  --turuncu-yuzey: #fff4ea;
-  --turuncu-cizgi: #fbd3b0;
-  --chart-1: #ea580c;
+  --turuncu-yuzey: #fff2e7;
+  --turuncu-cizgi: #f8c9a5;
+  --chart-1: #e9762d;
   --chart-2: #2f4858;
   --chart-3: #8a9a5b;
   --chart-4: #d9a441;
@@ -89,7 +89,7 @@
 
 @theme inline {
   --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Barlow", "Inter Variable", system-ui, sans-serif;
+  --font-display: "Inter Variable", system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -143,7 +143,7 @@
   }
   h1, h2, h3 {
     font-family: var(--font-display);
-    letter-spacing: -0.01em;
+    letter-spacing: -0.025em;
   }
   input, select, textarea {
     font-size: 16px;
@@ -155,6 +155,18 @@
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* Soft orange: navigation and spending chart share the same theme tokens. */
+.soft-nav {
+  --nav-active: #ffead9;
+  --nav-active-text: #a33d0b;
+  --nav-active-border: #f8c9a5;
+}
+[data-theme="dark"] .soft-nav, .dark .soft-nav {
+  --nav-active: #3a2418;
+  --nav-active-text: #ffb48a;
+  --nav-active-border: #704224;
 }
 
 /* Koyu lacivert kenar menüsü ve mobil alt menü. İçindeki bileşenler bu tonları kullanır. */
