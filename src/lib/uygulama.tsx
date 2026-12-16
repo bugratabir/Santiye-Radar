@@ -31,6 +31,7 @@ export type Ekran =
   | "metraj"
   | "gorevler"
   | "satinalma"
+  | "isg"
   | "menu";
 
 type NavDegeri = { ekran: Ekran; git: (e: Ekran) => void; mod: "next" | "hash" };
@@ -193,5 +194,6 @@ export const EKRAN_YETKI: Record<Ekran, Rol[]> = {
   metraj: ["patron", "sef"],
   gorevler: ["patron", "sef"],
   satinalma: ["patron", "muhasebe", "sef"],
+  isg: ["patron", "sef"],
   menu: ["patron", "muhasebe", "sef"],
 };

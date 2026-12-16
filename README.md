@@ -41,7 +41,7 @@ npm run onizleme   # tek klasörlük tarayıcı önizlemesi üretir (dist-onizle
 
 Ana 6 modül: Giriş/şirket kurulumu/roller · Patron paneli · Birim fiyat kartı · Günlük saha raporu · Gelecek ay iş planı ve maliyet tahmini · Bildirimler
 
-Ek modüller: Puantaj · Hakediş ve sözleşmeler · Satın alma · Malzeme ve stok (irsaliyeden otomatik kayıt) · Kasa ve cari · Metraj (manuel + AI) · Görevler ve eksikler
+Ek modüller: Puantaj · Hakediş ve sözleşmeler · Satın alma · İSG ve kalite · Malzeme ve stok (irsaliyeden otomatik kayıt) · Kasa ve cari · Metraj (manuel + AI) · Görevler ve eksikler
 
 ## Şantiye-M uyumu
 
@@ -85,6 +85,18 @@ girişi hızlandırır ve takip eder (`src/lib/santiye-m.ts`, `src/components/sc
 - Şef teslim alır (kısmi teslim, irsaliye no, damgalı fotoğraf); depo takibi olan malzeme stoğa girer.
 - Ödeme tarihi = teslim + vade. Kesinleşen ödemeler (`src/lib/odemeler.ts`) Kasa'da ve panelde ay ay görünür.
 - Şef fiyat ve ödeme bilgisini görmez.
+
+## İSG ve kalite
+
+`src/lib/isg.ts` ve `src/components/screens/isg.tsx`:
+
+- Günlük İSG kontrolü (10 madde: KKD, emniyet kemeri, iskele, boşluklar, elektrik, kazı, vinç, yangın, düzen, ilk yardım).
+  "Uygunsuz" işaretlenen madde fotoğraflı, acil bir göreve döner. Panelde şantiye bazında "bugün yapıldı / yapılmadı".
+- Kaza ve ramak kala kaydı, yazdırılabilir tutanak. İş kazası için SGK son günü (kazadan sonraki 3 iş günü, 5510 sk. md. 13)
+  sayılır; resmi tatiller hesaba katılmaz, ekranda uyarı var.
+- KKD zimmeti: verilen donanım, ekrana parmakla imza, zimmet tutanağı; kaydı olmayan çalışanlar listelenir.
+- Beton döküm öncesi 10 maddelik kontrol; liste tamamlanmadan "döküldü" denemez. Önerilen numune sayısı Beton Numuneleri
+  Genelgesi 2015/04 tablosundan yaklaşık hesaplanır; 7 ve 28 günlük kırım tarihleri ve sonuçları takip edilir.
 
 Modül verileri `src/lib/depo.ts` ile modül başına küçük depolarda tutulur; Supabase'e geçişte yalnızca depolar değişir.
 

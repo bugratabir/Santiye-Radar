@@ -13,6 +13,7 @@ import { AyarlarEkrani } from "./screens/ayarlar";
 import { BildirimlerEkrani } from "./screens/bildirimler";
 import { GorevlerEkrani } from "./screens/gorevler";
 import { SatinAlmaEkrani } from "./screens/satinalma";
+import { IsgEkrani } from "./screens/isg";
 import { HakedisEkrani, KasaEkrani, MenuEkrani, MetrajEkrani, PuantajEkrani, StokEkrani } from "./screens/moduller";
 
 const UYGULAMA: Partial<Record<Ekran, () => React.ReactElement>> = {
@@ -31,6 +32,7 @@ const UYGULAMA: Partial<Record<Ekran, () => React.ReactElement>> = {
   metraj: MetrajEkrani,
   gorevler: GorevlerEkrani,
   satinalma: SatinAlmaEkrani,
+  isg: IsgEkrani,
   menu: MenuEkrani,
 };
 

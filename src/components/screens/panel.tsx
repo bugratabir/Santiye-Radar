@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from "recharts";
-import { ArrowRight, Camera, Landmark, ListChecks, Sparkles, Users } from "lucide-react";
+import { ArrowRight, Camera, Landmark, ListChecks, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { AI_UYARILARI, AYLIK_HARCAMA, GELECEK_AY, SANTIYELER, TAHMIN_AYLARI, gor
 import { DurumRozeti, HAVA_IKON, OrnekVeriNotu, SANTIYE_RENK, SeviyeIkonu } from "./ortak";
 import { SantiyeMSeridi, useEksikGun } from "./santiye-m";
 import { useGorevOzeti } from "./gorevler";
+import { useIsgOzeti } from "./isg";
 import { useKesinOdemeler } from "@/lib/odemeler";
 import { donemAdi, sonrakiDonem } from "@/lib/hakedis";
 
@@ -211,6 +212,7 @@ export function PanelEkrani() {
 function SahaUyumu({ santiyeId }: { santiyeId: string }) {
   const eksikGun = useEksikGun(santiyeId);
   const g = useGorevOzeti(santiyeId);
+  const isg = useIsgOzeti(santiyeId);
   return (
     <div className="space-y-2 border-t pt-3">
       <AppLink to="raporlar" className="flex items-center justify-between gap-2 text-sm">
@@ -221,6 +223,13 @@ function SahaUyumu({ santiyeId }: { santiyeId: string }) {
       <AppLink to="gorevler" className="flex items-center justify-between gap-2 text-sm">
         <span className="inline-flex items-center gap-1.5 text-muted-foreground"><ListChecks className="size-4" />Görevler ve eksikler</span>
         <span className="font-semibold">{g.acikEksik} açık eksik{g.gecikmis > 0 && <span className="text-destructive"> · {g.gecikmis} gecikmiş iş</span>}</span>
+      </AppLink>
+      <AppLink to="isg" className="flex items-center justify-between gap-2 text-sm">
+        <span className="inline-flex items-center gap-1.5 text-muted-foreground"><ShieldCheck className="size-4" />İSG kontrolü bugün</span>
+        <span className="font-semibold">
+          {isg.bugunYapildi ? <span className="text-success">Yapıldı</span> : <span className="text-warning">Yapılmadı</span>}
+          {isg.sgkBekleyen > 0 && <span className="text-destructive"> · {isg.sgkBekleyen} kaza SGK’ya bildirilmedi</span>}
+        </span>
       </AppLink>
     </div>
   );
