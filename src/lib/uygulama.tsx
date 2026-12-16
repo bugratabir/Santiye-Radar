@@ -23,6 +23,7 @@ export type Ekran =
   | "plan"
   | "isprogrami"
   | "ayarlar"
+  | "tercihler"
   | "bildirimler"
   | "puantaj"
   | "hakedis"
@@ -194,6 +195,7 @@ export const EKRAN_YETKI: Record<Ekran, Rol[]> = {
   plan: ["patron", "muhasebe", "sef"],
   isprogrami: ["patron", "muhasebe", "sef"],
   ayarlar: ["patron", "muhasebe"],
+  tercihler: ["patron", "muhasebe", "sef"],
   bildirimler: ["patron", "muhasebe", "sef"],
   puantaj: ["patron", "muhasebe", "sef"],
   hakedis: ["patron", "muhasebe"],
