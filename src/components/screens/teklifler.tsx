@@ -50,7 +50,7 @@ export function TekliflerEkrani() {
             <ul className="space-y-1">
               {teklifler.map((t) => (
                 <li key={t.id}>
-                  <button onClick={() => setSeciliId(t.id)} className={cn("w-full rounded-xl border border-transparent p-3 text-left hover:bg-muted", t.id === seciliId && "border-primary/40 bg-accent")}>
+                  <button onClick={() => setSeciliId(t.id)} className={cn("w-full rounded-xl border border-transparent p-3 text-left hover:bg-muted", t.id === seciliId && "border-turuncu-cizgi bg-turuncu-yuzey")}>
                     <div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-semibold">{t.isAdi}</span><Badge variant={DURUM_RENK[t.durum]}>{TEKLIF_DURUM_ADI[t.durum]}</Badge></div>
                     <div className="mt-0.5 text-xs text-muted-foreground">{t.no} · {kisaTarih(t.tarih)} · {kisaTL(teklifHesapla(t).kdvHaric)}</div>
                   </button>
