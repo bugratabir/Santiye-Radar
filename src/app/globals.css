@@ -148,6 +148,17 @@
   --chart-last-top: #AC89CC; --chart-last-mid: #C09FDC; --chart-last-bottom: #D0B6E6;
 }
 
+/* Almost-white card surfaces: tint only, never saturated fills. Inputs remain neutral. */
+:root:not([data-theme="dark"]):not(.dark) {
+  --card: #FFFBF8;
+  --yuzey: var(--card);
+}
+:root[data-accent="blue"]:not([data-theme="dark"]):not(.dark) { --card: #FCFDFF; }
+:root[data-accent="red"]:not([data-theme="dark"]):not(.dark) { --card: #FFFAFA; }
+:root[data-accent="yellow"]:not([data-theme="dark"]):not(.dark) { --card: #FFFDF7; }
+:root[data-accent="green"]:not([data-theme="dark"]):not(.dark) { --card: #FAFDFB; }
+:root[data-accent="purple"]:not([data-theme="dark"]):not(.dark) { --card: #FCFAFE; }
+
 @theme inline {
   --color-info-text: var(--info-text);
   --color-danger-surface: var(--danger-surface);
