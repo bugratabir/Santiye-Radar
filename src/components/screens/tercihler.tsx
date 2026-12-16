@@ -13,7 +13,7 @@ export function TercihlerEkrani() {
       <Card className="max-w-3xl">
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><Palette className="size-5 text-primary" />Renk teması</CardTitle>
-          <CardDescription>Vurgu rengini seçin. Kartlar beyaz kalır; menüler, düğmeler ve grafikler seçiminize uyum sağlar.</CardDescription>
+          <CardDescription>Vurgu rengini seçin. Kartlar beyaza çok yakın, hafif renkli kalır; menüler, düğmeler ve grafikler seçiminize uyum sağlar.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3" role="group" aria-label="Renk teması">
