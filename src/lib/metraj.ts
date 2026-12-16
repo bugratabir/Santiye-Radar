@@ -204,8 +204,8 @@ export function csvOku(metin: string, yeniId: () => string): MetrajGirisi[] {
   return sonuc;
 }
 
-export function dosyaIndir(ad: string, icerik: string) {
-  const url = URL.createObjectURL(new Blob([icerik], { type: "text/csv;charset=utf-8" }));
+export function dosyaIndir(ad: string, icerik: string, tur = "text/csv;charset=utf-8") {
+  const url = URL.createObjectURL(new Blob([icerik], { type: tur }));
   const a = document.createElement("a");
   a.href = url;
   a.download = ad;

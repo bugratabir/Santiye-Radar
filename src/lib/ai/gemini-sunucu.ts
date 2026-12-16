@@ -234,7 +234,17 @@ async function geminiAkis(o: { anahtar: string; govde: string; sure: number }):
  * hatalarda (503 aşırı yoğunluk, 500 iç hata) 5, 10, 20, 40, 60 sn bekleyerek tekrar dener.
  * Yeniden denemeye ancak cevabın üretilmesine yetecek süre kaldıysa başlanır.
  */
-export async function geminiJson<T>(o: { anahtar: string; sistem: string; parcalar: Record<string, unknown>[]; sema: unknown; zamanAsimiMs?: number; azamiCikti?: number }): Promise<Sonuc<T>> {
+/** Bir Gemini çağrısının izi (analiz kaydı için): her deneme, ham cevap, bitiş sebebi, token kullanımı. */
+export type GeminiIzi = {
+  model: string;
+  denemeler: { baslangic: string; sureMs: number; sonuc: "tamam" | "hata" | "cozulemedi"; durum?: number; kod?: string; mesaj?: string; bekleMs?: number }[];
+  ham?: string;
+  bitis?: string;
+  kesik?: boolean;
+  kullanim?: Record<string, number>;
+};
+
+export async function geminiJson<T>(o: { anahtar: string; sistem: string; parcalar: Record<string, unknown>[]; sema: unknown; zamanAsimiMs?: number; azamiCikti?: number; iz?: GeminiIzi }): Promise<Sonuc<T>> {
   const sure = o.zamanAsimiMs ?? 55_000;
   const bitisZamani = Date.now() + sure;
   const govdeYap = (dusunceli: boolean) => JSON.stringify({
@@ -258,9 +268,14 @@ export async function geminiJson<T>(o: { anahtar: string; sistem: string; parcal
     const kalan = bitisZamani - Date.now();
     if (deneme > 0 && kalan < gerekenSure) break;
     await kotaBekle(Math.ceil(govde.length / 3));
+    const t0 = Date.now();
     const r = await geminiAkis({ anahtar: o.anahtar, govde, sure: Math.max(30_000, bitisZamani - Date.now()) });
+    const bilgi = { baslangic: new Date(t0).toISOString(), sureMs: Date.now() - t0 };
     if (r.tur === "hata") {
       son = { ok: false, yanit: r.yanit };
+      const j = o.iz ? ((await r.yanit.clone().json().catch(() => ({}))) as { hata?: string; kod?: string }) : {};
+      const izDenemesi: GeminiIzi["denemeler"][number] = { ...bilgi, sonuc: "hata", durum: r.durum, kod: j.kod, mesaj: j.hata };
+      o.iz?.denemeler.push(izDenemesi);
       if (r.dusunceYok) { console.warn("[gemini] model düşünce özetini desteklemiyor, onsuz deneniyor…"); govde = govdeYap(false); continue; }
       if (r.tekrar) {
         // 5xx: 5, 10, 20, 40, 60 sn · 429: Google'ın önerdiği süre · bağlantı kopması: 3, 6, 12, 24, 30 sn
@@ -269,22 +284,32 @@ export async function geminiJson<T>(o: { anahtar: string; sistem: string; parcal
           : r.durum === 429 ? r.bekle ?? 30_000
             : Math.min(30_000, 3_000 * 2 ** baglantiKopmasi++) + Math.round(Math.random() * 1000);
         if (bitisZamani - Date.now() - bekle < gerekenSure) return son;
+        izDenemesi.bekleMs = bekle;
         console.warn(`[gemini] ${r.durum ? `HTTP ${r.durum}; ` : ""}${Math.round(bekle / 1000)} sn sonra yeniden deneniyor…`);
         await new Promise((ok) => setTimeout(ok, bekle));
         continue;
       }
       return son;
     }
-    if (r.engel) return { ok: false, yanit: hataYaniti(422, "engellendi", `Gemini bu içeriği işlemeyi reddetti (${r.engel}).`) };
+    if (r.engel) {
+      o.iz?.denemeler.push({ ...bilgi, sonuc: "hata", kod: "engellendi", mesaj: r.engel });
+      return { ok: false, yanit: hataYaniti(422, "engellendi", `Gemini bu içeriği işlemeyi reddetti (${r.engel}).`) };
+    }
     console.info(`[gemini] bitti: ${r.bitis ?? "?"} · ${r.ham.length} karakter · kullanım ${JSON.stringify(r.kullanim ?? {})}`);
+    if (o.iz) Object.assign(o.iz, { ham: r.ham, bitis: r.bitis, kullanim: r.kullanim });
     try {
-      return { ok: true, veri: JSON.parse(r.ham) as T };
+      const veri = JSON.parse(r.ham) as T;
+      o.iz?.denemeler.push({ ...bilgi, sonuc: "tamam" });
+      return { ok: true, veri };
     } catch {
       const onarilan = jsonOnar(r.ham);
       if (onarilan && typeof onarilan === "object") {
         console.warn(`[gemini] cevap yarım geldi (${r.bitis}), kurtarılan kısım kullanılıyor.`);
+        o.iz?.denemeler.push({ ...bilgi, sonuc: "tamam", mesaj: "Cevap yarım geldi; kurtarılabilen kısım kullanıldı." });
+        if (o.iz) o.iz.kesik = true;
         return { ok: true, veri: onarilan as T, kesik: true };
       }
+      o.iz?.denemeler.push({ ...bilgi, sonuc: "cozulemedi", mesaj: `Cevap JSON olarak çözülemedi (bitiş: ${r.bitis ?? "?"})` });
       console.error(`[gemini] cevap çözülemedi (${r.bitis}). İlk 500 karakter:`, r.ham.slice(0, 500));
       son = {
         ok: false,

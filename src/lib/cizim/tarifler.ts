@@ -87,7 +87,7 @@ export const VARSAYILAN_TARIFLER: MetrajTarifi[] = [
     kalemId: "demir", baslik: "Donatı", aktif: true,
     tarif: [
       "Çizimde donatı metraj listesi/demir çizelgesi varsa (POZ, ADET, ÇAP, BOY sütunları): her çap için Σ (adet × boy) m → × birim ağırlık (Ø8 0,395; Ø10 0,617; Ø12 0,888; Ø14 1,21; Ø16 1,58; Ø18 2,00; Ø20 2,47; Ø22 2,98; Ø25 3,85 kg/m) → kg; ÷ 1000 → ton. Tablonun 'GENEL TOPLAM (kg)' satırı varsa onunla karşılaştır.",
-      "Eleman gruplarına ayrı satır yaz: kolonlar, her katın kirişleri, temel/radye, her katın döşemesi, kuyu temel/iksa (geoteknik). Geoteknik METRAJ ÖZETİ'ndeki demir kod tarafından okunur; onu tekrar ekleme.",
+      "Eleman gruplarına ayrı satır yaz: kolonlar, her katın kirişleri, temel/radye, her katın döşemesi, kuyu temel/iksa (geoteknik). Geoteknik METRAJ ÖZETİ'ndeki demir kod tarafından okunur; KODLA ÖLÇÜLEN listesinde geoteknik demiri varsa onu tekrar ekleme. Yoksa geoteknik çizimdeki 'POZA GÖRE DONATI METRAJ LİSTESİ'nden (POZ, ADET, ÇAP, BOY) aynı yöntemle hesapla ve yer olarak 'Kuyu temel / kuyu perde' yaz.",
       "Kolon ve kiriş donatı kesitlerinde donatıyı (ör. '8Ø16', 'Ø8/10') kesit çiziminin hemen altında yazan değerden al; dimension ölçülerini kullanma.",
       "Tablo yoksa: beton hacmi × oran (radye ~90, kolon-perde ~140, kiriş-döşeme ~100 kg/m³; yığma yapıda ~80 kg/m³) ve guven=dusuk.",
     ].join("\n"),

@@ -10,7 +10,7 @@
  *  Miktar (adet × en × boy × yükseklik) ve tutar her zaman saf JS ile (lib/metraj.ts) hesaplanır.
  */
 import * as React from "react";
-import { AlertTriangle, CheckCircle2, ChevronDown, Download, FileUp, Layers, Loader2, RotateCcw, Sparkles, X } from "lucide-react";
+import { AlertTriangle, Bug, CheckCircle2, ChevronDown, Download, FileUp, Layers, Loader2, RotateCcw, Sparkles, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,12 +24,12 @@ import {
   METRAJ_KALEMLERI, SERBEST_KALEM, csvOlustur, dosyaIndir, girisAdi, girisBirimi, girisMaliyeti, girisMiktari, metrajOzeti, olcuMiktari, type MetrajGirisi,
 } from "@/lib/metraj";
 import {
-  BIRIMLER, OLCU_TURLERI, aiOzeti, birimMetre, birimTahmini, carpanEtiketi, cizimTuruTahmini, eslesmeGirisi, kuralEslesmesi, olcuBirimi,
+  BIRIMLER, OLCU_TURLERI, aiOzeti, birimMetre, birimTahmini, carpanEtiketi, cizimTuruBul, cizimTuruTahmini, eslesmeGirisi, kuralEslesmesi, olcuBirimi,
   betonarmeOzetMetni, projeAiPaketi, projeKalemiGirisi, sayiMetni, tabanDeger, type AiProjeKalemi, type BirimKodu, type CizimAyari, type Eslesme, type OlcuTuru,
 } from "@/lib/cizim/eslestirme";
-import { CizimHatasi, aiEslestir, cizimOku, projeMetrajiIste, type AiEslestirmeCevabi, type ProjeMetrajiCevabi } from "@/lib/cizim/istemci";
+import { CizimHatasi, aiEslestir, cizimOku, projeMetrajiIste, type AiEslestirmeCevabi, type OlculenBilgisi, type ProjeMetrajiCevabi } from "@/lib/cizim/istemci";
 import { katSirasi } from "@/lib/cizim/kat-sirasi";
-import { aiCakismalariniAyikla, kodlaOlculenler, type TabloMetraji } from "@/lib/cizim/tablo-metraji";
+import { aiCakismalari, kodlaOlculenler, type AyiklananSatir, type TabloMetraji } from "@/lib/cizim/tablo-metraji";
 import type { CizimOzeti, KatmanOzeti } from "@/lib/cizim/tipler";
 import { cn } from "@/lib/utils";
 
@@ -153,7 +153,7 @@ export function CizimMetraj({ onOnayla, ilkDosyalar }: { onOnayla: (l: MetrajGir
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-semibold break-all">{d.ad}</span>
-                          <Badge variant="secondary">{TUR_ADI[cizimTuruTahmini(d.ad)]}</Badge>
+                          <Badge variant="secondary">{TUR_ADI[d.ozet ? cizimTuruBul(d.ozet) : cizimTuruTahmini(d.ad)]}</Badge>
                         </div>
                         <div className="text-xs text-muted-foreground">
                           {mb(d.boyut)} ·{" "}
@@ -265,10 +265,9 @@ function katBloklari(satirlar: ProjeSatiri[], miktar: (s: ProjeSatiri) => number
     const anahtar = tanindi ? `k${sira}` : `y${s.yer}`;
     let k = katlar.find((x) => x.anahtar === anahtar);
     if (!k) {
-      k = { anahtar, ad: (tanindi && !s.olculdu && katEtiketi(sira)) || s.yer, sira, satirlar: [] };
+      k = { anahtar, ad: (tanindi && katEtiketi(sira)) || s.yer, sira, satirlar: [] };
       katlar.push(k);
     }
-    if (s.olculdu) k.ad = s.yer;
     k.satirlar.push(s);
   }
   const toplam = (k: KatKutusu) => k.satirlar.reduce((t, s) => t + miktar(s), 0);
@@ -312,6 +311,24 @@ function cevaplariBirlestir(ilk: ProjeMetrajiCevabi, ek: ProjeMetrajiCevabi, ist
   };
 }
 
+/**
+ * Analiz kaydı (hata ayıklama): bir proje metrajı çalıştırmasında AI'ya giden her istek, sunucunun
+ * döndürdüğü iz (adım adım talimat, çizim metinleri, denemeler, ham cevap, elenen kalemler) ve
+ * kodla yazıldığı için ayıklanan AI satırları. Kullanıcı yanlış bir sonucu bu dosyayla paylaşır.
+ */
+type IstekKaydi = {
+  tur: "ilk" | "otomatik-tekrar" | "eksikleri-tamamla";
+  baslangic: string;
+  sureMs: number;
+  istenenGruplar: string[] | "hepsi";
+  sonuc: "tamam" | "hata";
+  hata?: string;
+  eksikParcalar?: string[];
+  kalemler?: AiProjeKalemi[];
+  iz?: unknown;
+};
+type AnalizKaydi = { baslangic: string; paket: unknown; olculen?: OlculenBilgisi; istekler: IstekKaydi[]; ayiklanan: AyiklananSatir[] };
+
 function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosyasi[]; bekleniyor: boolean; onOnayla: (l: MetrajGirisi[]) => void }) {
   const { fiyatlar } = useDurum();
   const [not, setNot] = React.useState("");
@@ -321,6 +338,8 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
   const [cevap, setCevap] = React.useState<ProjeMetrajiCevabi | null>(null);
   const [satirlar, setSatirlar] = React.useState<ProjeSatiri[]>([]);
   const [otomatikTekrar, setOtomatikTekrar] = React.useState<string[] | null>(null);
+  const kayit = React.useRef<AnalizKaydi | null>(null);
+  const [kayitVar, setKayitVar] = React.useState(false);
   const iptal = React.useRef<AbortController | null>(null);
 
   // Statik çizimden kodla ölçülmüş betonarme (birden fazla statik çizim varsa ilki) ve geoteknik
@@ -351,15 +370,31 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
       : undefined;
     let c: ProjeMetrajiCevabi | null = null;
     let aiHatasi: string | null = null;
+    const paket = projeAiPaketi(cizimler.map((x) => ({ ozet: x.ozet!, ayar: x.ayar })));
+    // Yeni çalıştırmada kayıt sıfırlanır; "Eksikleri tamamla" aynı kayda eklenir
+    if (!eksik || !kayit.current) kayit.current = { baslangic: new Date().toISOString(), paket, olculen, istekler: [], ayiklanan: [] };
+    const k = kayit.current;
+    setKayitVar(true);
+    const iste = async (tur: IstekKaydi["tur"], gruplar?: string[]) => {
+      const t0 = Date.now();
+      const ortak = { tur, baslangic: new Date(t0).toISOString(), istenenGruplar: gruplar ?? ("hepsi" as const) };
+      try {
+        const r = await projeMetrajiIste(paket, not, ctrl.signal, gruplar, olculen);
+        k.istekler.push({ ...ortak, sureMs: Date.now() - t0, sonuc: "tamam", eksikParcalar: r.eksikParcalar, kalemler: r.kalemler, iz: r.iz });
+        return r;
+      } catch (e) {
+        if (!ctrl.signal.aborted) k.istekler.push({ ...ortak, sureMs: Date.now() - t0, sonuc: "hata", hata: e instanceof Error ? e.message : String(e), iz: e instanceof CizimHatasi ? e.iz : undefined });
+        throw e;
+      }
+    };
     try {
-      const paket = projeAiPaketi(cizimler.map((x) => ({ ozet: x.ozet!, ayar: x.ayar })));
-      c = await projeMetrajiIste(paket, not, ctrl.signal, eksik, olculen);
+      c = await iste(eksik ? "eksikleri-tamamla" : "ilk", eksik);
       // Google'ın geçici hatasıyla (503 yoğunluk, 500 iç hata) alınamayan gruplar bir kez kendiliğinden yeniden istenir
       const tekrar = c.geciciEksik ?? [];
       if (tekrar.length) {
         setOtomatikTekrar(tekrar);
         try {
-          c = cevaplariBirlestir(c, await projeMetrajiIste(paket, not, ctrl.signal, tekrar, olculen), tekrar);
+          c = cevaplariBirlestir(c, await iste("otomatik-tekrar", tekrar), tekrar);
         } catch (e) {
           if (ctrl.signal.aborted) throw e;
         }
@@ -381,7 +416,9 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
           ozet: [cevap.ozet, c.ozet].filter(Boolean).join(" "),
           eksikParcalar: c.eksikParcalar,
         });
-        setSatirlar((s) => [...s, ...yeni(aiCakismalariniAyikla(c.kalemler, kodla.kalemler))]);
+        const { kalan, ayiklanan } = aiCakismalari(c.kalemler, kodla.kalemler);
+        k.ayiklanan.push(...ayiklanan);
+        setSatirlar((s) => [...s, ...yeni(kalan)]);
         return;
       }
       if (!c && !kodlaVar) { setHata(aiHatasi); return; }
@@ -392,7 +429,9 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
         uyarilar: [...kodla.uyarilar, ...ai.uyarilar],
         ozet: [kodla.ozet, ai.ozet].filter(Boolean).join(" "),
       });
-      setSatirlar([...yeni(kodla.kalemler), ...yeni(aiCakismalariniAyikla(ai.kalemler, kodla.kalemler))]);
+      const { kalan, ayiklanan } = aiCakismalari(ai.kalemler, kodla.kalemler);
+      k.ayiklanan.push(...ayiklanan);
+      setSatirlar([...yeni(kodla.kalemler), ...yeni(kalan)]);
       if (aiHatasi) setHata(`Çizimden kodla ölçülen kalemler listelendi; AI'nın çıkaracağı diğer kalemler alınamadı: ${aiHatasi}`);
     } finally {
       if (iptal.current === ctrl) { setDurum("bos"); setOtomatikTekrar(null); }
@@ -424,9 +463,72 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
     dosyaIndir("proje-metraji.csv", csvOlustur(satir));
   };
 
+  /** Analiz kaydını JSON olarak indirir: her kalemin kaynağı ve formülü, AI'ya giden ve dönen her şey. */
+  const kayitIndir = () => {
+    const k = kayit.current;
+    const izVar = k?.istekler.some((x) => x.iz) ?? false;
+    const veri = {
+      aciklama: "ŞantiyeRadar proje metrajı analiz kaydı: her kalemin kaynağı (kod/AI) ve ölçü satırları (adet × en × boy × yükseklik), kodun çizimden okuduğu ham ölçümler, AI'ya giden talimatlar ve çizim metinleri, AI'nın ham cevabı, alınmayan kalemler ve nedenleri.",
+      surum: 1,
+      olusturma: new Date().toISOString(),
+      analizBaslangici: k?.baslangic ?? null,
+      model: cevap?.model || null,
+      kullaniciNotu: not,
+      cizimler: cizimler.map((c) => ({
+        dosya: c.ad,
+        boyutBayt: c.boyut,
+        tur: c.ozet ? cizimTuruBul(c.ozet) : cizimTuruTahmini(c.ad),
+        birim: c.ayar.birim,
+        okumaSuresiMs: c.ozet?.sureMs,
+        varlikSayisi: c.ozet?.varlikSayisi,
+        katmanSayisi: c.ozet?.katmanlar.length,
+        yaziSayisi: c.ozet?.metinler.length,
+        notlar: c.ozet?.notlar ?? [],
+        betonarme: c.ozet?.betonarme ?? null,
+        tabloMetraji: c.ozet?.tabloMetraji ?? null,
+        mahal: c.ozet?.mahal ?? null,
+      })),
+      kodlaOlculen: { kalemler: kodla.kalemler, uyarilar: kodla.uyarilar, ozet: kodla.ozet, aiyaBildirilen: k?.olculen ?? null },
+      ai: {
+        // Sunucunun izinde çizim metinleri zaten var; yoksa (istek sunucuya ulaşmadıysa) gönderilen paket eklenir
+        gonderilenPaket: izVar ? undefined : k?.paket,
+        istekler: k?.istekler ?? [],
+        kodlaCakistigiIcinAyiklananSatirlar: k?.ayiklanan ?? [],
+      },
+      sonuc: {
+        katlar: cevap?.katlar ?? [],
+        uyarilar: cevap?.uyarilar ?? [],
+        ozet: cevap?.ozet ?? "",
+        eksikGruplar: cevap?.eksikParcalar ?? [],
+        secilenKalemTutariKurus: ozet.toplamKurus,
+        satirlar: siraliSatirlar.map((s) => {
+          const g = girisBul(s);
+          return {
+            kalem: girisAdi(g), kalemId: s.kalemId, yer: s.yer, katSira: siraBul(s),
+            kaynak: s.olculdu ? "kod" : "ai", kaynakAciklamasi: s.kaynak, guven: s.guven, secili: s.secili,
+            miktar: girisMiktari(g), birim: girisBirimi(g), gerekce: s.gerekce,
+            olculer: g.olculer.map((o) => ({ aciklama: o.aciklama, adet: o.adet, en: o.en, boy: o.boy, yukseklik: o.yukseklik, miktar: olcuMiktari(o) })),
+          };
+        }),
+      },
+    };
+    const zaman = new Date().toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-");
+    dosyaIndir(`metraj-analiz-kaydi-${zaman}.json`, JSON.stringify(veri, null, 1), "application/json;charset=utf-8");
+  };
+
+  const kayitDugmesi = (
+    <div className="flex flex-col gap-1 rounded-lg border border-dashed p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+      <p className="text-xs text-muted-foreground">
+        Yanlış çıkan bir kalem mi var? Analiz kaydı her kalemin nereden geldiğini (kod mu AI mı), hangi ölçü satırlarıyla hesaplandığını, AI&apos;ya ne gönderildiğini ve ne döndüğünü içerir. Dosyayı destekle paylaşın; proje bilgilerini içerir.
+      </p>
+      <Button variant="outline" onClick={() => kayitIndir()} className="shrink-0"><Bug />Analiz kaydını indir</Button>
+    </div>
+  );
+
   const yuvarla = (n: number) => fmtSayi(Math.round(n * 100) / 100);
   const katSatirlari = (k: KatKutusu) =>
-    k.satirlar.map((s) => <ProjeKalemSatiri key={s.id} s={s} baslik={k.ad} giris={girisBul(s)} onSecim={(v) => secimDegis(s.id, v)} />);
+    // Kodla ölçülen satır kendi yer adıyla görünür ("Kuyu temel / kuyu perde"), AI satırı katın adıyla
+    k.satirlar.map((s) => <ProjeKalemSatiri key={s.id} s={s} baslik={s.olculdu ? s.yer : k.ad} giris={girisBul(s)} onSecim={(v) => secimDegis(s.id, v)} />);
   const kalemBolumu = (b: KalemBolumu) => {
     const g = girisBul(b.satirlar[0]);
     const birim = girisBirimi(g);
@@ -435,7 +537,7 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
     return (
       <section key={b.anahtar} className="overflow-hidden rounded-lg border">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-b bg-muted/50 px-3 py-2">
-          <h4 className="text-sm font-semibold">{girisAdi(g)}</h4>
+          <h4 className="text-sm font-semibold">{girisAdi(g)}{b.satirlar[0].ozelAd && b.kalemId !== SERBEST_KALEM ? `: ${b.satirlar[0].ozelAd}` : ""}</h4>
           <span className="text-sm font-semibold tabular">
             {yuvarla(toplam)} {birim}
             {yerSayisi > 1 && <span className="font-normal text-muted-foreground"> · {yerSayisi} kat, temelden yukarı</span>}
@@ -478,7 +580,7 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
       <CardHeader>
         <CardTitle className="flex items-center gap-2"><Sparkles className="size-5 text-accent" />Proje metrajı</CardTitle>
         <CardDescription>
-          {cizimler.length} çizim birlikte incelenir: {cizimler.map((c) => TUR_ADI[cizimTuruTahmini(c.ad)]).join(" + ")}
+          {cizimler.length} çizim birlikte incelenir: {cizimler.map((c) => TUR_ADI[c.ozet ? cizimTuruBul(c.ozet) : cizimTuruTahmini(c.ad)]).join(" + ")}
           {betonarme && <> · Betonarme statik çizimden kodla ölçüldü ({betonarme.katlar.length} kat{betonarme.ham.radye ? " + radye" : ""})</>}
           {kodla.geoOzet && <> · Kuyu temel geoteknikteki metraj özetinden okundu</>}
           {mahal && <> · Parke, zemin seramiği ve tavan boyası mimarideki oda damgalarından toplandı ({mahal.mahaller.length} oda)</>}
@@ -515,6 +617,7 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" /><span>{hata}</span>
           </div>
         )}
+        {hata && !cevap && kayitVar && durum !== "calisiyor" && kayitDugmesi}
 
         {cevap && (
           <>
@@ -550,6 +653,7 @@ function ProjeMetraji({ cizimler, bekleniyor, onOnayla }: { cizimler: CizimDosya
                   <Button size="lg" onClick={() => onOnayla(girisler.map((g) => ({ ...g, id: `${g.id}-${Date.now().toString(36)}` })))} disabled={!girisler.length}><CheckCircle2 />Onayla ve metraj listesine ekle</Button>
                   <Button size="lg" variant="outline" onClick={excelAl} disabled={!girisler.length}><Download />Excel olarak al</Button>
                 </div>
+                {kayitDugmesi}
                 <p className="text-xs text-muted-foreground">
                   {kodlu && `Betonarme kalemleri (beton, kalıp, grobeton) statik çizimden KODLA ölçüldü; yapay zeka bu sayıları üretmedi${cevap.model ? ", yalnızca kontrol etti" : ""}. `}
                   {cevap.model ? `Diğer kalemlerin ölçü satırlarını ${cevap.model} çizimdeki yazı ve ölçülerden önerdi; miktarlar bu satırların çarpımıdır. ` : ""}

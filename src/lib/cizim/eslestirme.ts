@@ -237,6 +237,18 @@ export function cizimTuruTahmini(ad: string): CizimTuru {
 }
 
 /**
+ * Çizimin türü önce İÇERİKTEN bulunur (kodla ölçülen kalıp planları → statik, geoteknik paftası
+ * işaretleri → geoteknik, oda damgaları → mimari); içerik bir şey söylemezse dosya adından.
+ * Dosya adı "1513-9 KUYU.dwg" gibi olduğunda da doğru çizim doğru AI adımına gider.
+ */
+export function cizimTuruBul(ozet: CizimOzeti): CizimTuru {
+  if (ozet.betonarme?.kalemler.length) return "statik";
+  if (ozet.tabloMetraji?.geoteknik) return "geoteknik";
+  if (ozet.mahal?.mahaller.length) return "mimari";
+  return cizimTuruTahmini(ozet.dosyaAdi);
+}
+
+/**
  * Proje metrajı için AI'ya gidecek paket: her çizimin katman özeti ve seçilmiş yazıları,
  * metre cinsinden konumlarıyla ("x;y;katman;metin"). Çizim dosyası gönderilmez.
  */
@@ -257,7 +269,7 @@ export function projeAiPaketi(cizimler: { ozet: CizimOzeti; ayar: CizimAyari }[]
       .join("\n");
     return {
       dosya: ozet.dosyaAdi,
-      tur: cizimTuruTahmini(ozet.dosyaAdi),
+      tur: cizimTuruBul(ozet),
       birim: ayar.birim,
       boyutM: temel.cizimBoyutuM,
       katmanlar: temel.katmanlar.slice(0, 70),
