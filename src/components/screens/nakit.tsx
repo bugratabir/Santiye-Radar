@@ -110,7 +110,7 @@ export function NakitEkrani() {
             </thead>
             <tbody className="divide-y">
               {ozet.map((o) => (
-                <tr key={o.ay} onClick={() => setSecAy(o.ay)} className={cn("cursor-pointer hover:bg-muted/60", o.ay === ay && "bg-primary/8 font-semibold")}>
+                <tr key={o.ay} onClick={() => setSecAy(o.ay)} className={cn("cursor-pointer hover:bg-muted/60", o.ay === ay && "bg-turuncu-yuzey font-semibold")}>
                   <td className="py-2.5 pr-2">{ayAdi(o.ay)}</td>
                   <td className="py-2.5 pr-2 text-right tabular">{kisaTL(o.giris.kesin + o.giris.gerceklesti)}</td>
                   <td className="py-2.5 pr-2 text-right tabular text-muted-foreground">{kisaTL(o.giris.tahmin)}</td>
@@ -152,7 +152,7 @@ function KalemListesi({ kalemler, bugun, onDuzenle, santiyeAdi }: { kalemler: Na
       <CardContent className="space-y-3">
         <div className="flex gap-1 rounded-xl bg-secondary p-1 sm:w-fit" role="radiogroup" aria-label="Yön">
           {([["", "Hepsi"], ["cikis", "Çıkışlar"], ["giris", "Girişler"]] as const).map(([v, ad]) => (
-            <button key={v} role="radio" aria-checked={yon === v} onClick={() => setYon(v)} className={cn("h-10 flex-1 rounded-lg px-3 text-sm font-semibold text-muted-foreground sm:flex-none", yon === v && "bg-card text-foreground shadow-sm")}>{ad}</button>
+            <button key={v} role="radio" aria-checked={yon === v} onClick={() => setYon(v)} className={cn("h-10 flex-1 rounded-lg px-3 text-sm font-semibold text-muted-foreground sm:flex-none", yon === v && "bg-accent text-accent-foreground")}>{ad}</button>
           ))}
         </div>
         {!l.length && <p className="py-6 text-center text-sm text-muted-foreground">Bu ay için kalem yok.</p>}
@@ -217,7 +217,7 @@ function DuzenlePenceresi({ kalem, kapat }: { kalem: NakitKalemi; kapat: () => v
             <Label>Durum</Label>
             <div className="grid grid-cols-3 gap-1 rounded-xl bg-secondary p-1">
               {(["tahmin", "kesin", "gerceklesti"] as NakitDurum[]).map((d) => (
-                <button key={d} onClick={() => setDurum(d)} aria-pressed={durum === d} className={cn("h-11 rounded-lg text-sm font-semibold text-muted-foreground", durum === d && "bg-card text-foreground shadow-sm")}>{DURUM_ADI_NAKIT[d]}</button>
+                <button key={d} onClick={() => setDurum(d)} aria-pressed={durum === d} className={cn("h-11 rounded-lg text-sm font-semibold text-muted-foreground", durum === d && "bg-accent text-accent-foreground")}>{DURUM_ADI_NAKIT[d]}</button>
               ))}
             </div>
           </div>
@@ -274,7 +274,7 @@ function YeniKalemPenceresi({ acik, kapat, bugun, varsayilanSantiye }: { acik: b
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary p-1 sm:col-span-2">
             {(["cikis", "giris"] as NakitYon[]).map((v) => (
-              <button key={v} onClick={() => setYon(v)} aria-pressed={yon === v} className={cn("h-11 rounded-lg text-sm font-semibold text-muted-foreground", yon === v && "bg-card text-foreground shadow-sm")}>{v === "cikis" ? "Ödeme (çıkış)" : "Tahsilat (giriş)"}</button>
+              <button key={v} onClick={() => setYon(v)} aria-pressed={yon === v} className={cn("h-11 rounded-lg text-sm font-semibold text-muted-foreground", yon === v && "bg-accent text-accent-foreground")}>{v === "cikis" ? "Ödeme (çıkış)" : "Tahsilat (giriş)"}</button>
             ))}
           </div>
           <div className="space-y-2 sm:col-span-2"><Label htmlFor="yk-a">Açıklama</Label><Input id="yk-a" value={ad} onChange={(e) => setAd(e.target.value)} placeholder="Ör. Vinç kirası" /></div>

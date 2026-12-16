@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend, Cell, Line, LineChart } from "recharts";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend, Cell, Area, AreaChart } from "recharts";
 import { ArrowRight, Building2, Wallet, CalendarRange, HardHat, BarChart3, TrendingUp, ChevronDown, Camera, FolderOpen, Landmark, ListChecks, ShieldCheck, Sparkles, Tractor, Users } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,8 +10,8 @@ import { AppLink, useBugun, useDurum } from "@/lib/uygulama";
 import { santiyeIlerlemesi } from "@/lib/is-programi";
 import { nakitTahmini } from "@/lib/tahmin";
 import { fmtMilyon, fmtTL } from "@/lib/hesap";
-import { AI_UYARILARI, AYLIK_HARCAMA, GELECEK_AY, SANTIYELER, TAHMIN_AYLARI, goreliGun, kullaniciBul, santiyeBul } from "@/lib/ornek-veri";
-import { DurumRozeti, HAVA_IKON, OrnekVeriNotu, SANTIYE_RENK, SeviyeIkonu } from "./ortak";
+import { AI_UYARILARI, AYLIK_HARCAMA, GELECEK_AY, TAHMIN_AYLARI, goreliGun, kullaniciBul, santiyeBul } from "@/lib/ornek-veri";
+import { DurumRozeti, HAVA_IKON, OrnekVeriNotu, santiyeRengi, SeviyeIkonu } from "./ortak";
 import { SantiyeMSeridi, useEksikGun } from "./santiye-m";
 import { useGorevOzeti } from "./gorevler";
 import { useIsgOzeti } from "./isg";
@@ -30,7 +30,7 @@ const kasimToplam = (() => {
 export function PanelEkrani() {
   const { fiyatlar, raporlar, santiyeler, programlar } = useDurum();
   const bugun = useBugun();
-  const t = React.useMemo(() => nakitTahmini(fiyatlar), [fiyatlar]);
+  const t = React.useMemo(() => nakitTahmini(fiyatlar, santiyeler), [fiyatlar, santiyeler]);
   const ocak = t.toplam[0];
   const fark = ((ocak - kasimToplam) / kasimToplam) * 100;
   const projeDurumlari = santiyeler.map((s) => ({ s, d: santiyeIlerlemesi(s, programlar, bugun) }));
@@ -87,14 +87,14 @@ export function PanelEkrani() {
                   <BarChart data={harcamaTrend} margin={{ left: -12, right: 8, top: 12 }}>
                     <defs>
                       <linearGradient id="harcamaSoft" gradientUnits="objectBoundingBox" x1="0%" y1="0%" x2="0%" y2="100%">
-                        <stop offset="0%" stopColor="#FFC696" />
-                        <stop offset="55%" stopColor="#FFD0AC" />
-                        <stop offset="100%" stopColor="#FFE1CB" />
+                        <stop offset="0%" stopColor="var(--chart-bar-top)" />
+                        <stop offset="55%" stopColor="var(--chart-bar-mid)" />
+                        <stop offset="100%" stopColor="var(--chart-bar-bottom)" />
                       </linearGradient>
                       <linearGradient id="harcamaSon" gradientUnits="objectBoundingBox" x1="0%" y1="0%" x2="0%" y2="100%">
-                        <stop offset="0%" stopColor="#FF8B32" />
-                        <stop offset="55%" stopColor="#FF9F54" />
-                        <stop offset="100%" stopColor="#FFB476" />
+                        <stop offset="0%" stopColor="var(--chart-last-top)" />
+                        <stop offset="55%" stopColor="var(--chart-last-mid)" />
+                        <stop offset="100%" stopColor="var(--chart-last-bottom)" />
                       </linearGradient>
                     </defs>
                     <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" />
@@ -106,13 +106,14 @@ export function PanelEkrani() {
                     </Bar>
                   </BarChart>
                 ) : (
-                  <LineChart data={harcamaTrend} margin={{ left: -12, right: 12, top: 12 }}>
+                  <AreaChart data={harcamaTrend} margin={{ left: -12, right: 12, top: 12 }}>
+                    <defs><linearGradient id="harcamaAlan" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stopColor="var(--chart-area)" stopOpacity={0.24} /><stop offset="100%" stopColor="var(--chart-area)" stopOpacity={0.035} /></linearGradient></defs>
                     <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" />
                     <XAxis dataKey="ay" tickLine={false} axisLine={false} fontSize={12} tick={{ fill: "var(--muted-foreground)" }} />
                     <YAxis tickLine={false} axisLine={false} fontSize={12} tick={{ fill: "var(--muted-foreground)" }} tickFormatter={(v: number) => v + " Mn"} />
                     <Tooltip formatter={(v) => fmtMilyon(Number(v) * 1e6)} contentStyle={{ borderRadius: 12, border: "1px solid var(--border)", background: "var(--card)" }} />
-                    <Line type="monotone" dataKey="toplam" name="Harcama" stroke="var(--chart-1)" strokeWidth={3} dot={{ r: 4, fill: "var(--card)" }} isAnimationActive={false} />
-                  </LineChart>
+                    <Area type="monotone" dataKey="toplam" name="Harcama" fill="url(#harcamaAlan)" baseValue={0} stroke="var(--chart-1)" strokeWidth={3} dot={{ r: 4, fill: "var(--card)" }} isAnimationActive={false} />
+                  </AreaChart>
                 )}
               </ResponsiveContainer>
             </div>
@@ -153,9 +154,9 @@ export function PanelEkrani() {
                   <CartesianGrid vertical={false} stroke="var(--border)" />
                   <XAxis dataKey="ay" tickLine={false} axisLine={false} fontSize={13} />
                   <YAxis tickLine={false} axisLine={false} fontSize={12} tickFormatter={(v: number) => `${(v / 1e6).toFixed(0)} Mn`} />
-                  <Tooltip formatter={(v, n) => [fmtTL(Number(v)), santiyeBul(String(n))?.ad ?? String(n)]} contentStyle={{ borderRadius: 10, border: "1px solid var(--border)", background: "var(--card)" }} cursor={{ fill: "var(--muted)" }} />
-                  {SANTIYELER.map((s, i) => (
-                    <Bar isAnimationActive={false} key={s.id} dataKey={s.id} stackId="a" fill={SANTIYE_RENK[s.id]} radius={i === SANTIYELER.length - 1 ? [6, 6, 0, 0] : 0} maxBarSize={72} />
+                  <Tooltip formatter={(v, n) => [fmtTL(Number(v)), santiyeler.find((s) => s.id === String(n))?.ad ?? String(n)]} contentStyle={{ borderRadius: 10, border: "1px solid var(--border)", background: "var(--card)" }} cursor={{ fill: "var(--muted)" }} />
+                  {t.santiyeler.map(({ santiye: s }, i) => (
+                    <Bar isAnimationActive={false} key={s.id} dataKey={s.id} stackId="a" fill={santiyeRengi(s.id)} radius={i === t.santiyeler.length - 1 ? [6, 6, 0, 0] : 0} maxBarSize={72} />
                   ))}
                 </BarChart>
               </ResponsiveContainer>
@@ -173,7 +174,7 @@ export function PanelEkrani() {
                   {t.santiyeler.map(({ santiye, aylar }) => (
                     <tr key={santiye.id} className="border-t">
                       <th scope="row" className="py-2.5 font-medium">
-                        <span className="flex items-center gap-2"><span aria-hidden className="size-2.5 shrink-0 rounded-sm" style={{ background: SANTIYE_RENK[santiye.id] }} />{santiye.ad}</span>
+                        <span className="flex items-center gap-2"><span aria-hidden className="size-2.5 shrink-0 rounded-sm" style={{ background: santiyeRengi(santiye.id) }} />{santiye.ad}</span>
                       </th>
                       {aylar.map((tutar, i) => <td key={i} className={i === 0 ? "py-2.5 pl-3 text-right font-semibold tabular whitespace-nowrap" : "py-2.5 pl-3 text-right text-muted-foreground tabular whitespace-nowrap"}>{fmtMilyon(tutar)}</td>)}
                     </tr>

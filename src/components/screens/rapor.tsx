@@ -196,7 +196,7 @@ export function RaporEkrani() {
         )}
 
         {/* Şantiye-M: şef sahadan çıkmadan Bakanlık defterine de girsin */}
-        <div className="mt-6 rounded-xl border-2 border-primary bg-accent p-4 text-left">
+        <div className="mt-6 rounded-xl border border-turuncu-cizgi bg-turuncu-yuzey p-4 text-left">
           <div className="flex items-start gap-3">
             <Landmark className="size-6 shrink-0 text-primary" />
             <div className="min-w-0">
@@ -242,7 +242,7 @@ export function RaporEkrani() {
       {/* Şef için 3 ana iş */}
       {rol === "sef" && (
         <div className="mb-5 grid grid-cols-3 gap-2">
-          <a href="#rapor-formu" className="flex flex-col items-center gap-1.5 rounded-xl bg-primary p-3 text-center text-sm font-semibold text-primary-foreground"><SquarePen className="size-6" />Rapor gir</a>
+          <a href="#rapor-formu" className="flex flex-col items-center gap-1.5 rounded-xl bg-accent p-3 text-center text-sm font-semibold text-accent-foreground"><SquarePen className="size-6" />Rapor gir</a>
           <button type="button" onClick={() => dosyaRef.current?.click()} className="flex flex-col items-center gap-1.5 rounded-xl border bg-card p-3 text-center text-sm font-semibold"><Camera className="size-6 text-primary" />Fotoğraf yükle</button>
           <AppLink to="plan" className="flex flex-col items-center gap-1.5 rounded-xl border bg-card p-3 text-center text-sm font-semibold"><Plus className="size-6 text-primary" />Gelecek ay hedefi</AppLink>
         </div>
@@ -262,7 +262,7 @@ export function RaporEkrani() {
             <button
               type="button"
               onClick={sesliGiris}
-              className={cn("grid size-16 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-md transition-transform active:scale-95", ses === "dinliyor" && "animate-pulse ring-8 ring-primary/25")}
+              className={cn("grid size-16 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground shadow-sm transition-transform active:scale-95", ses === "dinliyor" && "animate-pulse ring-8 ring-primary/25")}
               aria-label="Sesli not al"
             >
               {ses === "yaziyor" ? <Loader2 className="size-7 animate-spin" /> : <Mic className="size-7" />}

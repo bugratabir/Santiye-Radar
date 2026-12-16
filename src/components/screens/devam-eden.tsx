@@ -107,7 +107,7 @@ export function DevamEdenEkrani() {
       <div className="mb-4">
         <div className="mb-2 flex flex-wrap gap-1.5">
           {ADIMLAR.map((a, i) => (
-            <button key={a} onClick={() => setAdim(i)} className={cn("rounded-full px-3 py-1.5 text-xs font-semibold", i === adim ? "bg-primary text-primary-foreground" : i < adim ? "bg-accent text-accent-foreground" : "bg-secondary text-muted-foreground")}>{i + 1}. {a}</button>
+            <button key={a} onClick={() => setAdim(i)} className={cn("rounded-full px-3 py-1.5 text-xs font-semibold", i === adim ? "bg-accent text-accent-foreground ring-1 ring-turuncu-cizgi" : i < adim ? "bg-success-surface text-success" : "bg-secondary text-muted-foreground")}>{i + 1}. {a}</button>
           ))}
         </div>
         <Progress value={((adim + 1) / ADIMLAR.length) * 100} />

@@ -1,11 +1,11 @@
 import { planHesapla, type BirimFiyat } from "./hesap";
-import { PLANLAR, SANTIYELER, SONRAKI_AY_CARPANI, TAHMIN_AYLARI } from "./ornek-veri";
+import { PLANLAR, SANTIYELER, SONRAKI_AY_CARPANI, TAHMIN_AYLARI, type Santiye } from "./ornek-veri";
 
 /** Şantiye bazlı 3 aylık nakit ihtiyacı (TL). Ocak = plan, sonraki aylar = ölçek. */
-export function nakitTahmini(fiyatlar: BirimFiyat[]) {
-  const santiyeler = SANTIYELER.map((s) => {
+export function nakitTahmini(fiyatlar: BirimFiyat[], liste: Santiye[] = SANTIYELER) {
+  const santiyeler = liste.map((s) => {
     const ocak = planHesapla(PLANLAR[s.id] ?? [], fiyatlar).genelToplamKurus / 100;
-    const aylar = SONRAKI_AY_CARPANI[s.id].map((c) => Math.round(ocak * c));
+    const aylar = (SONRAKI_AY_CARPANI[s.id] ?? [1, 1, 1]).map((c) => Math.round(ocak * c));
     return { santiye: s, aylar };
   });
   const toplam = TAHMIN_AYLARI.map((_, i) => santiyeler.reduce((a, x) => a + x.aylar[i], 0));

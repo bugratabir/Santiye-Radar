@@ -78,7 +78,7 @@ export function SatislarEkrani() {
                   const oran = s ? Math.round((tahsilEdilen(s) / s.bedelKurus) * 100) : 0;
                   return (
                     <button key={no} onClick={() => (s ? setSecili(s) : setYeniDaire(no))}
-                      className={cn("rounded-xl border p-3 text-left hover:border-primary", s?.durum === "satildi" && "bg-success/8 border-success/40", s?.durum === "opsiyon" && "bg-warning/10 border-warning/40")}>
+                      className={cn("rounded-xl border p-3 text-left hover:border-primary", s?.durum === "satildi" && "bg-success-surface border-success/20", s?.durum === "opsiyon" && "bg-warning-surface border-warning/20")}>
                       <div className="flex items-center justify-between"><span className="font-semibold">D{no}</span>{s && <Badge variant={s.durum === "satildi" ? "success" : "warning"}>{s.durum === "satildi" ? "Satıldı" : "Opsiyon"}</Badge>}</div>
                       <div className="mt-1 truncate text-xs text-muted-foreground">{s ? s.alici : daireAdi(SANTIYE, no).split(" · ").slice(1).join(" · ")}</div>
                       {s && <Progress value={oran} className="mt-2 h-1.5" barClassName="bg-success" />}

@@ -161,7 +161,7 @@ function CekPenceresi({ cek, yon, kapat, varsayilanSantiye = "" }: { cek?: Cek; 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary p-1 sm:col-span-2">
             {(["cek", "senet"] as EvrakTuru[]).map((t) => (
-              <button key={t} onClick={() => d({ tur: t })} aria-pressed={f.tur === t} className={cn("h-11 rounded-lg text-sm font-semibold text-muted-foreground", f.tur === t && "bg-card text-foreground shadow-sm")}>{t === "cek" ? "Çek" : "Senet"}</button>
+              <button key={t} onClick={() => d({ tur: t })} aria-pressed={f.tur === t} className={cn("h-11 rounded-lg text-sm font-semibold text-muted-foreground", f.tur === t && "bg-accent text-accent-foreground")}>{t === "cek" ? "Çek" : "Senet"}</button>
             ))}
           </div>
           <div className="space-y-2 sm:col-span-2"><Label htmlFor="ck-k">{y === "verilen" ? "Kime (lehtar)" : "Kimden (keşideci)"}</Label><Input id="ck-k" value={f.karsiTaraf} onChange={(e) => d({ karsiTaraf: e.target.value })} placeholder={y === "verilen" ? "Ör. Marmara Hazır Beton" : "Ör. İşveren veya daire alıcısı"} /></div>

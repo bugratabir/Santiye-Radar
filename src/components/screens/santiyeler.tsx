@@ -58,7 +58,7 @@ export function SantiyelerEkrani() {
                 </div>
                 <div>
                   <div className="mb-1 flex justify-between text-sm"><span className="text-muted-foreground">İlerleme</span><span className="font-semibold">%{d.ilerleme}</span></div>
-                  <Progress value={d.ilerleme} barClassName="bg-success" />
+                  <Progress value={d.ilerleme} barClassName="bg-chart-1" />
                   <p className="mt-1 text-xs text-muted-foreground">
                     Harcanan ÷ {s.bedelTuru === "sozlesme" ? "sözleşme bedeli" : "keşif tutarı"} · harcama {kaynakMetni}
                     {s.paraBirimi !== "TRY" && s.kur ? ` · 1 ${PARA_BIRIMLERI[s.paraBirimi].simge} = ${fmtPara(s.kur)}` : ""}
@@ -114,7 +114,7 @@ function Secim<T extends string>({ deger, setDeger, secenekler, etiket }: { dege
     <div className={cn("grid gap-1 rounded-xl bg-card p-1", secenekler.length === 3 ? "grid-cols-3" : "grid-cols-2")} role="radiogroup" aria-label={etiket}>
       {secenekler.map((s) => (
         <button key={s.v} type="button" role="radio" aria-checked={deger === s.v} onClick={() => setDeger(s.v)}
-          className={cn("h-11 rounded-lg px-2 text-sm font-semibold text-muted-foreground", s.simge && "flex h-14 flex-col items-center justify-center gap-0.5 leading-none whitespace-nowrap", deger === s.v && "bg-celik text-celik-foreground shadow-sm")}>
+          className={cn("h-11 rounded-lg px-2 text-sm font-semibold text-muted-foreground", s.simge && "flex h-14 flex-col items-center justify-center gap-0.5 leading-none whitespace-nowrap", deger === s.v && "bg-celik-soft text-info-text")}>
           {s.simge && <span aria-hidden className="font-display text-lg leading-none">{s.simge}</span>}
           {s.ad}
         </button>
@@ -247,7 +247,7 @@ function SantiyeEklePenceresi({ acik, onKapat }: { acik: boolean; onKapat: () =>
               </div>
             )}
             {bedelTuru === "kesif" && (
-              <div className="rounded-lg border border-dashed border-primary/50 bg-card p-3">
+              <div className="rounded-lg border border-dashed border-turuncu-cizgi bg-card p-3">
                 <p className="text-sm">Keşif yapmadınız mı? Proje dosyasını yükleyin, AI birkaç dakikada metraj ve keşif çıkarsın.</p>
                 <Button type="button" variant="koyu" className="mt-2 w-full" onClick={() => { onKapat(); try { window.sessionStorage.setItem("sr-metraj-sekme", "ai"); } catch { /* yoksay */ } git("metraj"); }}><Sparkles />AI ile metraj / keşif hesapla</Button>
               </div>

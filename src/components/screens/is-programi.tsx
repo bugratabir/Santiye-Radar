@@ -64,7 +64,7 @@ export function IsProgramiEkrani() {
               const secili = a === ay;
               return (
                 <button key={a} onClick={() => setSecAy(a)} aria-pressed={secili}
-                  className={cn("rounded-xl border-2 p-3 text-left", secili ? "border-celik bg-celik text-celik-foreground" : "border-transparent bg-card")}>
+                  className={cn("rounded-xl border-2 p-3 text-left", secili ? "border-celik/25 bg-celik-soft text-info-text" : "border-transparent bg-card")}>
                   <div className="font-semibold">{ayAdi(a)}</div>
                   <div className={cn("mt-0.5 flex items-center gap-1 text-xs", secili ? "text-celik-foreground/85" : p ? "text-success" : "text-muted-foreground")}>
                     {p ? <><CheckCircle2 className="size-3.5" />{PROGRAM_TURU_ADLARI[p.tur]}</> : "Yüklenmedi"}
