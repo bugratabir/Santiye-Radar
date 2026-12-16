@@ -85,8 +85,18 @@ export function PanelEkrani() {
                 {grafikTuru === "sutun" ? (
                   <BarChart data={harcamaTrend} margin={{ left: -12, right: 8, top: 12 }}>
                     <defs>
-                      <linearGradient id="harcamaSoft" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#f7b47c" /><stop offset="100%" stopColor="#f7d9c3" /></linearGradient>
-                      <linearGradient id="harcamaSon" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#ed812f" /><stop offset="100%" stopColor="#f5b47d" /></linearGradient>
+                      <linearGradient id="harcamaSoft" gradientUnits="objectBoundingBox" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stopColor="#F9B989" />
+                        <stop offset="45%" stopColor="#FCD1B2" />
+                        <stop offset="80%" stopColor="#FDE8DA" />
+                        <stop offset="100%" stopColor="var(--card)" />
+                      </linearGradient>
+                      <linearGradient id="harcamaSon" gradientUnits="objectBoundingBox" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stopColor="#F58A3C" />
+                        <stop offset="45%" stopColor="#FFAD70" />
+                        <stop offset="80%" stopColor="#FDDCC4" />
+                        <stop offset="100%" stopColor="var(--card)" />
+                      </linearGradient>
                     </defs>
                     <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" />
                     <XAxis dataKey="ay" tickLine={false} axisLine={false} fontSize={12} tick={{ fill: "var(--muted-foreground)" }} />
