@@ -4,9 +4,10 @@
  * Aşama 1'de tıklanabilir yer tutucu ekranlardır; veriler örnektir.
  */
 import * as React from "react";
-import { EkranBasligi, GRUP_ADLARI, MODULLER } from "@/components/shell/app-shell";
+import { EkranBasligi, menuKategorileri } from "@/components/shell/app-shell";
+import { ChevronDown } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { AppLink, EKRAN_YETKI, useDurum } from "@/lib/uygulama";
+import { AppLink, useDurum } from "@/lib/uygulama";
 import { fmtMilyon, fmtTL } from "@/lib/hesap";
 import { SANTIYELER, santiyeBul } from "@/lib/ornek-veri";
 import { useDepo } from "@/lib/depo";
@@ -24,27 +25,31 @@ import { CevrimdisiKarti } from "@/components/cevrimdisi";
 // ---------------- Menü (mobil "daha fazla") ----------------
 export function MenuEkrani() {
   const { rol } = useDurum();
-  const ogeler = MODULLER.filter((o) => EKRAN_YETKI[o.ekran].includes(rol));
+  const kategoriler = menuKategorileri(rol);
   return (
     <>
-      <EkranBasligi baslik="Tüm modüller" />
-      {(Object.keys(GRUP_ADLARI) as (keyof typeof GRUP_ADLARI)[]).map((g) => {
-        const l = ogeler.filter((o) => o.grup === g);
-        if (!l.length) return null;
-        return (
-          <section key={g} className="mb-5">
-            <h2 className="mb-2 text-sm font-semibold text-muted-foreground">{GRUP_ADLARI[g]}</h2>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {l.map((o) => (
-                <AppLink key={o.ekran} to={o.ekran} className="flex h-24 flex-col items-start justify-between rounded-xl border bg-card p-3.5 font-semibold hover:border-primary">
-                  <o.ikon className="size-6 text-primary" />
-                  {o.ad}
+      <EkranBasligi baslik="Tüm modüller" aciklama="Kategoriye dokununca altındaki sayfalar açılır" />
+      <div className="space-y-2">
+        {kategoriler.map((k, i) => (
+          <details key={k.id} open={i === 0} className="group rounded-xl border bg-card">
+            <summary className="flex h-14 cursor-pointer list-none items-center gap-3 px-4 font-semibold [&::-webkit-details-marker]:hidden">
+              <k.ikon className="size-5 text-primary" />
+              <span className="flex-1">{k.ad}</span>
+              <span className="text-xs font-medium text-muted-foreground">{k.ogeler.length} sayfa</span>
+              <ChevronDown className="size-5 text-muted-foreground transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="grid grid-cols-1 gap-1 border-t p-2 sm:grid-cols-2">
+              {k.ogeler.map((o) => (
+                <AppLink key={o.ekran} to={o.ekran} className="flex h-12 items-center gap-3 rounded-lg px-3 text-[15px] font-medium hover:bg-muted">
+                  <o.ikon className="size-5 text-muted-foreground" />
+                  <span className="flex-1">{o.ad}</span>
+                  {o.yeni && <span className="rounded bg-primary/15 px-1.5 text-[10px] font-bold text-primary">YENİ</span>}
                 </AppLink>
               ))}
             </div>
-          </section>
-        );
-      })}
+          </details>
+        ))}
+      </div>
       <CevrimdisiKarti />
     </>
   );

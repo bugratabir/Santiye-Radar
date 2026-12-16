@@ -1,39 +1,19 @@
 "use client";
 import * as React from "react";
 import {
-  Bell, Boxes, FolderOpen, Share2, Tractor, ChartGantt, Handshake, Landmark, ListChecks, Menu as MenuIkon, Ruler, UserCheck, Building2, CalendarRange, ClipboardList, HardHat, LayoutDashboard, LogOut, Settings, ShieldAlert, ShieldCheck, ShoppingCart, SquarePen,
+  Bell, ChevronDown, Menu as MenuIkon, LogOut, ShieldAlert,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AppLink, EKRAN_YETKI, useDurum, useNav, type Ekran } from "@/lib/uygulama";
 import { BILDIRIMLER, DEMO_SEF_ID, ROL_ADLARI, SIRKET, kullaniciBul, santiyeBul, type Rol } from "@/lib/ornek-veri";
 import { Button } from "@/components/ui/button";
+import { MENU, TUM_OGELER, type MenuKategorisi, type MenuOgesi } from "./menu";
 import { CevrimdisiSeridi, CevrimdisiYonetici } from "@/components/cevrimdisi";
 
-type Oge = { ekran: Ekran; ad: string; kisa?: string; ikon: React.ComponentType<{ className?: string }>; grup: "ana" | "saha" | "finans" | "ayar" };
+type Oge = MenuOgesi;
 
-/** Tüm modüller. Rol bazlı görünürlük EKRAN_YETKI'den gelir. */
-export const MODULLER: Oge[] = [
-  { ekran: "panel", ad: "Ana Panel", kisa: "Panel", ikon: LayoutDashboard, grup: "ana" },
-  { ekran: "rapor", ad: "Rapor Gir", ikon: SquarePen, grup: "ana" },
-  { ekran: "plan", ad: "Gelecek Ay Planı", kisa: "Plan", ikon: CalendarRange, grup: "ana" },
-  { ekran: "metraj", ad: "Metraj", ikon: Ruler, grup: "ana" },
-  { ekran: "santiyeler", ad: "Şantiyeler", ikon: Building2, grup: "saha" },
-  { ekran: "isprogrami", ad: "İş Programı", kisa: "Program", ikon: ChartGantt, grup: "saha" },
-  { ekran: "raporlar", ad: "Saha Raporları", kisa: "Raporlar", ikon: ClipboardList, grup: "saha" },
-  { ekran: "gorevler", ad: "Görevler ve Eksikler", kisa: "Görevler", ikon: ListChecks, grup: "saha" },
-  { ekran: "puantaj", ad: "Puantaj", ikon: UserCheck, grup: "saha" },
-  { ekran: "stok", ad: "Malzeme ve Stok", kisa: "Stok", ikon: Boxes, grup: "saha" },
-  { ekran: "satinalma", ad: "Satın Alma", ikon: ShoppingCart, grup: "saha" },
-  { ekran: "isg", ad: "İSG ve Kalite", kisa: "İSG", ikon: ShieldCheck, grup: "saha" },
-  { ekran: "dokumanlar", ad: "Doküman Arşivi", kisa: "Dokümanlar", ikon: FolderOpen, grup: "saha" },
-  { ekran: "makineler", ad: "Makine ve Araçlar", kisa: "Makineler", ikon: Tractor, grup: "saha" },
-  { ekran: "hakedis", ad: "Hakediş ve Sözleşme", kisa: "Hakediş", ikon: Handshake, grup: "finans" },
-  { ekran: "kasa", ad: "Kasa ve Cari", kisa: "Kasa", ikon: Landmark, grup: "finans" },
-  { ekran: "ayarlar", ad: "Fiyatlar ve Ekip", kisa: "Ayarlar", ikon: Settings, grup: "ayar" },
-  { ekran: "portallar", ad: "İşveren Portalı", kisa: "Portal", ikon: Share2, grup: "ayar" },
-  { ekran: "bildirimler", ad: "Bildirimler", ikon: Bell, grup: "ayar" },
-];
-export const GRUP_ADLARI = { ana: "Öne çıkan", saha: "Saha", finans: "Finans", ayar: "Ayarlar" } as const;
+/** Geriye uyumluluk: düz modül listesi (menü yapısı ./menu.ts içinde) */
+export const MODULLER: Oge[] = TUM_OGELER;
 
 /** Mobil alt menü: en sık 4 iş + Menü */
 const ALT_MENU: Record<Rol, Ekran[]> = {
@@ -90,12 +70,12 @@ function Kullanici() {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { rol } = useDurum();
   const { ekran } = useNav();
-  const yan = MODULLER.filter((o) => EKRAN_YETKI[o.ekran].includes(rol) && !(rol === "patron" && o.ekran === "rapor"));
-  const alt: Oge[] = [...ALT_MENU[rol].map((e) => MODULLER.find((m) => m.ekran === e)!), { ekran: "menu", ad: "Menü", ikon: MenuIkon, grup: "ayar" }];
+  const alt: Oge[] = [...ALT_MENU[rol].map((e) => MODULLER.find((m) => m.ekran === e)!), { ekran: "menu", ad: "Menü", ikon: MenuIkon }];
   const okunmamis = BILDIRIMLER.filter((b) => !b.okundu && b.rol.includes(rol)).length;
   const yetkili = EKRAN_YETKI[ekran]?.includes(rol) ?? true;
 
   return (
+    <AcikKategoriSaglayici>
     <div className="min-h-dvh lg:grid lg:grid-cols-[264px_minmax(0,1fr)]">
       <CevrimdisiYonetici />
       {/* Kenar menüsü (masaüstü) */}
@@ -107,31 +87,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="text-xs text-muted-foreground">{SIRKET.kisaAd}</div>
           </div>
         </div>
-        <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-3">
-          {(Object.keys(GRUP_ADLARI) as (keyof typeof GRUP_ADLARI)[]).map((g) => {
-            const ogeler = yan.filter((o) => o.grup === g);
-            if (!ogeler.length) return null;
-            return (
-              <React.Fragment key={g}>
-                <div className="px-3 pt-4 pb-1 text-xs font-semibold text-muted-foreground">{GRUP_ADLARI[g]}</div>
-                {ogeler.map((o) => (
-                  <AppLink
-                    key={o.ekran}
-                    to={o.ekran}
-                    className={cn(
-                      "flex h-11 items-center gap-3 rounded-lg border-2 border-transparent px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-                      ekran === o.ekran && SECILI
-                    )}
-                  >
-                    <o.ikon className="size-5" />
-                    {o.ad}
-                    {o.ekran === "bildirimler" && okunmamis > 0 && <span className={cn("ml-auto rounded-full px-2 text-xs", ekran === o.ekran ? "bg-white text-primary" : "bg-primary text-primary-foreground")}>{okunmamis}</span>}
-                    {o.ekran === "metraj" && <span className={cn("ml-auto rounded px-1.5 text-[10px] font-bold", ekran === o.ekran ? "bg-white text-primary" : "bg-primary/20 text-[#fdba74]")}>YENİ</span>}
-                  </AppLink>
-                ))}
-              </React.Fragment>
-            );
-          })}
+        <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-3 pt-3">
+          {menuKategorileri(rol).map((k) => (
+            <KenarKategori key={k.id} kategori={k} ekran={ekran} okunmamis={okunmamis} />
+          ))}
         </nav>
         <div className="space-y-3 border-t p-4">
           <div className="text-xs font-medium text-muted-foreground">Prototip: rol değiştir</div>
@@ -190,6 +149,80 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </nav>
       </div>
+    </div>
+    </AcikKategoriSaglayici>
+  );
+}
+
+/** Rolün görebildiği kategoriler ve öğeler (boş kategori gizlenir) */
+export function menuKategorileri(rol: Rol): MenuKategorisi[] {
+  return MENU.map((k) => ({ ...k, ogeler: k.ogeler.filter((o) => EKRAN_YETKI[o.ekran].includes(rol) && !(rol === "patron" && o.ekran === "rapor")) })).filter((k) => k.ogeler.length);
+}
+
+/** Açık kategoriler tarayıcıda hatırlanır; içinde bulunulan sayfanın kategorisi her zaman açılır. */
+function useAcikKategoriler() {
+  const [acik, setAcik] = React.useState<Record<string, boolean>>({});
+  React.useEffect(() => {
+    try { setAcik(JSON.parse(localStorage.getItem("sr-menu-acik") || "{}")); } catch { /* yok say */ }
+  }, []);
+  const degistir = (id: string, deger: boolean) =>
+    setAcik((e) => {
+      const y = { ...e, [id]: deger };
+      try { localStorage.setItem("sr-menu-acik", JSON.stringify(y)); } catch { /* yok say */ }
+      return y;
+    });
+  return [acik, degistir] as const;
+}
+const AcikCtx = React.createContext<ReturnType<typeof useAcikKategoriler> | null>(null);
+function AcikKategoriSaglayici({ children }: { children: React.ReactNode }) {
+  const v = useAcikKategoriler();
+  return <AcikCtx.Provider value={v}>{children}</AcikCtx.Provider>;
+}
+
+function KenarKategori({ kategori, ekran, okunmamis }: { kategori: MenuKategorisi; ekran: Ekran; okunmamis: number }) {
+  const ctx = React.useContext(AcikCtx);
+  const icinde = kategori.ogeler.some((o) => o.ekran === ekran);
+  // Tek öğeli kategori: başlık yerine doğrudan bağlantı
+  const kayitli = ctx?.[0][kategori.id];
+  const acik = kayitli ?? (icinde || kategori.id === "genel");
+  const id = `menu-${kategori.id}`;
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={acik}
+        aria-controls={id}
+        onClick={() => ctx?.[1](kategori.id, !acik)}
+        className={cn(
+          "flex h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase hover:bg-muted hover:text-foreground",
+          icinde && !acik && "text-foreground"
+        )}
+      >
+        <kategori.ikon className="size-4" />
+        <span className="flex-1">{kategori.ad}</span>
+        {!acik && icinde && <span className="size-2 rounded-full bg-primary" aria-hidden />}
+        <ChevronDown className={cn("size-4 transition-transform", acik && "rotate-180")} />
+      </button>
+      {acik && (
+        <div id={id} className="mb-1 ml-3 flex flex-col gap-0.5 border-l pl-2">
+          {kategori.ogeler.map((o) => (
+            <AppLink
+              key={o.ekran}
+              to={o.ekran}
+              aria-current={ekran === o.ekran ? "page" : undefined}
+              className={cn(
+                "flex h-10 items-center gap-3 rounded-lg border-2 border-transparent px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                ekran === o.ekran && SECILI
+              )}
+            >
+              <o.ikon className="size-[18px]" />
+              <span className="truncate">{o.ad}</span>
+              {o.ekran === "bildirimler" && okunmamis > 0 && <span className={cn("ml-auto rounded-full px-2 text-xs", ekran === o.ekran ? "bg-white text-primary" : "bg-primary text-primary-foreground")}>{okunmamis}</span>}
+              {o.yeni && <span className={cn("ml-auto rounded px-1.5 text-[10px] font-bold", ekran === o.ekran ? "bg-white text-primary" : "bg-primary/20 text-[#fdba74]")}>YENİ</span>}
+            </AppLink>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
