@@ -44,13 +44,17 @@ export type Santiye = {
   sonRapor: string;
   baslangic: string;
   bitis: string;
+  /** Yapı ruhsatı no. Şantiye-M'de işler ruhsata göre seçilir; şef doğru işi bulsun diye gösterilir. */
+  ruhsatNo?: string;
+  /** Şantiyenin yaklaşık konumu. Telefon konumu alınamazsa hava durumu buradan alınır. */
+  koordinat?: { lat: number; lon: number };
 };
 
 export const SANTIYELER: Santiye[] = [
-  { id: "s1", ad: "Kartal Konut Projesi B Blok", konum: "İstanbul, Kartal", tip: "Konut · 12 kat · 48 daire", ilerleme: 46, bedelTuru: "sozlesme", harcamaKaynagi: "is-programi", sozlesmeBedeli: 186_000_000, paraBirimi: "TRY", harcanan: 79_400_000, sefId: "u3", durum: "yolunda", bugunIsci: 42, sonRapor: "Bugün 17:42", baslangic: "2026-03-02", bitis: "2027-11-30" },
-  { id: "s2", ad: "Bornova Ofis ve Çarşı", konum: "İzmir, Bornova", tip: "Ticari · 6 kat", ilerleme: 72, bedelTuru: "sozlesme", harcamaKaynagi: "elle", sozlesmeBedeli: 94_500_000, paraBirimi: "TRY", harcanan: 71_900_000, sefId: "u4", durum: "dikkat", bugunIsci: 27, sonRapor: "Bugün 18:05", baslangic: "2025-10-14", bitis: "2027-05-31" },
-  { id: "s3", ad: "Çayyolu Villa Sitesi", konum: "Ankara, Çankaya", tip: "Konut · 8 villa", ilerleme: 18, bedelTuru: "kesif", harcamaKaynagi: "is-programi", sozlesmeBedeli: 132_000_000, paraBirimi: "TRY", harcanan: 21_300_000, sefId: "u5", durum: "yolunda", bugunIsci: 31, sonRapor: "Dün 18:20", baslangic: "2026-08-03", bitis: "2028-02-28" },
-  { id: "s4", ad: "Nilüfer Okul Ek Binası", konum: "Bursa, Nilüfer", tip: "Kamu · 3 kat · 12 derslik", ilerleme: 91, bedelTuru: "sozlesme", harcamaKaynagi: "elle", sozlesmeBedeli: 38_200_000, paraBirimi: "TRY", harcanan: 36_900_000, sefId: "u6", durum: "risk", bugunIsci: 14, sonRapor: "Bugün 16:58", baslangic: "2025-06-09", bitis: "2027-02-15" },
+  { id: "s1", ad: "Kartal Konut Projesi B Blok", konum: "İstanbul, Kartal", tip: "Konut · 12 kat · 48 daire", ilerleme: 46, bedelTuru: "sozlesme", harcamaKaynagi: "is-programi", sozlesmeBedeli: 186_000_000, paraBirimi: "TRY", harcanan: 79_400_000, sefId: "u3", durum: "yolunda", bugunIsci: 42, sonRapor: "Bugün 17:42", baslangic: "2026-03-02", bitis: "2027-11-30", ruhsatNo: "2026/0412", koordinat: { lat: 40.9061, lon: 29.1902 } },
+  { id: "s2", ad: "Bornova Ofis ve Çarşı", konum: "İzmir, Bornova", tip: "Ticari · 6 kat", ilerleme: 72, bedelTuru: "sozlesme", harcamaKaynagi: "elle", sozlesmeBedeli: 94_500_000, paraBirimi: "TRY", harcanan: 71_900_000, sefId: "u4", durum: "dikkat", bugunIsci: 27, sonRapor: "Bugün 18:05", baslangic: "2025-10-14", bitis: "2027-05-31", ruhsatNo: "2025/1187", koordinat: { lat: 38.4622, lon: 27.2167 } },
+  { id: "s3", ad: "Çayyolu Villa Sitesi", konum: "Ankara, Çankaya", tip: "Konut · 8 villa", ilerleme: 18, bedelTuru: "kesif", harcamaKaynagi: "is-programi", sozlesmeBedeli: 132_000_000, paraBirimi: "TRY", harcanan: 21_300_000, sefId: "u5", durum: "yolunda", bugunIsci: 31, sonRapor: "Dün 18:20", baslangic: "2026-08-03", bitis: "2028-02-28", ruhsatNo: "2026/0873", koordinat: { lat: 39.876, lon: 32.693 } },
+  { id: "s4", ad: "Nilüfer Okul Ek Binası", konum: "Bursa, Nilüfer", tip: "Kamu · 3 kat · 12 derslik", ilerleme: 91, bedelTuru: "sozlesme", harcamaKaynagi: "elle", sozlesmeBedeli: 38_200_000, paraBirimi: "TRY", harcanan: 36_900_000, sefId: "u6", durum: "risk", bugunIsci: 14, sonRapor: "Bugün 16:58", baslangic: "2025-06-09", bitis: "2027-02-15", ruhsatNo: "2025/0356", koordinat: { lat: 40.214, lon: 28.987 } },
 ];
 
 export type Kullanici = { id: string; ad: string; eposta: string; rol: Rol; santiyeId?: string; telefon: string; aktif: boolean };
@@ -183,16 +187,41 @@ export type GunlukRapor = {
   fotoSayisi: number;
   /** Kağıt rapor fotoğrafı veya PDF olarak eklenen dosyalar */
   dosyalar?: string[];
+  /** Hava sıcaklığı (°C). Şantiye-M'de zorunlu alan. */
+  sicaklik?: number;
+  /** Çalışılan mahal, kat ve kot (Şantiye-M açıklama kuralı) */
+  mahal?: string;
+  /** Engel, gecikme veya aksaklık */
+  engel?: string;
+  /** Bugün gelen malzeme (Şantiye-M'in malzeme alanı için) */
+  malzeme?: string;
+  /** Raporun girildiği andaki telefon konumu */
+  konum?: { lat: number; lon: number };
+  /** Şef raporu Bakanlığın Şantiye-M uygulamasına da girdi mi? */
+  santiyeM?: { girildi: boolean; zaman?: string };
 };
 
 export const RAPORLAR: GunlukRapor[] = [
-  { id: "r10", santiyeId: "s1", tarih: "2026-12-08", saat: "17:50", sefId: "u3", isci: 44, yevmiye: 2400, hava: "gunesli", not: "1. kat ıslak hacimlerde şap döküldü (yaklaşık 40 m²). 4. katta 60 m² iç duvar örüldü. 6. kat kolon kalıpları kuruluyor.", fotoSayisi: 5 },
-  { id: "r9", santiyeId: "s2", tarih: "2026-12-07", saat: "18:05", sefId: "u4", isci: 27, yevmiye: 2400, hava: "bulutlu", not: "3. kat iç duvarlar tamamlandı (~140 m²). Sıvacı ekip yarın 2. kata giriyor. Tuğla stoğu 2 gün yeter.", fotoSayisi: 4 },
-  { id: "r8", santiyeId: "s1", tarih: "2026-12-07", saat: "17:42", sefId: "u3", isci: 42, yevmiye: 2400, hava: "gunesli", not: "B blok 5. kat döşeme kalıbı %80 bitti. Demirciler yarın başlıyor. 18 m³ grobeton döküldü.", fotoSayisi: 6 },
-  { id: "r7", santiyeId: "s4", tarih: "2026-12-07", saat: "16:58", sefId: "u6", isci: 14, yevmiye: 2400, hava: "gunesli", not: "Derslik zeminlerinde şap bitti. Boya ekibi pazartesi başlayacak. Doğrama montajı için ölçü alındı.", fotoSayisi: 3 },
-  { id: "r6", santiyeId: "s3", tarih: "2026-12-06", saat: "18:20", sefId: "u5", isci: 31, yevmiye: 2400, hava: "yagmurlu", not: "Yağmur nedeniyle öğleden sonra kazı durdu. Villa 2 temel demiri bağlandı, kontrol bekleniyor.", fotoSayisi: 5 },
-  { id: "r5", santiyeId: "s1", tarih: "2026-12-06", saat: "17:55", sefId: "u3", isci: 45, yevmiye: 2400, hava: "bulutlu", not: "120 m³ C30 beton döküldü (4. kat döşeme). Pompa 2 saat gecikti.", fotoSayisi: 8 },
-  { id: "r4", santiyeId: "s2", tarih: "2026-12-06", saat: "18:11", sefId: "u4", isci: 25, yevmiye: 2400, hava: "bulutlu", not: "Zemin kat dükkan bölmeleri örüldü. Elektrik tavaları geldi.", fotoSayisi: 2 },
+  { id: "r12", santiyeId: "s3", tarih: "2026-12-08", saat: "18:10", sefId: "u5", isci: 29, yevmiye: 2400, hava: "bulutlu", not: "Villa 2 temel betonu döküldü (46 m³). Villa 3 kazısı yeniden başladı.", fotoSayisi: 4, sicaklik: 8, mahal: "Villa 2 temel, Villa 3 kazı", malzeme: "46 m³ C25 hazır beton", santiyeM: { girildi: true, zaman: "18:24" } },
+  { id: "r11", santiyeId: "s2", tarih: "2026-12-08", saat: "17:58", sefId: "u4", isci: 26, yevmiye: 2400, hava: "gunesli", not: "2. kat sıvası başladı (~180 m²). 4. kat tesisat boşlukları açıldı.", fotoSayisi: 3, sicaklik: 15, mahal: "2. kat iç sıva, 4. kat tesisat", santiyeM: { girildi: true, zaman: "18:09" } },
+  { id: "r10", santiyeId: "s1", tarih: "2026-12-08", saat: "17:50", sefId: "u3", isci: 44, yevmiye: 2400, hava: "gunesli", not: "1. kat ıslak hacimlerde şap döküldü (yaklaşık 40 m²). 4. katta 60 m² iç duvar örüldü. 6. kat kolon kalıpları kuruluyor.", fotoSayisi: 5, sicaklik: 9, mahal: "B Blok 1. ve 4. kat, 6. kat kolonlar", santiyeM: { girildi: false } },
+  { id: "r9", santiyeId: "s2", tarih: "2026-12-07", saat: "18:05", sefId: "u4", isci: 27, yevmiye: 2400, hava: "bulutlu", not: "3. kat iç duvarlar tamamlandı (~140 m²). Sıvacı ekip yarın 2. kata giriyor. Tuğla stoğu 2 gün yeter.", fotoSayisi: 4, sicaklik: 14, mahal: "3. kat iç bölmeler", malzeme: "Yok", santiyeM: { girildi: true, zaman: "18:20" } },
+  { id: "r8", santiyeId: "s1", tarih: "2026-12-07", saat: "17:42", sefId: "u3", isci: 42, yevmiye: 2400, hava: "gunesli", not: "B blok 5. kat döşeme kalıbı %80 bitti. Demirciler yarın başlıyor. 18 m³ grobeton döküldü.", fotoSayisi: 6, sicaklik: 11, mahal: "B Blok 5. kat döşeme (+15,00)", engel: "Yok", santiyeM: { girildi: true, zaman: "17:58" } },
+  { id: "r7", santiyeId: "s4", tarih: "2026-12-07", saat: "16:58", sefId: "u6", isci: 14, yevmiye: 2400, hava: "gunesli", not: "Derslik zeminlerinde şap bitti. Boya ekibi pazartesi başlayacak. Doğrama montajı için ölçü alındı.", fotoSayisi: 3, sicaklik: 12, mahal: "Zemin ve 1. kat derslikler", santiyeM: { girildi: false } },
+  { id: "r6", santiyeId: "s3", tarih: "2026-12-06", saat: "18:20", sefId: "u5", isci: 31, yevmiye: 2400, hava: "yagmurlu", not: "Yağmur nedeniyle öğleden sonra kazı durdu. Villa 2 temel demiri bağlandı, kontrol bekleniyor.", fotoSayisi: 5, sicaklik: 7, mahal: "Villa 2 temel", engel: "Yağmur nedeniyle kazı durdu", santiyeM: { girildi: true, zaman: "18:31" } },
+  { id: "r5", santiyeId: "s1", tarih: "2026-12-06", saat: "17:55", sefId: "u3", isci: 45, yevmiye: 2400, hava: "bulutlu", not: "120 m³ C30 beton döküldü (4. kat döşeme). Pompa 2 saat gecikti.", fotoSayisi: 8, sicaklik: 10, mahal: "B Blok 4. kat döşeme (+12,00)", engel: "Pompa 2 saat gecikti", malzeme: "120 m³ C30 hazır beton", santiyeM: { girildi: true, zaman: "18:02" } },
+  { id: "r4", santiyeId: "s2", tarih: "2026-12-06", saat: "18:11", sefId: "u4", isci: 25, yevmiye: 2400, hava: "bulutlu", not: "Zemin kat dükkan bölmeleri örüldü. Elektrik tavaları geldi.", fotoSayisi: 2, sicaklik: 13, mahal: "Zemin kat dükkanlar", malzeme: "Elektrik kablo tavaları", santiyeM: { girildi: true, zaman: "18:15" } },
+  { id: "r3c", santiyeId: "s1", tarih: "2026-12-05", saat: "17:48", sefId: "u3", isci: 43, yevmiye: 2400, hava: "gunesli", not: "6. kat perde kalıpları kuruldu. Döşeme demir siparişi verildi.", fotoSayisi: 3, sicaklik: 12, mahal: "B Blok 6. kat", santiyeM: { girildi: true, zaman: "17:48" } },
+  { id: "r3b", santiyeId: "s2", tarih: "2026-12-05", saat: "18:02", sefId: "u4", isci: 24, yevmiye: 2400, hava: "bulutlu", not: "3. kat duvar örümü sürüyor (~120 m²).", fotoSayisi: 3, sicaklik: 14, mahal: "3. kat iç bölmeler", santiyeM: { girildi: true, zaman: "18:02" } },
+  { id: "r3a", santiyeId: "s3", tarih: "2026-12-05", saat: "18:15", sefId: "u5", isci: 30, yevmiye: 2400, hava: "gunesli", not: "Villa 2 temel kalıbı tamamlandı.", fotoSayisi: 3, sicaklik: 9, mahal: "Villa 2 temel", santiyeM: { girildi: true, zaman: "18:15" } },
+  { id: "r2c", santiyeId: "s1", tarih: "2026-12-04", saat: "17:40", sefId: "u3", isci: 41, yevmiye: 2400, hava: "bulutlu", not: "5. kat kolonları döküldü (34 m³).", fotoSayisi: 3, sicaklik: 11, mahal: "B Blok 5. kat kolonlar (+15,00)", santiyeM: { girildi: true, zaman: "17:40" } },
+  { id: "r2b", santiyeId: "s2", tarih: "2026-12-04", saat: "18:00", sefId: "u4", isci: 25, yevmiye: 2400, hava: "yagmurlu", not: "Yağmur nedeniyle dış cephe işi durdu, iç duvar sürüyor.", fotoSayisi: 3, sicaklik: 12, mahal: "3. kat, dış cephe", santiyeM: { girildi: true, zaman: "18:00" } },
+  { id: "r2a", santiyeId: "s3", tarih: "2026-12-04", saat: "18:12", sefId: "u5", isci: 28, yevmiye: 2400, hava: "gunesli", not: "Villa 2 temel demiri bağlanıyor.", fotoSayisi: 3, sicaklik: 8, mahal: "Villa 2 temel", santiyeM: { girildi: true, zaman: "18:12" } },
+  { id: "r2d", santiyeId: "s4", tarih: "2026-12-04", saat: "16:50", sefId: "u6", isci: 15, yevmiye: 2400, hava: "bulutlu", not: "1. kat derslik sıvası bitti.", fotoSayisi: 3, sicaklik: 11, mahal: "1. kat derslikler", santiyeM: { girildi: true, zaman: "16:50" } },
+  { id: "r1c", santiyeId: "s1", tarih: "2026-12-03", saat: "17:52", sefId: "u3", isci: 40, yevmiye: 2400, hava: "gunesli", not: "5. kat kolon demirleri kontrol edildi, kalıp kapatıldı.", fotoSayisi: 3, sicaklik: 13, mahal: "B Blok 5. kat kolonlar", santiyeM: { girildi: true, zaman: "17:52" } },
+  { id: "r1b", santiyeId: "s2", tarih: "2026-12-03", saat: "18:06", sefId: "u4", isci: 23, yevmiye: 2400, hava: "gunesli", not: "Zemin kat dükkan döşemesi temizlendi, 3. kat duvar başladı.", fotoSayisi: 3, sicaklik: 15, mahal: "Zemin kat, 3. kat", santiyeM: { girildi: true, zaman: "18:06" } },
+  { id: "r1a", santiyeId: "s3", tarih: "2026-12-03", saat: "18:18", sefId: "u5", isci: 27, yevmiye: 2400, hava: "bulutlu", not: "Villa 2 grobeton döküldü (12 m³).", fotoSayisi: 3, sicaklik: 9, mahal: "Villa 2 temel altı", santiyeM: { girildi: true, zaman: "18:18" } },
+  { id: "r1d", santiyeId: "s4", tarih: "2026-12-03", saat: "16:45", sefId: "u6", isci: 15, yevmiye: 2400, hava: "gunesli", not: "Zemin kat derslik şapı döküldü.", fotoSayisi: 3, sicaklik: 12, mahal: "Zemin kat derslikler", santiyeM: { girildi: true, zaman: "16:45" } },
 ];
 
 export type Seviye = "risk" | "dikkat" | "bilgi";
@@ -214,7 +243,55 @@ export const BILDIRIMLER: Bildirim[] = [
   { id: "b3", tur: "butce", baslik: "Bütçe aşımı uyarısı", metin: "Nilüfer Okul Ek Binası bütçesinin %97'sine ulaştı.", zaman: "Bugün 09:00", okundu: false, rol: ["patron", "muhasebe"] },
   { id: "b4", tur: "hatirlatma", baslik: "Akşam raporu hatırlatması", metin: "Bugünkü saha raporunu henüz göndermediniz. 60 saniye sürer.", zaman: "18:30", okundu: false, rol: ["sef"] },
   { id: "b5", tur: "ai", baslik: "AI maliyet uyarısı", metin: "Kartal B Blok: beton tüketimi metrajın %6 üzerinde.", zaman: "Dün 20:00", okundu: true, rol: ["patron"] },
+  { id: "b7", tur: "hatirlatma", baslik: "Şantiye-M’e girilmemiş rapor", metin: "Kartal B Blok’un dünkü raporu Şantiye-M’e girilmedi. Bakanlık 7 günden eski kayıt kabul etmiyor.", zaman: "Bugün 09:00", okundu: false, rol: ["sef", "patron"] },
   { id: "b6", tur: "hatirlatma", baslik: "Ocak iş planını girin", metin: "Gelecek ay tahmininin çıkması için Ocak hedeflerini 25 Aralık'a kadar girin.", zaman: "Dün 10:00", okundu: true, rol: ["sef", "patron"] },
+];
+
+// ---------- Görevler ve eksik-kusur listesi ----------
+export type GorevTuru = "gorev" | "eksik";
+export type GorevDurumu = "acik" | "yapiliyor" | "kontrol" | "kapandi";
+export type Gorev = {
+  id: string;
+  santiyeId: string;
+  tur: GorevTuru;
+  baslik: string;
+  /** Mahal, kat, daire, aks: işin yapılacağı yer */
+  yer: string;
+  /** Sorumlu kişi veya taşeron */
+  sorumlu: string;
+  sonTarih: string; // YYYY-MM-DD
+  durum: GorevDurumu;
+  acil: boolean;
+  olusturan: string;
+  olusturma: string; // YYYY-MM-DD
+  not?: string;
+  /** Prototipte yalnızca sayı; Supabase Storage'a geçince dosya yolları */
+  fotoOnce: number;
+  fotoSonra: number;
+  /** Yeni eklenen kayıtlarda telefonda küçültülmüş fotoğraflar */
+  fotoUrl?: string[];
+};
+
+export const GOREV_DURUM_ADLARI: Record<GorevDurumu, string> = {
+  acik: "Açık",
+  yapiliyor: "Yapılıyor",
+  kontrol: "Kontrol bekliyor",
+  kapandi: "Kapandı",
+};
+
+/** Sorumlu seçimi için taşeron ve ekip listesi (Supabase'de cari/taşeron tablosundan gelecek) */
+export const SORUMLULAR = ["Kaya Kalıp İnşaat", "Demirtaş Demir Bağlama", "Ege Duvar Ekibi", "Usta Sıva Ltd.", "Bursa Elektrik", "Akın Tesisat", "Murat Kaya (şef)", "Emre Demir (şef)"];
+
+export const GOREVLER: Gorev[] = [
+  { id: "g1", santiyeId: "s1", tur: "eksik", baslik: "Merdiven boşluğu korkuluğu eksik", yer: "B Blok 5. kat merdiven", sorumlu: "Kaya Kalıp İnşaat", sonTarih: "2026-12-09", durum: "acik", acil: true, olusturan: "Murat Kaya", olusturma: "2026-12-08", not: "İSG: düşme riski var, bugün kapatılmalı.", fotoOnce: 2, fotoSonra: 0 },
+  { id: "g2", santiyeId: "s1", tur: "gorev", baslik: "6. kat kolon demirlerini kontrole hazırla", yer: "B Blok 6. kat", sorumlu: "Demirtaş Demir Bağlama", sonTarih: "2026-12-11", durum: "yapiliyor", acil: false, olusturan: "Murat Kaya", olusturma: "2026-12-07", fotoOnce: 0, fotoSonra: 0 },
+  { id: "g3", santiyeId: "s1", tur: "eksik", baslik: "Şap yüzeyinde çatlak", yer: "B Blok 1. kat, D2 banyo", sorumlu: "Usta Sıva Ltd.", sonTarih: "2026-12-12", durum: "acik", acil: false, olusturan: "Murat Kaya", olusturma: "2026-12-08", fotoOnce: 1, fotoSonra: 0 },
+  { id: "g4", santiyeId: "s1", tur: "eksik", baslik: "Perde beton yüzeyinde segregasyon", yer: "B Blok 4. kat, P118", sorumlu: "Kaya Kalıp İnşaat", sonTarih: "2026-12-06", durum: "kontrol", acil: false, olusturan: "Murat Kaya", olusturma: "2026-12-03", not: "Tamir harcı uygulandı, kontrol bekliyor.", fotoOnce: 2, fotoSonra: 1 },
+  { id: "g5", santiyeId: "s2", tur: "eksik", baslik: "Dükkan vitrin boşluğu ölçüsü projeye uymuyor", yer: "Zemin kat, Dükkan 3", sorumlu: "Ege Duvar Ekibi", sonTarih: "2026-12-08", durum: "acik", acil: false, olusturan: "Emre Demir", olusturma: "2026-12-05", fotoOnce: 1, fotoSonra: 0 },
+  { id: "g6", santiyeId: "s2", tur: "gorev", baslik: "Tuğla siparişini ver (2 günlük stok kaldı)", yer: "Depo", sorumlu: "Emre Demir (şef)", sonTarih: "2026-12-09", durum: "acik", acil: true, olusturan: "Ahmet Yıldız", olusturma: "2026-12-07", fotoOnce: 0, fotoSonra: 0 },
+  { id: "g7", santiyeId: "s4", tur: "eksik", baslik: "Derslik 4 priz sayısı eksik", yer: "1. kat, Derslik 4", sorumlu: "Bursa Elektrik", sonTarih: "2026-12-15", durum: "yapiliyor", acil: false, olusturan: "Serkan Aydın", olusturma: "2026-12-04", fotoOnce: 1, fotoSonra: 0 },
+  { id: "g8", santiyeId: "s3", tur: "gorev", baslik: "Villa 2 temel demiri için yapı denetim çağır", yer: "Villa 2", sorumlu: "Hasan Yılmaz (şef)", sonTarih: "2026-12-08", durum: "kapandi", acil: false, olusturan: "Hasan Yılmaz", olusturma: "2026-12-06", fotoOnce: 0, fotoSonra: 0 },
+  { id: "g9", santiyeId: "s1", tur: "eksik", baslik: "Islak hacim su yalıtımı bindirme payı yetersiz", yer: "B Blok 2. kat, D5 banyo", sorumlu: "Akın Tesisat", sonTarih: "2026-12-05", durum: "kapandi", acil: false, olusturan: "Murat Kaya", olusturma: "2026-12-01", fotoOnce: 1, fotoSonra: 1 },
 ];
 
 export const santiyeBul = (id?: string) => SANTIYELER.find((s) => s.id === id);
@@ -227,6 +304,29 @@ export const DEMO_BUGUN = "2026-12-09";
 export function bugunISO() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** ISO tarihe gün ekler (eksi değer geri gider). Saat dilimi kaymasın diye yerel tarih kullanılır. */
+export function gunEkle(iso: string, gun: number) {
+  const [y, m, g] = iso.split("-").map(Number);
+  const d = new Date(y, m - 1, g + gun);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** b - a, gün olarak */
+export function gunFarki(a: string, b: string) {
+  const [y1, m1, g1] = a.split("-").map(Number);
+  const [y2, m2, g2] = b.split("-").map(Number);
+  return Math.round((Date.UTC(y2, m2 - 1, g2) - Date.UTC(y1, m1 - 1, g1)) / 86_400_000);
+}
+
+/** "Bugün", "Dün" veya "8 Aralık" */
+export function goreliGun(iso: string, bugun: string) {
+  const f = gunFarki(iso, bugun);
+  if (f === 0) return "Bugün";
+  if (f === 1) return "Dün";
+  const [y, m, g] = iso.split("-").map(Number);
+  return new Date(y, m - 1, g).toLocaleDateString("tr-TR", { day: "numeric", month: "long" });
 }
 
 export function tarihMetni(iso: string) {

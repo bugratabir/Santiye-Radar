@@ -174,3 +174,18 @@
   --secim-cizgi: #fdba74;
   color: var(--foreground);
 }
+
+/* Pencere içindeki belge (hakediş icmali, aylık defter) yazdırılırken yalnızca o belge basılır. */
+@media print {
+  body:has([data-yazdir]) > :not(:has([data-yazdir])) { display: none !important; }
+  body:has([data-yazdir]) * { visibility: hidden; }
+  body:has([data-yazdir]) [data-yazdir],
+  body:has([data-yazdir]) [data-yazdir] * { visibility: visible; }
+  body:has([data-yazdir]) :has(> [data-yazdir]),
+  body:has([data-yazdir]) :has([data-yazdir]) {
+    position: static !important; max-height: none !important; overflow: visible !important;
+    background: none !important; box-shadow: none !important; border: 0 !important; padding: 0 !important; margin: 0 !important;
+  }
+  body:has([data-yazdir]) [data-yazdir] { border: 0 !important; margin: 0 !important; padding: 0 !important; }
+  body:has([data-yazdir]) [data-yazdir] input { border: 0; box-shadow: none; padding: 0; }
+}

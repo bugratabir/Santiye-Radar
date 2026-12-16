@@ -134,6 +134,7 @@ function SantiyeEklePenceresi({ acik, onKapat }: { acik: boolean; onKapat: () =>
   const [bedel, setBedel] = React.useState("");
   const [harcamaKaynagi, setHarcamaKaynagi] = React.useState<Santiye["harcamaKaynagi"]>("elle");
   const [harcanan, setHarcanan] = React.useState("");
+  const [ruhsatNo, setRuhsatNo] = React.useState("");
 
   const para = PARA_BIRIMLERI[paraBirimi];
   const yabanci = paraBirimi !== "TRY";
@@ -171,6 +172,7 @@ function SantiyeEklePenceresi({ acik, onKapat }: { acik: boolean; onKapat: () =>
       sonRapor: "Henüz yok",
       baslangic,
       bitis,
+      ...(ruhsatNo.trim() ? { ruhsatNo: ruhsatNo.trim() } : {}),
     });
     onKapat();
   };
@@ -194,6 +196,11 @@ function SantiyeEklePenceresi({ acik, onKapat }: { acik: boolean; onKapat: () =>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2"><Label htmlFor="s-konum">Konum</Label><Input id="s-konum" value={konum} onChange={(e) => setKonum(e.target.value)} placeholder="İstanbul, Pendik" /></div>
             <div className="space-y-2"><Label htmlFor="s-tip">Yapı tipi</Label><Input id="s-tip" value={tip} onChange={(e) => setTip(e.target.value)} placeholder="Konut · 8 kat" /></div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="s-ruhsat">Yapı ruhsatı no</Label>
+            <Input id="s-ruhsat" value={ruhsatNo} onChange={(e) => setRuhsatNo(e.target.value)} placeholder="Örn: 2026/0412" aria-describedby="s-ruhsat-not" />
+            <p id="s-ruhsat-not" className="text-xs text-muted-foreground">Şantiye-M’de işler ruhsata göre seçilir; şef doğru işi bu numarayla bulur.</p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="s-sef">Şantiye şefi</Label>

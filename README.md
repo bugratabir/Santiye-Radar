@@ -41,7 +41,117 @@ npm run onizleme   # tek klasörlük tarayıcı önizlemesi üretir (dist-onizle
 
 Ana 6 modül: Giriş/şirket kurulumu/roller · Patron paneli · Birim fiyat kartı · Günlük saha raporu · Gelecek ay iş planı ve maliyet tahmini · Bildirimler
 
-Ek modüller (yer tutucu): Puantaj · Taşeron ve hakediş · Malzeme ve stok (irsaliyeden otomatik kayıt) · Kasa ve cari · Metraj (manuel + AI)
+Ek modüller: Puantaj · Hakediş ve sözleşmeler · Satın alma · İSG ve kalite · Doküman arşivi · Makine ve araçlar · İşveren portalı · Malzeme ve stok (irsaliyeden otomatik kayıt) · Kasa ve cari · Metraj (manuel + AI) · Görevler ve eksikler
+
+## Şantiye-M uyumu
+
+Şantiye şefleri 1 Ocak 2026'dan beri günlük kayıtları Bakanlığın **Şantiye-M** (Şantiyem) uygulamasına girmek zorunda
+(Şantiye Şefleri Hakkında Yönetmelik, 16.09.2025 değişikliği). Şantiye-M'in **açık bir API'si yok**: şef kendi e-Devlet
+kimliğiyle girer ve kayıtların doğruluğundan kişisel olarak sorumludur. Bu yüzden ŞantiyeRadar raporu oraya göndermez,
+girişi hızlandırır ve takip eder (`src/lib/santiye-m.ts`, `src/components/screens/santiye-m.tsx`):
+
+- Günlük rapor formu Şantiye-M'in istediği alanları aynı düzende toplar: tarih (ileri tarih yok), hava ve sıcaklık,
+  çalışılan yer (mahal, kat, kot), yapılan iş ve ilerleme, engel, gelen malzeme, 1-5 fotoğraf.
+- Hava ve sıcaklık konumdan kendiliğinden dolar (`src/lib/hava-durumu.ts`, Open-Meteo). Open-Meteo'nun ücretsiz sürümü
+  ticari kullanıma kapalı: müşterilere açmadan önce ücretli plana veya başka servise geçilmeli.
+- Fotoğraflara tarih, saat, şantiye ve konum damgası resmin içine basılır (`src/lib/foto-sikistir.ts`).
+- "Şantiye-M'e geçir": açıklamayı kopyalar, fotoğrafları telefona kaydettirir, Şantiyem uygulamasını açar; şef "girdim" der.
+- Raporlar ekranında son 7 günün şeridi (girildi / girilmedi / rapor yok / çalışılmadı), panelde şantiye bazlı özet,
+  aylık şantiye defteri (yazdır / PDF). Şantiye-M 7 günden eski kayıt kabul etmediği için süre dolmadan uyarılır.
+- Şantiye kartında yapı ruhsatı no tutulur; Şantiye-M'de işler ruhsata göre seçilir.
+
+## Hakediş ve sözleşmeler
+
+`src/lib/hakedis.ts` (hesap, kuruş cinsinden saf JavaScript) ve `src/components/screens/hakedis.tsx`:
+
+- Taşeron sözleşmesi (biz öderiz) ve işveren sözleşmesi (biz alırız); birim fiyat ya da götürü bedel (yüzde ilerleme).
+- Her hakedişte önceki / bu dönem / kalan miktar; sözleşme miktarı aşılınca uyarı.
+- İcmal: bu dönem imalat + KDV − KDV tevkifatı (4/10) − stopaj (%5) − teminat − avans mahsubu − diğer kesintiler.
+  Tevkifat KDV dahil sözleşme bedeli 5 milyon TL ve üzerinde, kamu işlerinde tutar şartı olmadan uygulanır.
+  Oranlar 2026 mevzuatına göredir; ekranda "muhasebecinizle teyit edin" notu var.
+- Ek iş / keşif artışı: patron (taşeron) ya da işveren onaylayınca sözleşme bedeline eklenir, icmalde ayrı satır olur.
+- Uygulamaya yarım kalmış işle geçenler için "devir": önceki hakediş sayısı, miktarlar, mahsup edilen avans.
+- Onaydaki taşeron hakedişleri Kasa'da yaklaşan ödeme, işverene gönderilenler cari alacak olarak görünür.
+- İcmal yazdırılırken yalnızca belge basılır (`globals.css` içindeki `data-yazdir` kuralı).
+
+## Satın alma
+
+`src/lib/satin-alma.ts` ve `src/components/screens/satinalma.tsx`. Akış: talep → teklif → patron onayı → sipariş → teslim.
+
+- Şef talebi sahadan açar (ne, ne kadar, ne zaman, acil mi). Stokta kritik seviyenin altına düşen malzemeden tek tuşla talep açılır.
+- Muhasebe teklifleri girer (birim fiyat, KDV, teslim süresi, vade, ödeme şekli, nakliye). WhatsApp ile teklif isteme metni hazır.
+- Patron teklifleri yan yana görür: en ucuz, en hızlı, en uzun vade ve fiyat kartına göre fark. Seçtiği teklif siparişe döner;
+  isterse fiyat kartını bu fiyatla günceller, gelecek ay tahmini de değişir.
+- Şef teslim alır (kısmi teslim, irsaliye no, damgalı fotoğraf); depo takibi olan malzeme stoğa girer.
+- Ödeme tarihi = teslim + vade. Kesinleşen ödemeler (`src/lib/odemeler.ts`) Kasa'da ve panelde ay ay görünür.
+- Şef fiyat ve ödeme bilgisini görmez.
+
+## İSG ve kalite
+
+`src/lib/isg.ts` ve `src/components/screens/isg.tsx`:
+
+- Günlük İSG kontrolü (10 madde: KKD, emniyet kemeri, iskele, boşluklar, elektrik, kazı, vinç, yangın, düzen, ilk yardım).
+  "Uygunsuz" işaretlenen madde fotoğraflı, acil bir göreve döner. Panelde şantiye bazında "bugün yapıldı / yapılmadı".
+- Kaza ve ramak kala kaydı, yazdırılabilir tutanak. İş kazası için SGK son günü (kazadan sonraki 3 iş günü, 5510 sk. md. 13)
+  sayılır; resmi tatiller hesaba katılmaz, ekranda uyarı var.
+- KKD zimmeti: verilen donanım, ekrana parmakla imza, zimmet tutanağı; kaydı olmayan çalışanlar listelenir.
+- Beton döküm öncesi 10 maddelik kontrol; liste tamamlanmadan "döküldü" denemez. Önerilen numune sayısı Beton Numuneleri
+  Genelgesi 2015/04 tablosundan yaklaşık hesaplanır; 7 ve 28 günlük kırım tarihleri ve sonuçları takip edilir.
+
+## Doküman arşivi
+
+`src/lib/dokuman.ts` ve `src/components/screens/dokumanlar.tsx`:
+
+- Kategoriler: proje ve paftalar, ruhsat ve izinler, sözleşmeler, yapı denetim yazışmaları, sigorta / teminat / muayene,
+  İSG belgeleri, fatura ve irsaliyeler. Arama, şantiye filtresi; şef sözleşme ve faturaları görmez.
+- Pafta revizyonu: aynı paftaya yeni revizyon yüklenince eskisi "eski revizyon" olur ve listeden gizlenir; revizyon geçmişi
+  ayrıntıda. Arşivdeki DWG/DXF tek dokunuşla Metraj > AI metraj > çizimden metraja gider.
+- Süreli belgeler (CAR poliçesi, vinç ve iskele kontrolleri, teminat mektubu): bitişe 30 gün kala ve süresi dolunca uyarı;
+  "Yenisini yükle" eskisini takipten düşürür.
+- Yapı denetim yazışmaları: gelen / giden, sayı, cevap son tarihi. Cevap yazısı yüklenince gelen yazı "cevaplandı" olur;
+  yazıdaki eksik tek dokunuşla göreve çevrilir.
+- Panelde şantiye kartında belge durumu. Belge sahada fotoğrafla da eklenir (sıkıştırılır) ve çevrimdışıyken giden kutusunda bekler.
+- Prototipte dosyalar tarayıcı belleğindedir; Aşama 2'de Supabase Storage'a yüklenecek.
+
+## Makine, araç ve yakıt
+
+`src/lib/makine.ts` ve `src/components/screens/makineler.tsx`:
+
+- Şef akşam "Günlük sayaç gir" ile şantiyedeki bütün makinelerin sayacını (iş makinesinde saat, araçta km) tek formda girer;
+  çalıştı / boşta / arızalı seçilir, süre kendiliğinden hesaplanır.
+- Yakıt dolumu: litre ve dolumdaki sayaç. Tüketim dolumdan doluma hesaplanır (lt/saat, lt/100 km); normalin %20 üstü daha
+  kaydederken uyarı verir ve patronun ekranına düşer (yakıt kaybı, kaçak, arıza). Fiş veya sayaç fotoğrafı damgalı eklenir.
+- Kiralık makine: saatlik / günlük / aylık ücret, operatör ve yakıt kimde; ay içi kira tahakkuku, boşta bekleyen günlük ya da aylık
+  kiralık makine uyarısı ("iade etmeyi düşünün"), firmaya WhatsApp ile kira dökümü. Arızalı günler tahakkuka girmez.
+- Bakım aralığı (saat / km) ve sonraki bakım, muayene, trafik sigortası, kasko, periyodik kontrol bitişleri; arıza bildirince acil
+  görev açılır; patron makineyi başka şantiyeye gönderebilir. Panelde şantiye kartında makine uyarıları.
+- Şef fiyat ve kira tutarlarını görmez. Sayaç ve yakıt kayıtları çevrimdışıyken giden kutusunda bekler.
+
+## İşveren ve arsa sahibi portalı
+
+`src/lib/portal.ts`, `src/components/portal.tsx` (müşterinin gördüğü sayfa) ve `src/components/screens/portallar.tsx` (patron):
+
+- Patron şantiye başına kişiye özel bağlantı oluşturur (işveren ya da arsa sahibi) ve hangi bölümlerin görüneceğini seçer:
+  ilerleme ve teslim tarihi, iş programındaki işler (maliyetsiz), saha günleri (işçi sayısı, hava), paylaşılan fotoğraflar,
+  işverene kendi hakedişleri ve onay bekleyen ek işler, arsa sahibine kendi dairelerinin kat kat aşaması, seçilen belgeler.
+- Maliyet, bütçe kullanımı, kasa, taşeron fiyatları, stok, iç uyarılar ve rapor notları portala hiç gelmez. İlerleme olarak
+  fiziksel iş ilerlemesi gösterilir; harcamadan hesaplanan oran gösterilmez.
+- Bağlantı giriş istemez: `/portal?k=KOD` (önizlemede `#portal=KOD`). Patron not yazar, fotoğraf paylaşır, WhatsApp ile
+  gönderir, kaç kez ve en son ne zaman açıldığını görür, erişimi tek dokunuşla kapatır.
+- Aşama 2: kod sunucuda doğrulanacak, yalnızca paylaşılan alanları döndüren bir Supabase fonksiyonu okunacak.
+
+## Çevrimdışı çalışma
+
+- `public/sw.js`: kurulumda saha ekranları (rapor, görevler, İSG, stok, puantaj, satın alma, dokümanlar, makineler, menü…) ve derlenmiş dosyaları
+  önbelleğe alır; sinyal yokken sayfa son haliyle açılır. Sayfalar önce ağdan, derlenmiş dosyalar önce önbellekten gelir.
+  `next.config.ts` sw.js için `Cache-Control: no-cache` gönderir. Yalnızca HTTPS'te (ve localhost'ta) kaydedilir.
+- `src/lib/cevrimdisi.ts`: giden kutusu (IndexedDB). Rapor, görev, İSG kontrolü, kaza / ramak kala, KKD zimmeti, satın alma talebi
+  teslim kayıtları, yüklenen belgeler, makine sayaçları ve yakıt dolumları fotoğraflarıyla önce telefona yazılır; bağlantı gelince sırayla gönderilir. Uygulama kapanıp açılırsa
+  bekleyen kayıtlar ekranlara geri konur. Prototipte "gönderme" kutudan silmektir; Aşama 2'de Supabase'e yüklenecek.
+- Rapor formu yazılırken taslak telefona kaydedilir; yarım kalan rapor geri gelir.
+- Her ekranın üstünde bağlantı şeridi; Menü'de bekleyen kayıtlar ve "bağlantı yokmuş gibi dene" anahtarı.
+
+Modül verileri `src/lib/depo.ts` ile modül başına küçük depolarda tutulur; Supabase'e geçişte yalnızca depolar değişir.
 
 Roller: Patron (her şey), Muhasebe (finans ve tahmin, ekip yönetimi yok), Şantiye Şefi (yalnızca kendi şantiyesi, şirket kasası yok).
 
@@ -50,7 +160,7 @@ Roller: Patron (her şey), Muhasebe (finans ve tahmin, ekip yönetimi yok), Şan
 1. Supabase: Auth, `company_id` ile çok kiracılı tablolar ve RLS
 2. Şantiye ve günlük rapor kayıtları, fotoğrafların Storage'a yüklenmesi
 3. AI: metin/Excel/XML ayrıştırma, risk yorumu, yönetici özeti, PDF
-4. Sesli giriş, push bildirimleri, çevrimdışı rapor kuyruğu
+4. Sesli giriş, push bildirimleri
 
 ## Gemini anahtarı (AI metraj)
 

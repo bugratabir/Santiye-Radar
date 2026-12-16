@@ -1,16 +1,24 @@
 "use client";
 import * as React from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from "recharts";
-import { ArrowRight, Camera, Sparkles, Users } from "lucide-react";
+import { ArrowRight, Camera, FolderOpen, Landmark, ListChecks, ShieldCheck, Sparkles, Tractor, Users } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { AppLink, useDurum } from "@/lib/uygulama";
+import { AppLink, useBugun, useDurum } from "@/lib/uygulama";
 import { nakitTahmini } from "@/lib/tahmin";
 import { fmtMilyon, fmtTL } from "@/lib/hesap";
-import { AI_UYARILARI, AYLIK_HARCAMA, GELECEK_AY, SANTIYELER, TAHMIN_AYLARI, kullaniciBul, santiyeBul } from "@/lib/ornek-veri";
+import { AI_UYARILARI, AYLIK_HARCAMA, GELECEK_AY, SANTIYELER, TAHMIN_AYLARI, goreliGun, kullaniciBul, santiyeBul } from "@/lib/ornek-veri";
 import { DurumRozeti, HAVA_IKON, OrnekVeriNotu, SANTIYE_RENK, SeviyeIkonu } from "./ortak";
+import { SantiyeMSeridi, useEksikGun } from "./santiye-m";
+import { useGorevOzeti } from "./gorevler";
+import { useIsgOzeti } from "./isg";
+import { useMakineOzeti } from "./makineler";
+import { useKesinOdemeler } from "@/lib/odemeler";
+import { donemAdi, sonrakiDonem } from "@/lib/hakedis";
+import { useDepo } from "@/lib/depo";
+import { dokumanDeposu, takipListesi } from "@/lib/dokuman";
 
 const kasimToplam = (() => {
   const k = AYLIK_HARCAMA[AYLIK_HARCAMA.length - 1];
@@ -19,6 +27,7 @@ const kasimToplam = (() => {
 
 export function PanelEkrani() {
   const { fiyatlar, raporlar } = useDurum();
+  const bugun = useBugun();
   const t = React.useMemo(() => nakitTahmini(fiyatlar), [fiyatlar]);
   const ocak = t.toplam[0];
   const fark = ((ocak - kasimToplam) / kasimToplam) * 100;
@@ -85,6 +94,8 @@ export function PanelEkrani() {
           </CardContent>
         </Card>
 
+        <div className="space-y-4">
+        <KesinOdemelerKarti />
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><Sparkles className="size-5 text-primary" />AI maliyet uyarıları</CardTitle>
@@ -108,6 +119,7 @@ export function PanelEkrani() {
             </ul>
           </CardContent>
         </Card>
+        </div>
       </div>
 
       <h2 className="mt-8 mb-3 text-xl font-semibold">Aktif şantiyeler</h2>
@@ -131,6 +143,7 @@ export function PanelEkrani() {
                   <span>Şef: {kullaniciBul(s.sefId)?.ad}</span>
                   <span>Son rapor: {s.sonRapor}</span>
                 </div>
+                <SahaUyumu santiyeId={s.id} />
               </CardContent>
             </Card>
           );
@@ -178,7 +191,7 @@ export function PanelEkrani() {
                   <li key={r.id} className="py-3">
                     <div className="flex items-center gap-2 text-sm">
                       <span className="font-semibold">{santiyeBul(r.santiyeId)?.ad}</span>
-                      <span className="ml-auto shrink-0 text-xs text-muted-foreground">{r.tarih === "2026-12-07" ? "Bugün" : "Dün"} {r.saat}</span>
+                      <span className="ml-auto shrink-0 text-xs text-muted-foreground">{goreliGun(r.tarih, bugun)} {r.saat}</span>
                     </div>
                     <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{r.not}</p>
                     <div className="mt-1.5 flex gap-3 text-xs text-muted-foreground">
@@ -198,6 +211,62 @@ export function PanelEkrani() {
   );
 }
 
+/** Şantiye kartında: Şantiye-M’in son 7 günü ve açık eksikler */
+function SahaUyumu({ santiyeId }: { santiyeId: string }) {
+  const eksikGun = useEksikGun(santiyeId);
+  const g = useGorevOzeti(santiyeId);
+  const isg = useIsgOzeti(santiyeId);
+  const makine = useMakineOzeti(santiyeId);
+  const makineRisk = makine.uyarilar.filter((u) => u.seviye === "risk");
+  const makineEtiketleri = [...new Set((makineRisk.length ? makineRisk : makine.uyarilar).map((u) => u.kisa))].slice(0, 2);
+  const bugun = useBugun();
+  const belgeler = takipListesi(useDepo(dokumanDeposu).filter((d) => d.santiyeId === santiyeId), bugun);
+  const dolan = belgeler.filter((t) => t.tur === "sure" && t.gun < 0).length;
+  const yaklasan = belgeler.filter((t) => t.tur === "sure" && t.gun >= 0).length;
+  const cevap = belgeler.filter((t) => t.tur === "cevap");
+  const belgeParcalari = [
+    dolan > 0 && <span key="d" className="text-destructive">{dolan} belgenin süresi doldu</span>,
+    yaklasan > 0 && <span key="y" className="text-warning">{yaklasan} belge 30 günde doluyor</span>,
+    cevap.length > 0 && <span key="c" className={cevap.some((t) => t.gun < 0) ? "text-destructive" : "text-warning"}>{cevap.length} yazı cevap bekliyor</span>,
+  ].filter(Boolean);
+  return (
+    <div className="space-y-2 border-t pt-3">
+      <AppLink to="raporlar" className="flex items-center justify-between gap-2 text-sm">
+        <span className="inline-flex items-center gap-1.5 text-muted-foreground"><Landmark className="size-4" />Şantiye-M, son 7 gün</span>
+        <span className={eksikGun ? "font-semibold text-destructive" : "font-semibold text-success"}>{eksikGun ? `${eksikGun} gün eksik` : "Tam"}</span>
+      </AppLink>
+      <SantiyeMSeridi santiyeId={santiyeId} kucuk />
+      <AppLink to="gorevler" className="flex items-center justify-between gap-2 text-sm">
+        <span className="inline-flex items-center gap-1.5 text-muted-foreground"><ListChecks className="size-4" />Görevler ve eksikler</span>
+        <span className="font-semibold">{g.acikEksik} açık eksik{g.gecikmis > 0 && <span className="text-destructive"> · {g.gecikmis} gecikmiş iş</span>}</span>
+      </AppLink>
+      <AppLink to="isg" className="flex items-center justify-between gap-2 text-sm">
+        <span className="inline-flex items-center gap-1.5 text-muted-foreground"><ShieldCheck className="size-4" />İSG kontrolü bugün</span>
+        <span className="font-semibold">
+          {isg.bugunYapildi ? <span className="text-success">Yapıldı</span> : <span className="text-warning">Yapılmadı</span>}
+          {isg.sgkBekleyen > 0 && <span className="text-destructive"> · {isg.sgkBekleyen} kaza SGK’ya bildirilmedi</span>}
+        </span>
+      </AppLink>
+      <AppLink to="dokumanlar" className="flex items-center justify-between gap-2 text-sm">
+        <span className="inline-flex shrink-0 items-center gap-1.5 text-muted-foreground"><FolderOpen className="size-4" />Belgeler</span>
+        <span className="text-right font-semibold">
+          {belgeParcalari.length ? belgeParcalari.flatMap((p, i) => (i ? [" · ", p] : [p])) : <span className="text-success">Güncel</span>}
+        </span>
+      </AppLink>
+      {makine.sayi > 0 && (
+        <AppLink to="makineler" className="flex items-center justify-between gap-2 text-sm">
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-muted-foreground"><Tractor className="size-4" />Makineler</span>
+          <span className="text-right font-semibold">
+            {makine.uyarilar.length
+              ? <span className={makineRisk.length ? "text-destructive" : "text-warning"}>{makineEtiketleri.join(" · ")}{makine.uyarilar.length > makineEtiketleri.length && ` · ${makine.uyarilar.length - makineEtiketleri.length} uyarı daha`}</span>
+              : <span className="text-success">{makine.sayi} makine, sorun yok</span>}
+          </span>
+        </AppLink>
+      )}
+    </div>
+  );
+}
+
 function Satir({ etiket, deger, uyari }: { etiket: string; deger: number; uyari?: boolean }) {
   return (
     <div>
@@ -207,5 +276,42 @@ function Satir({ etiket, deger, uyari }: { etiket: string; deger: number; uyari?
       </div>
       <Progress value={deger} barClassName={uyari ? "bg-destructive" : etiket === "İş ilerlemesi" ? "bg-success" : undefined} />
     </div>
+  );
+}
+
+/** Onaylı sipariş ve taşeron hakedişlerinden kesinleşen ödemeler: tahminin ne kadarı artık kesin */
+function KesinOdemelerKarti() {
+  const odemeler = useKesinOdemeler();
+  const bugun = useBugun();
+  const buAy = bugun.slice(0, 7);
+  const gelecek = sonrakiDonem(buAy);
+  const ay = (d: string) => donemAdi(d).split(" ")[0];
+  const gruplar = [
+    { ad: `${ay(buAy)} (kalan günler)`, l: odemeler.filter((o) => o.tarih.slice(0, 7) <= buAy) },
+    { ad: ay(gelecek), l: odemeler.filter((o) => o.tarih.slice(0, 7) === gelecek) },
+    { ad: "Daha sonra", l: odemeler.filter((o) => o.tarih.slice(0, 7) > gelecek) },
+  ];
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2"><Landmark className="size-5 text-primary" />Kesinleşen ödemeler</CardTitle>
+        <CardDescription>Onaylı siparişler (teslim + vade) ve ödeme onayındaki taşeron hakedişleri, KDV dahil</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ul className="divide-y">
+          {gruplar.map((g) => (
+            <li key={g.ad} className="flex items-center justify-between gap-3 py-2.5">
+              <span className="text-sm font-medium">{g.ad}<span className="ml-1.5 text-xs text-muted-foreground">{g.l.length} ödeme</span></span>
+              <span className="font-semibold tabular whitespace-nowrap">{fmtMilyon(g.l.reduce((a, o) => a + o.tutarKurus, 0) / 100)}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button asChild size="sm" variant="outline"><AppLink to="satinalma">Satın alma</AppLink></Button>
+          <Button asChild size="sm" variant="outline"><AppLink to="hakedis">Hakediş</AppLink></Button>
+          <Button asChild size="sm" variant="ghost"><AppLink to="kasa">Kasa <ArrowRight /></AppLink></Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

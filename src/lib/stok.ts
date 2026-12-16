@@ -4,6 +4,8 @@
  * Aşama 4'te AI yalnızca rapor metninden "hangi iş, hangi kat" bilgisini çıkaracak.
  */
 
+import { depoOlustur } from "./depo";
+
 export type StokKalemi = { id: string; ad: string; birim: string; miktar: number; min: number };
 
 export const STOK_BASLANGIC: StokKalemi[] = [
@@ -70,3 +72,36 @@ export const STOK_ONERILERI: StokOnerisi[] = [
   { id: "o1", raporId: "r10", raporTarihi: "2026-12-08", is: "1. kat şap", metraj: 40, birim: "m²", kaynak: "Metraj: 1. kat ıslak hacim şapı (40 m², 5 cm)", formul: sap.formul, sarfiyat: sap.sarfiyat },
   { id: "o2", raporId: "r10", raporTarihi: "2026-12-08", is: "4. kat iç duvar örümü", metraj: 60, birim: "m²", kaynak: "Rapor: “4. katta 60 m² iç duvar örüldü”", formul: duvar.formul, sarfiyat: duvar.sarfiyat },
 ];
+
+// ---------------- Depo (stok ve hareketler) ----------------
+export type StokHareketi = {
+  id: string;
+  tarih: string;
+  yon: "giris" | "cikis";
+  kalem: string;
+  miktar: string;
+  aciklama: string;
+  kaynak: "irsaliye" | "manuel" | "otomatik" | "satinalma";
+};
+export const STOK_KAYNAK_ADI: Record<StokHareketi["kaynak"], string> = { irsaliye: "İrsaliye", manuel: "Elle", otomatik: "Otomatik", satinalma: "Satın alma" };
+
+const ORNEK_HAREKETLER: StokHareketi[] = [
+  { id: "h1", tarih: "7 Ara", yon: "giris", kalem: "C30 beton", miktar: "18 m³", aciklama: "Marmara Hazır Beton", kaynak: "irsaliye" },
+  { id: "h2", tarih: "6 Ara", yon: "giris", kalem: "C30 beton", miktar: "120 m³", aciklama: "Marmara Hazır Beton", kaynak: "irsaliye" },
+  { id: "h3", tarih: "6 Ara", yon: "cikis", kalem: "Bağ teli", miktar: "15 kg", aciklama: "5. kat döşeme demiri", kaynak: "manuel" },
+  { id: "h4", tarih: "5 Ara", yon: "giris", kalem: "Ø16 demir", miktar: "12,5 ton", aciklama: "Kardemir Bayi", kaynak: "irsaliye" },
+];
+
+/** Örnek depo: Kartal Konut Projesi B Blok (s1) */
+export const STOK_SANTIYE_ID = "s1";
+export const stokDeposu = depoOlustur<StokKalemi[]>(STOK_BASLANGIC);
+export const hareketDeposu = depoOlustur<StokHareketi[]>(ORNEK_HAREKETLER);
+
+const bugunKisa = () => new Date().toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
+
+export function stokHareketEkle(h: Omit<StokHareketi, "id" | "tarih">) {
+  hareketDeposu.ayarla((l) => [{ ...h, id: "h" + Date.now() + Math.random().toString(36).slice(2, 6), tarih: bugunKisa() }, ...l]);
+}
+export function stokMiktarDegistir(id: string, fark: number) {
+  stokDeposu.ayarla((l) => l.map((s) => (s.id === id ? { ...s, miktar: Math.max(0, Number((s.miktar + fark).toFixed(2))) } : s)));
+}

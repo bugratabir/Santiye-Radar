@@ -1,12 +1,13 @@
 "use client";
 import * as React from "react";
 import {
-  Bell, Boxes, ChartGantt, Handshake, Landmark, Menu as MenuIkon, Ruler, UserCheck, Building2, CalendarRange, ClipboardList, HardHat, LayoutDashboard, LogOut, Settings, ShieldAlert, SquarePen,
+  Bell, Boxes, FolderOpen, Share2, Tractor, ChartGantt, Handshake, Landmark, ListChecks, Menu as MenuIkon, Ruler, UserCheck, Building2, CalendarRange, ClipboardList, HardHat, LayoutDashboard, LogOut, Settings, ShieldAlert, ShieldCheck, ShoppingCart, SquarePen,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AppLink, EKRAN_YETKI, useDurum, useNav, type Ekran } from "@/lib/uygulama";
 import { BILDIRIMLER, DEMO_SEF_ID, ROL_ADLARI, SIRKET, kullaniciBul, santiyeBul, type Rol } from "@/lib/ornek-veri";
 import { Button } from "@/components/ui/button";
+import { CevrimdisiSeridi, CevrimdisiYonetici } from "@/components/cevrimdisi";
 
 type Oge = { ekran: Ekran; ad: string; kisa?: string; ikon: React.ComponentType<{ className?: string }>; grup: "ana" | "saha" | "finans" | "ayar" };
 
@@ -19,11 +20,17 @@ export const MODULLER: Oge[] = [
   { ekran: "santiyeler", ad: "Şantiyeler", ikon: Building2, grup: "saha" },
   { ekran: "isprogrami", ad: "İş Programı", kisa: "Program", ikon: ChartGantt, grup: "saha" },
   { ekran: "raporlar", ad: "Saha Raporları", kisa: "Raporlar", ikon: ClipboardList, grup: "saha" },
+  { ekran: "gorevler", ad: "Görevler ve Eksikler", kisa: "Görevler", ikon: ListChecks, grup: "saha" },
   { ekran: "puantaj", ad: "Puantaj", ikon: UserCheck, grup: "saha" },
   { ekran: "stok", ad: "Malzeme ve Stok", kisa: "Stok", ikon: Boxes, grup: "saha" },
-  { ekran: "hakedis", ad: "Taşeron ve Hakediş", kisa: "Hakediş", ikon: Handshake, grup: "finans" },
+  { ekran: "satinalma", ad: "Satın Alma", ikon: ShoppingCart, grup: "saha" },
+  { ekran: "isg", ad: "İSG ve Kalite", kisa: "İSG", ikon: ShieldCheck, grup: "saha" },
+  { ekran: "dokumanlar", ad: "Doküman Arşivi", kisa: "Dokümanlar", ikon: FolderOpen, grup: "saha" },
+  { ekran: "makineler", ad: "Makine ve Araçlar", kisa: "Makineler", ikon: Tractor, grup: "saha" },
+  { ekran: "hakedis", ad: "Hakediş ve Sözleşme", kisa: "Hakediş", ikon: Handshake, grup: "finans" },
   { ekran: "kasa", ad: "Kasa ve Cari", kisa: "Kasa", ikon: Landmark, grup: "finans" },
   { ekran: "ayarlar", ad: "Fiyatlar ve Ekip", kisa: "Ayarlar", ikon: Settings, grup: "ayar" },
+  { ekran: "portallar", ad: "İşveren Portalı", kisa: "Portal", ikon: Share2, grup: "ayar" },
   { ekran: "bildirimler", ad: "Bildirimler", ikon: Bell, grup: "ayar" },
 ];
 export const GRUP_ADLARI = { ana: "Öne çıkan", saha: "Saha", finans: "Finans", ayar: "Ayarlar" } as const;
@@ -32,7 +39,7 @@ export const GRUP_ADLARI = { ana: "Öne çıkan", saha: "Saha", finans: "Finans"
 const ALT_MENU: Record<Rol, Ekran[]> = {
   patron: ["panel", "santiyeler", "plan", "metraj"],
   muhasebe: ["panel", "kasa", "hakedis", "plan"],
-  sef: ["rapor", "puantaj", "plan", "stok"],
+  sef: ["rapor", "puantaj", "gorevler", "stok"],
 };
 
 /** Seçili menü öğesi: canlı turuncu zemin + net açık turuncu çerçeve (lacivert üstünde). */
@@ -90,6 +97,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[264px_minmax(0,1fr)]">
+      <CevrimdisiYonetici />
       {/* Kenar menüsü (masaüstü) */}
       <aside className="lacivert sticky top-0 hidden h-dvh flex-col border-r bg-sidebar lg:flex">
         <div className="flex items-center gap-2.5 px-5 pt-5 pb-1">
@@ -157,6 +165,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12">
+          <CevrimdisiSeridi />
           {yetkili ? children : <YetkiYok />}
         </main>
 
