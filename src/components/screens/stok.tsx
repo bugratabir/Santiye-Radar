@@ -2,6 +2,7 @@
 import * as React from "react";
 import { AlertTriangle, Boxes, Camera, Check, Loader2, PackageMinus, PackagePlus, ScanLine, ShoppingCart, Sparkles, X } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
+import { CsvButonu } from "@/components/csv-butonu";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -56,6 +57,7 @@ export function StokEkrani() {
           <div className="flex flex-wrap gap-2">
             <Button size="lg" onClick={() => ac("giris")}><PackagePlus />Malzeme girişi</Button>
             <Button size="lg" variant="koyu" onClick={() => ac("cikis")}><PackageMinus />Malzeme çıkışı</Button>
+            <CsvButonu className="h-12" dosyaAdi="stok" basliklar={["Malzeme", "Miktar", "Birim", "Kritik seviye", "Durum"]} satirlar={() => stok.map((k) => [k.ad, k.miktar, k.birim, k.min, k.miktar < k.min ? "Kritik" : "Yeterli"])} />
           </div>
         }
       />

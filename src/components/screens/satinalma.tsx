@@ -7,6 +7,7 @@
 import * as React from "react";
 import { AlertTriangle, Ban, Check, CheckCircle2, ImagePlus, Loader2, MessageCircle, PackageCheck, Plus, RotateCcw, Send, ShoppingCart, Siren, Trash2, Truck, X } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
+import { CsvButonu } from "@/components/csv-butonu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -119,7 +120,13 @@ export function SatinAlmaEkrani() {
       <EkranBasligi
         baslik="Satın alma"
         aciklama="Talep, teklif karşılaştırma, onay, sipariş ve teslim"
-        sag={<Button size="lg" onClick={() => { setPencereNo((n) => n + 1); setYeni(true); }}><Plus />Yeni talep</Button>}
+        sag={
+          <div className="flex flex-wrap gap-2">
+            <CsvButonu className="h-12" dosyaAdi="satin-alma" basliklar={["No", "Şantiye", "Malzeme", "Miktar", "Birim", "Talep eden", "Talep tarihi", "İhtiyaç tarihi", "Durum", "Tedarikçi", "Birim fiyat (TL)", "Vade (gün)"]}
+              satirlar={() => kapsam.map((x) => { const t = x.teklifler.find((y) => y.id === x.secilenTeklifId); return [x.no, santiyeBul(x.santiyeId)?.ad ?? "", x.malzeme, x.miktar, x.birim, x.talepEden, x.talepTarihi, x.ihtiyacTarihi, SATIN_ALMA_DURUM_ADI[x.durum], t?.tedarikci ?? "", t?.birimFiyat ?? "", t?.vadeGun ?? ""]; })} />
+            <Button size="lg" onClick={() => { setPencereNo((n) => n + 1); setYeni(true); }}><Plus />Yeni talep</Button>
+          </div>
+        }
       />
 
       <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">

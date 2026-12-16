@@ -8,6 +8,8 @@
 import * as React from "react";
 import { Ban, CheckCircle2, FileText, Handshake, MessageCircle, Plus, Printer, RotateCcw, Send, Trash2, X } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
+import { CsvButonu } from "@/components/csv-butonu";
+import { csvTL } from "@/lib/csv";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -97,6 +99,8 @@ export function HakedisEkrani() {
           <div className="flex gap-2">
             <Button size="lg" onClick={() => ac("sozlesme")}><Plus />Yeni sözleşme</Button>
             <Button size="lg" variant="outline" onClick={() => ac("ekis")}><Plus />Ek iş</Button>
+            <CsvButonu className="h-12" dosyaAdi="hakedisler" basliklar={["Firma", "Taraf", "Şantiye", "Hakediş no", "Dönem", "Durum", "Net (TL)", "Kümülatif (TL)", "Gerçekleşme %"]}
+              satirlar={() => hakedisler.flatMap((h) => { const sz = sozlesmeler.find((x) => x.id === h.sozlesmeId); if (!sz) return []; const r = hakedisHesapla(sz, h, hakedisler, ekIsler); return [[sz.firma, sz.taraf === "taseron" ? "Taşeron" : "İşveren", santiyeBul(sz.santiyeId)?.ad ?? "", h.no, h.donem, HAKEDIS_DURUM_ADI[sz.taraf][h.durum], csvTL(r.net), csvTL(r.kumulatif), r.gerceklesme]]; })} />
           </div>
         }
       />

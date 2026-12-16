@@ -35,6 +35,11 @@ export type Ekran =
   | "dokumanlar"
   | "makineler"
   | "portallar"
+  | "nakit"
+  | "cekler"
+  | "teklifler"
+  | "satislar"
+  | "devameden"
   | "menu";
 
 type NavDegeri = { ekran: Ekran; git: (e: Ekran) => void; mod: "next" | "hash" };
@@ -201,5 +206,10 @@ export const EKRAN_YETKI: Record<Ekran, Rol[]> = {
   dokumanlar: ["patron", "muhasebe", "sef"],
   makineler: ["patron", "muhasebe", "sef"],
   portallar: ["patron"],
+  nakit: ["patron", "muhasebe"],
+  cekler: ["patron", "muhasebe"],
+  teklifler: ["patron", "muhasebe"],
+  satislar: ["patron", "muhasebe"],
+  devameden: ["patron"],
   menu: ["patron", "muhasebe", "sef"],
 };

@@ -2,6 +2,7 @@
 import * as React from "react";
 import { Check, CheckCircle2, Info, QrCode, ScanLine, Smartphone, UserPlus, WifiOff, X } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
+import { CsvButonu } from "@/components/csv-butonu";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -78,6 +79,7 @@ export function PuantajEkrani() {
           <div className="flex gap-2">
             <Button variant="koyu" size="lg" onClick={() => { setPencereNo((n) => n + 1); setEkleAcik(true); }}><UserPlus />İşçi ekle</Button>
             <Button variant="outline" size="lg" onClick={() => setQrAcik(true)}><QrCode />QR ile yoklama</Button>
+            <CsvButonu className="h-12" dosyaAdi={`puantaj-${santiyeId}`} basliklar={["İşçi", "Meslek", "Bugün"]} satirlar={() => ekip.map((x, i) => [x.ad, x.is, durum[i] === "tam" ? "Tam gün" : durum[i] === "yarim" ? "Yarım gün" : "Gelmedi"])} />
           </div>
         }
       />

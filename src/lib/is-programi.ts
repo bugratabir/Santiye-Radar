@@ -19,7 +19,9 @@ export type Faaliyet = {
   bitis: string; // YYYY-MM-DD (dahil)
   miktar?: number;
   birim?: string;
-  maliyet?: number; // TL, dosyada varsa
+  maliyet?: number; // TL, dosyada varsa ya da fiyat kartından hesaplandıysa
+  /** Eşleştirilen fiyat kartı kalemi (nakit tahmininde ödeme vadesini belirler) */
+  kalemId?: string;
 };
 
 /** Bir şantiye için yüklenmiş bir aylık iş programı dosyası */

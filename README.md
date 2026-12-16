@@ -33,6 +33,10 @@ npm run onizleme   # tek klasörlük tarayıcı önizlemesi üretir (dist-onizle
 | `src/app/api/ai/cizim/route.ts` | Gemini'ye yalnızca katman özetini (birkaç KB) gönderir, eşleştirme ve yorum alır |
 | `src/lib/ai/gemini-sunucu.ts` | Ortak Gemini çağrısı, Türkçe hata mesajları, büyük PDF'ler için Files API |
 | `src/lib/ai/xlsx-metin.ts` | Excel (.xlsx) dosyasını Gemini için metne çevirir, kaydedilmemiş formülleri saf JS ile hesaplar |
+| `src/lib/nakit.ts` | **Nakit akışı motoru**: plan, iş programı, sipariş, hakediş, çek ve satışlardan ödeme vadesiyle ay ay giriş/çıkış; elle düzeltmeler ve tahmin ↔ gerçekleşen |
+| `src/lib/is-programi-oku.ts` | MS Project / Primavera / Excel iş programını tarayıcıda okur, fiyat kartıyla eşleştirir, aylara böler |
+| `src/lib/cek.ts`, `satis.ts`, `teklif.ts`, `csv.ts` | Çek-senet, daire satışı, keşif-teklif verisi ve Excel (CSV) aktarımı |
+| `src/components/shell/menu.ts` | Kategori → alt sayfa menü yapısı (kenar menüsü ve mobil Menü ekranı) |
 | `src/lib/uygulama.tsx` | Rol, fiyat kartı ve raporlar için geçici durum; rol bazlı ekran yetkileri |
 | `src/lib/ornek-veri.ts` | Örnek şantiyeler, fiyatlar, raporlar, uyarılar |
 | `public/sw.js`, `src/app/manifest.ts` | PWA iskeleti |
@@ -40,6 +44,8 @@ npm run onizleme   # tek klasörlük tarayıcı önizlemesi üretir (dist-onizle
 ## Modüller
 
 Ana 6 modül: Giriş/şirket kurulumu/roller · Patron paneli · Birim fiyat kartı · Günlük saha raporu · Gelecek ay iş planı ve maliyet tahmini · Bildirimler
+
+Para ve satış (rapordan): **Nakit akışı** (ödeme vadeleri, tahmin / kesin / gerçekleşen, elle düzeltme) · **Çek ve senetler** (verilen, alınan, ciro, vade takvimi) · **Daire satışı ve alıcılar** (ödeme planı, seçimler, değişiklik talepleri) · **Keşif ve teklif** · **Devam eden şantiye sihirbazı** · İş programı dosyası okuma (MS Project XML, Primavera XML/XER, Excel, CSV) · Tüm ana tablolarda Excel'e aktarım (CSV)
 
 Ek modüller: Puantaj · Hakediş ve sözleşmeler · Satın alma · İSG ve kalite · Doküman arşivi · Makine ve araçlar · İşveren portalı · Malzeme ve stok (irsaliyeden otomatik kayıt) · Kasa ve cari · Metraj (manuel + AI) · Görevler ve eksikler
 
