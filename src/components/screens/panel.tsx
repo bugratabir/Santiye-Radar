@@ -1,15 +1,16 @@
 "use client";
 import * as React from "react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from "recharts";
-import { ArrowRight, Camera, FolderOpen, Landmark, ListChecks, ShieldCheck, Sparkles, Tractor, Users } from "lucide-react";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend, Cell, Line, LineChart } from "recharts";
+import { ArrowRight, Building2, Wallet, CalendarRange, HardHat, BarChart3, TrendingUp, Camera, FolderOpen, Landmark, ListChecks, ShieldCheck, Sparkles, Tractor, Users } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { AppLink, useBugun, useDurum } from "@/lib/uygulama";
+import { santiyeIlerlemesi } from "@/lib/is-programi";
 import { nakitTahmini } from "@/lib/tahmin";
 import { fmtMilyon, fmtTL } from "@/lib/hesap";
-import { AI_UYARILARI, AYLIK_HARCAMA, GELECEK_AY, SANTIYELER, TAHMIN_AYLARI, goreliGun, kullaniciBul, santiyeBul } from "@/lib/ornek-veri";
+import { AI_UYARILARI, AYLIK_HARCAMA, GELECEK_AY, SANTIYELER, goreliGun, kullaniciBul, santiyeBul } from "@/lib/ornek-veri";
 import { DurumRozeti, HAVA_IKON, OrnekVeriNotu, SANTIYE_RENK, SeviyeIkonu } from "./ortak";
 import { SantiyeMSeridi, useEksikGun } from "./santiye-m";
 import { useGorevOzeti } from "./gorevler";
@@ -26,41 +27,116 @@ const kasimToplam = (() => {
 })();
 
 export function PanelEkrani() {
-  const { fiyatlar, raporlar } = useDurum();
+  const { fiyatlar, raporlar, santiyeler, programlar } = useDurum();
   const bugun = useBugun();
   const t = React.useMemo(() => nakitTahmini(fiyatlar), [fiyatlar]);
   const ocak = t.toplam[0];
   const fark = ((ocak - kasimToplam) / kasimToplam) * 100;
+  const projeDurumlari = santiyeler.map((s) => ({ s, d: santiyeIlerlemesi(s, programlar, bugun) }));
+  const toplamHarcama = projeDurumlari.reduce((a, { d }) => a + d.harcanan, 0);
+  const ortalama = projeDurumlari.length ? Math.round(projeDurumlari.reduce((a, { d }) => a + d.ilerleme, 0) / projeDurumlari.length) : 0;
+  const [grafikTuru, setGrafikTuru] = React.useState<"sutun" | "cizgi">("sutun");
+  const harcamaTrend = AYLIK_HARCAMA.map((a) => ({ ay: a.ay, toplam: Math.round((a.beton + a.demir + a.iscilik + a.diger) * 100) / 100 }));
+  const metrikler = [
+    { ad: "Toplam proje", deger: String(santiyeler.length), not: "Kayıtlı şantiyeler", ikon: Building2 },
+    { ad: "Toplam harcama", deger: fmtMilyon(toplamHarcama), not: "Tüm şantiyeler · TL", ikon: Wallet },
+    { ad: "Gelecek ay planlanan harcama", deger: fmtMilyon(ocak), not: GELECEK_AY + " · KDV hariç", ikon: CalendarRange },
+    { ad: "Ortalama proje ilerlemesi", deger: "%" + ortalama, not: "Harcama / sözleşme veya keşif", ikon: HardHat },
+  ];
 
   return (
     <>
       <EkranBasligi
-        baslik={`${GELECEK_AY.split(" ")[0]} ayında ${fmtMilyon(ocak)} nakit gerekecek`}
-        aciklama={`4 aktif şantiyenin iş planı × birim fiyat kartınız. Kasım harcamasından %${Math.abs(fark).toFixed(0)} ${fark >= 0 ? "fazla" : "az"}.`}
-        sag={<Button asChild variant="outline"><AppLink to="plan">Planı düzenle <ArrowRight /></AppLink></Button>}
+        baslik="Genel bakış"
+        aciklama="Şantiyelerinizdeki son durumu ve önemli metrikleri tek ekranda takip edin."
+        sag={<Button asChild><AppLink to="plan">Gelecek ay planı <ArrowRight /></AppLink></Button>}
       />
 
-      {/* Büyük rakamlar */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {TAHMIN_AYLARI.map((ay, i) => (
-          <Card key={ay} className={i === 0 ? "border-primary bg-primary text-primary-foreground" : ""}>
-            <CardContent>
-              <div className={i === 0 ? "text-sm font-medium opacity-90" : "text-sm font-medium text-muted-foreground"}>{ay} tahmini</div>
-              <div className="mt-1 font-display text-[clamp(24px,4vw,34px)] leading-none font-bold tabular whitespace-nowrap">{fmtMilyon(t.toplam[i])}</div>
-              <div className={i === 0 ? "mt-2 text-xs opacity-90" : "mt-2 text-xs text-muted-foreground"}>{i === 0 ? "Plan girildi" : "Plan eğilimine göre"}</div>
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {metrikler.map(({ ad, deger, not, ikon: Ikon }) => (
+          <Card key={ad} className="gap-0 py-4">
+            <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-start">
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground"><Ikon className="size-5" /></span>
+              <div className="min-w-0">
+                <div className="text-sm font-medium text-muted-foreground">{ad}</div>
+                <div className="mt-1 text-[clamp(20px,2vw,28px)] leading-tight font-bold tracking-tight tabular">{deger}</div>
+                <div className="mt-2 text-xs text-muted-foreground">{not}</div>
+              </div>
             </CardContent>
           </Card>
         ))}
+      </div>
+
+      <div className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <Card>
+          <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
+            <div>
+              <CardTitle>Aylık harcama trendi</CardTitle>
+              <CardDescription>Tüm şantiyeler · gerçekleşen harcama (milyon ₺)</CardDescription>
+            </div>
+            <div className="flex gap-1 rounded-xl bg-muted p-1" role="group" aria-label="Grafik türü">
+              <Button size="sm" variant={grafikTuru === "cizgi" ? "default" : "ghost"} aria-pressed={grafikTuru === "cizgi"} onClick={() => setGrafikTuru("cizgi")}><TrendingUp />Çizgi</Button>
+              <Button size="sm" variant={grafikTuru === "sutun" ? "default" : "ghost"} aria-pressed={grafikTuru === "sutun"} onClick={() => setGrafikTuru("sutun")}><BarChart3 />Sütun</Button>
+            </div>
+          </CardHeader>
           <CardContent>
-            <div className="text-sm font-medium text-muted-foreground">Kasım gerçekleşen</div>
-            <div className="mt-1 font-display text-[clamp(24px,4vw,34px)] leading-none font-bold tabular whitespace-nowrap">{fmtMilyon(kasimToplam)}</div>
-            <div className="mt-2 text-xs text-muted-foreground">Raporlar + faturalar</div>
+            <div className="h-64 sm:h-72" role="img" aria-label={harcamaTrend.map((a) => a.ay + ": " + a.toplam + " milyon TL").join(", ")}>
+              <ResponsiveContainer width="100%" height="100%">
+                {grafikTuru === "sutun" ? (
+                  <BarChart data={harcamaTrend} margin={{ left: -12, right: 8, top: 12 }}>
+                    <defs>
+                      <linearGradient id="harcamaSoft" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#f7b47c" /><stop offset="100%" stopColor="#f7d9c3" /></linearGradient>
+                      <linearGradient id="harcamaSon" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#ed812f" /><stop offset="100%" stopColor="#f5b47d" /></linearGradient>
+                    </defs>
+                    <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" />
+                    <XAxis dataKey="ay" tickLine={false} axisLine={false} fontSize={12} tick={{ fill: "var(--muted-foreground)" }} />
+                    <YAxis tickLine={false} axisLine={false} fontSize={12} tick={{ fill: "var(--muted-foreground)" }} tickFormatter={(v: number) => v + " Mn"} />
+                    <Tooltip formatter={(v) => fmtMilyon(Number(v) * 1e6)} contentStyle={{ borderRadius: 12, border: "1px solid var(--border)", background: "var(--card)" }} cursor={{ fill: "var(--muted)" }} />
+                    <Bar dataKey="toplam" name="Harcama" radius={[8, 8, 0, 0]} maxBarSize={64} isAnimationActive={false}>
+                      {harcamaTrend.map((a, i) => <Cell key={a.ay} fill={i === harcamaTrend.length - 1 ? "url(#harcamaSon)" : "url(#harcamaSoft)"} />)}
+                    </Bar>
+                  </BarChart>
+                ) : (
+                  <LineChart data={harcamaTrend} margin={{ left: -12, right: 12, top: 12 }}>
+                    <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" />
+                    <XAxis dataKey="ay" tickLine={false} axisLine={false} fontSize={12} tick={{ fill: "var(--muted-foreground)" }} />
+                    <YAxis tickLine={false} axisLine={false} fontSize={12} tick={{ fill: "var(--muted-foreground)" }} tickFormatter={(v: number) => v + " Mn"} />
+                    <Tooltip formatter={(v) => fmtMilyon(Number(v) * 1e6)} contentStyle={{ borderRadius: 12, border: "1px solid var(--border)", background: "var(--card)" }} />
+                    <Line type="monotone" dataKey="toplam" name="Harcama" stroke="var(--chart-1)" strokeWidth={3} dot={{ r: 4, fill: "var(--card)" }} isAnimationActive={false} />
+                  </LineChart>
+                )}
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex-row items-start justify-between gap-2">
+            <div><CardTitle>Projelerin ilerleme durumu</CardTitle><CardDescription>Harcama bazlı ilerleme</CardDescription></div>
+            <Button asChild variant="ghost" size="sm" className="text-primary"><AppLink to="santiyeler">Tümü <ArrowRight /></AppLink></Button>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y">
+              {projeDurumlari.map(({ s, d }) => (
+                <li key={s.id} className="py-4 first:pt-1 last:pb-1">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="text-sm font-semibold">{s.ad}</span>
+                    <span className="shrink-0 text-sm font-semibold tabular">%{d.ilerleme}</span>
+                  </div>
+                  <Progress value={d.ilerleme} className="mt-3 h-2.5" barClassName="bg-chart-1" />
+                </li>
+              ))}
+            </ul>
           </CardContent>
         </Card>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-5 py-4">
+        <div><h2 className="text-base font-semibold">{GELECEK_AY} nakit ihtiyacı: {fmtMilyon(ocak)}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">İş planı × birim fiyat kartı · Kasım harcamasından %{Math.abs(fark).toFixed(0)} {fark >= 0 ? "fazla" : "az"}</p></div>
+        <Button asChild variant="outline" size="sm"><AppLink to="plan">Planı düzenle <ArrowRight /></AppLink></Button>
+      </div>
+
+      <div className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader>
             <CardTitle>Gelecek 3 ay nakit ihtiyacı</CardTitle>
@@ -124,8 +200,9 @@ export function PanelEkrani() {
 
       <h2 className="mt-8 mb-3 text-xl font-semibold">Aktif şantiyeler</h2>
       <div className="grid gap-3 sm:grid-cols-2">
-        {SANTIYELER.map((s) => {
-          const butce = Math.round((s.harcanan / s.sozlesmeBedeli) * 100);
+        {projeDurumlari.map(({ s, d }) => {
+          const bedel = s.sozlesmeBedeli * (s.paraBirimi === "TRY" ? 1 : (s.kur ?? 0));
+          const butce = bedel > 0 ? Math.round((d.harcanan / bedel) * 100) : 0;
           return (
             <Card key={s.id}>
               <CardContent className="space-y-3">
@@ -136,8 +213,8 @@ export function PanelEkrani() {
                   </div>
                   <DurumRozeti durum={s.durum} />
                 </div>
-                <Satir etiket="İş ilerlemesi" deger={s.ilerleme} />
-                <Satir etiket="Bütçe kullanımı" deger={butce} uyari={butce - s.ilerleme > 3} />
+                <Satir etiket="İş ilerlemesi" deger={d.ilerleme} />
+                <Satir etiket="Bütçe kullanımı" deger={butce} uyari={butce - d.ilerleme > 3} />
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
                   <span className="inline-flex items-center gap-1.5"><Users className="size-4" />Bugün {s.bugunIsci} işçi</span>
                   <span>Şef: {kullaniciBul(s.sefId)?.ad}</span>
@@ -153,7 +230,7 @@ export function PanelEkrani() {
       <div className="mt-8 grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Aylık gerçekleşen harcama</CardTitle>
+            <CardTitle>Aylık harcama dağılımı</CardTitle>
             <CardDescription>Tüm şantiyeler, milyon ₺</CardDescription>
           </CardHeader>
           <CardContent>
@@ -274,7 +351,7 @@ function Satir({ etiket, deger, uyari }: { etiket: string; deger: number; uyari?
         <span className="text-muted-foreground">{etiket}</span>
         <span className={uyari ? "font-semibold text-destructive tabular" : "font-semibold tabular"}>%{deger}</span>
       </div>
-      <Progress value={deger} barClassName={uyari ? "bg-destructive" : etiket === "İş ilerlemesi" ? "bg-success" : undefined} />
+      <Progress value={deger} barClassName={uyari ? "bg-destructive" : etiket === "İş ilerlemesi" ? "bg-chart-1" : undefined} />
     </div>
   );
 }
