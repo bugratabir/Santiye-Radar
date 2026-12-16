@@ -25,6 +25,7 @@ import {
 } from "@/lib/ornek-veri";
 import { cn } from "@/lib/utils";
 import { OrnekVeriNotu } from "./ortak";
+import { kaydiGonder, urldenBlob } from "@/lib/cevrimdisi";
 
 type Sekme = "acik" | "kontrol" | "kapandi" | "hepsi";
 const SEKMELER: { id: Sekme; ad: string; durumlar: GorevDurumu[] }[] = [
@@ -249,7 +250,7 @@ function YeniKayitPenceresi({ acik, onKapat, varsayilanSantiye, santiyeSabit }: 
 
   const kaydet = () => {
     const olusturan = rol === "sef" ? kullaniciBul(DEMO_SEF_ID)?.ad : kullaniciBul("u1")?.ad;
-    gorevEkle({
+    const g: Gorev = {
       id: "g" + Date.now(),
       santiyeId,
       tur,
@@ -265,7 +266,9 @@ function YeniKayitPenceresi({ acik, onKapat, varsayilanSantiye, santiyeSabit }: 
       fotoOnce: foto.length,
       fotoSonra: 0,
       fotoUrl: foto,
-    });
+    };
+    gorevEkle(g);
+    urldenBlob(foto).then((fotolar) => kaydiGonder({ tur: "gorev", ozet: g.baslik, veri: { ...g, fotoUrl: [] }, fotolar }));
     onKapat();
   };
 

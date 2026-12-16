@@ -98,6 +98,17 @@ girişi hızlandırır ve takip eder (`src/lib/santiye-m.ts`, `src/components/sc
 - Beton döküm öncesi 10 maddelik kontrol; liste tamamlanmadan "döküldü" denemez. Önerilen numune sayısı Beton Numuneleri
   Genelgesi 2015/04 tablosundan yaklaşık hesaplanır; 7 ve 28 günlük kırım tarihleri ve sonuçları takip edilir.
 
+## Çevrimdışı çalışma
+
+- `public/sw.js`: kurulumda saha ekranları (rapor, görevler, İSG, stok, puantaj, satın alma, menü…) ve derlenmiş dosyaları
+  önbelleğe alır; sinyal yokken sayfa son haliyle açılır. Sayfalar önce ağdan, derlenmiş dosyalar önce önbellekten gelir.
+  `next.config.ts` sw.js için `Cache-Control: no-cache` gönderir. Yalnızca HTTPS'te (ve localhost'ta) kaydedilir.
+- `src/lib/cevrimdisi.ts`: giden kutusu (IndexedDB). Rapor, görev, İSG kontrolü, kaza / ramak kala, KKD zimmeti, satın alma talebi
+  ve teslim kayıtları fotoğraflarıyla önce telefona yazılır; bağlantı gelince sırayla gönderilir. Uygulama kapanıp açılırsa
+  bekleyen kayıtlar ekranlara geri konur. Prototipte "gönderme" kutudan silmektir; Aşama 2'de Supabase'e yüklenecek.
+- Rapor formu yazılırken taslak telefona kaydedilir; yarım kalan rapor geri gelir.
+- Her ekranın üstünde bağlantı şeridi; Menü'de bekleyen kayıtlar ve "bağlantı yokmuş gibi dene" anahtarı.
+
 Modül verileri `src/lib/depo.ts` ile modül başına küçük depolarda tutulur; Supabase'e geçişte yalnızca depolar değişir.
 
 Roller: Patron (her şey), Muhasebe (finans ve tahmin, ekip yönetimi yok), Şantiye Şefi (yalnızca kendi şantiyesi, şirket kasası yok).
@@ -107,7 +118,7 @@ Roller: Patron (her şey), Muhasebe (finans ve tahmin, ekip yönetimi yok), Şan
 1. Supabase: Auth, `company_id` ile çok kiracılı tablolar ve RLS
 2. Şantiye ve günlük rapor kayıtları, fotoğrafların Storage'a yüklenmesi
 3. AI: metin/Excel/XML ayrıştırma, risk yorumu, yönetici özeti, PDF
-4. Sesli giriş, push bildirimleri, çevrimdışı rapor kuyruğu
+4. Sesli giriş, push bildirimleri
 
 ## Gemini anahtarı (AI metraj)
 

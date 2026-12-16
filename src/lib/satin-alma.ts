@@ -7,6 +7,7 @@ import { depoOlustur } from "./depo";
 import { KDV_ORANI } from "./hesap";
 import { DEMO_BUGUN, DEMO_SEF_ID, bugunISO, gunEkle, gunFarki, kullaniciBul, type Rol } from "./ornek-veri";
 import { STOK_SANTIYE_ID, stokHareketEkle, stokMiktarDegistir } from "./stok";
+import { kaydiGonder, urldenBlob } from "./cevrimdisi";
 
 export type OdemeSekli = "havale" | "cek" | "senet" | "kart" | "nakit";
 export const ODEME_SEKLI_ADI: Record<OdemeSekli, string> = { havale: "Havale", cek: "Çek", senet: "Senet", kart: "Kredi kartı", nakit: "Nakit" };
@@ -160,17 +161,21 @@ export function rolKullanici(rol: Rol) {
 
 export function yeniTalepOlustur(v: { santiyeId: string; malzeme: string; stokId?: string; fiyatKartiId?: string; miktar: number; birim: string; ihtiyacTarihi: string; acil: boolean; not?: string; rol: Rol }) {
   const id = "sa" + Date.now().toString(36);
-  satinAlmaDeposu.ayarla((l) => {
-    const sonNo = Math.max(0, ...l.map((x) => Number(x.no.replace(/\D/g, "")) || 0));
-    const { rol, ...alanlar } = v;
-    return [{ ...alanlar, id, no: `SA-${String(sonNo + 1).padStart(3, "0")}`, talepEden: rolKullanici(rol), talepTarihi: bugunISO(), teklifler: [], teslimler: [], durum: "talep" }, ...l];
-  });
+  const l = satinAlmaDeposu.al();
+  const sonNo = Math.max(0, ...l.map((x) => Number(x.no.replace(/\D/g, "")) || 0));
+  const { rol, ...alanlar } = v;
+  const sa: SatinAlma = { ...alanlar, id, no: `SA-${String(sonNo + 1).padStart(3, "0")}`, talepEden: rolKullanici(rol), talepTarihi: bugunISO(), teklifler: [], teslimler: [], durum: "talep" };
+  satinAlmaDeposu.ayarla((eski) => [sa, ...eski]);
+  void kaydiGonder({ tur: "talep", ozet: `${sa.no} · ${fmtMiktar(sa.miktar)} ${sa.birim} ${sa.malzeme}`, veri: sa });
   return id;
 }
+const fmtMiktar = (n: number) => n.toLocaleString("tr-TR");
 
 /** Teslim kaydı; malzeme depo takibindeyse stoğa giriş yapar, miktar tamamlanınca talebi kapatır */
 export function teslimAl(sa: SatinAlma, t: Omit<Teslim, "id">) {
-  const teslimler = [...sa.teslimler, { ...t, id: "d" + Date.now().toString(36) }];
+  const yeni: Teslim = { ...t, id: "d" + Date.now().toString(36) };
+  const teslimler = [...sa.teslimler, yeni];
+  urldenBlob(t.fotoUrl).then((fotolar) => kaydiGonder({ tur: "teslim", ozet: `${sa.no} · ${fmtMiktar(t.miktar)} ${sa.birim} ${sa.malzeme}`, veri: { satinAlmaId: sa.id, teslim: { ...yeni, fotoUrl: [] } }, fotolar }));
   const toplam = teslimler.reduce((a, x) => a + x.miktar, 0);
   satinAlmaGuncelle(sa.id, { teslimler, durum: toplam >= sa.miktar ? "teslim" : "siparis" });
   if (sa.stokId && sa.santiyeId === STOK_SANTIYE_ID) {

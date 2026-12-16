@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { AppLink, EKRAN_YETKI, useDurum, useNav, type Ekran } from "@/lib/uygulama";
 import { BILDIRIMLER, DEMO_SEF_ID, ROL_ADLARI, SIRKET, kullaniciBul, santiyeBul, type Rol } from "@/lib/ornek-veri";
 import { Button } from "@/components/ui/button";
+import { CevrimdisiSeridi, CevrimdisiYonetici } from "@/components/cevrimdisi";
 
 type Oge = { ekran: Ekran; ad: string; kisa?: string; ikon: React.ComponentType<{ className?: string }>; grup: "ana" | "saha" | "finans" | "ayar" };
 
@@ -93,6 +94,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[264px_minmax(0,1fr)]">
+      <CevrimdisiYonetici />
       {/* Kenar menüsü (masaüstü) */}
       <aside className="lacivert sticky top-0 hidden h-dvh flex-col border-r bg-sidebar lg:flex">
         <div className="flex items-center gap-2.5 px-5 pt-5 pb-1">
@@ -160,6 +162,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12">
+          <CevrimdisiSeridi />
           {yetkili ? children : <YetkiYok />}
         </main>
 

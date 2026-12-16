@@ -16,11 +16,16 @@ import { DEMO_SEF_ID, HAVA_ADLARI, SANTIYELER, bugunISO, gunFarki, kullaniciBul,
 import { cn } from "@/lib/utils";
 import { HAVA_IKON } from "./ortak";
 import { SantiyeMAktarPenceresi } from "./santiye-m";
+import { useDepo } from "@/lib/depo";
+import { baglantiDeposu, cevrimiciMi, kaydiGonder } from "@/lib/cevrimdisi";
 
 type Foto = { id: string; url: string; blob: Blob; once: number; sonra: number };
 
 // Sesli giriş simülasyonu: Aşama 4'te gerçek ses → yazı (AI) servisine bağlanacak.
 const ORNEK_SESLI_NOT = "Bugün B blokta 45 işçi çalıştı, 5. kat döşemeye 120 metreküp beton döküldü. Yarın demirciler 6. kata başlıyor. Pompa 1 saat gecikti.";
+
+/** Yarım kalan rapor telefona yazılır: uygulama kapansa ya da şarj bitse de kaybolmaz */
+const TASLAK = "sr-rapor-taslak";
 
 export function RaporEkrani() {
   const { rol, fiyatlar, raporEkle } = useDurum();
@@ -47,6 +52,9 @@ export function RaporEkrani() {
   const [aktarAcik, setAktarAcik] = React.useState(false);
   const dosyaRef = React.useRef<HTMLInputElement>(null);
   const bugun = useBugun();
+  const baglanti = useDepo(baglantiDeposu);
+  const [kuyrukta, setKuyrukta] = React.useState(false);
+  const [taslakGeldi, setTaslakGeldi] = React.useState(false);
 
   // Konum: fotoğraf damgası ve hava durumu için. "otomatik" = hava ve sıcaklık servisten geldi.
   const [konum, setKonum] = React.useState<Konum | null>(null);
@@ -75,6 +83,30 @@ export function RaporEkrani() {
   }, [santiyeId]);
 
   React.useEffect(() => setTarih(bugunISO()), []);
+  React.useEffect(() => {
+    try {
+      const t = JSON.parse(localStorage.getItem(TASLAK) ?? "null");
+      if (t) {
+        setNot(t.not ?? ""); setMahal(t.mahal ?? ""); setEngel(t.engel ?? ""); setMalzeme(t.malzeme ?? "");
+        if (t.isci) setIsci(t.isci);
+        setTaslakGeldi(true);
+      }
+    } catch {
+      /* bozuk taslak yok sayılır */
+    }
+  }, []);
+  React.useEffect(() => {
+    if (gonderilen || !(not || mahal || engel || malzeme)) return;
+    try {
+      localStorage.setItem(TASLAK, JSON.stringify({ not, mahal, engel, malzeme, isci }));
+    } catch {
+      /* depolama dolu */
+    }
+  }, [not, mahal, engel, malzeme, isci, gonderilen]);
+  const taslakSil = () => {
+    try { localStorage.removeItem(TASLAK); } catch { /* depolama yok */ }
+    setTaslakGeldi(false);
+  };
   // İzin daha önce verildiyse form açılır açılmaz konum ve hava gelsin (izin penceresi açılmaz)
   React.useEffect(() => { konumIzniVar().then((v) => { if (v) konumVeHava(); }); }, [konumVeHava]);
 
@@ -140,6 +172,10 @@ export function RaporEkrani() {
       santiyeM: { girildi: false },
     };
     raporEkle(r);
+    // Önce telefondaki giden kutusuna yazılır; bağlantı varsa hemen gönderilir
+    setKuyrukta(!cevrimiciMi());
+    void kaydiGonder({ tur: "rapor", ozet: `${santiyeBul(santiyeId)?.ad ?? ""} · ${tarihMetni(r.tarih)}`, veri: r, fotolar: fotolar.map((f) => f.blob) });
+    taslakSil();
     setGonderilen(r);
     window.scrollTo(0, 0);
   };
@@ -151,8 +187,13 @@ export function RaporEkrani() {
     return (
       <div className="mx-auto max-w-lg pt-6 text-center">
         <CheckCircle2 className="mx-auto size-16 text-success" />
-        <h1 className="mt-4 text-[28px] font-bold">Rapor gönderildi</h1>
+        <h1 className="mt-4 text-[28px] font-bold">{kuyrukta ? "Rapor telefona kaydedildi" : "Rapor gönderildi"}</h1>
         <p className="mt-2 text-muted-foreground">{santiyeBul(santiyeId)?.ad} · {tarih && tarihMetni(tarih)}</p>
+        {kuyrukta && (
+          <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+            Şu an bağlantı yok. Rapor fotoğraflarıyla birlikte telefonda saklanıyor; sinyal gelince kendiliğinden gönderilecek. Uygulamayı kapatsanız da kaybolmaz.
+          </p>
+        )}
 
         {/* Şantiye-M: şef sahadan çıkmadan Bakanlık defterine de girsin */}
         <div className="mt-6 rounded-xl border-2 border-primary bg-accent p-4 text-left">
@@ -184,7 +225,7 @@ export function RaporEkrani() {
             </div>
           </div>
         )}
-        <p className="mt-4 text-sm text-muted-foreground">Patrona bildirim gitti. İyi akşamlar!</p>
+        <p className="mt-4 text-sm text-muted-foreground">{kuyrukta ? "Bağlantı gelince patrona bildirim gidecek." : "Patrona bildirim gitti."} İyi akşamlar!</p>
         <div className="mt-6 grid gap-2">
           <Button size="xl" variant="outline" onClick={() => { setGonderilen(null); setFotolar([]); setDosyalar([]); setNot(""); setMahal(""); setEngel(""); setMalzeme(""); }}>Yeni rapor</Button>
           <Button asChild size="xl" variant="outline"><AppLink to="raporlar">Raporlarımı gör</AppLink></Button>
@@ -204,6 +245,13 @@ export function RaporEkrani() {
           <a href="#rapor-formu" className="flex flex-col items-center gap-1.5 rounded-xl bg-primary p-3 text-center text-sm font-semibold text-primary-foreground"><SquarePen className="size-6" />Rapor gir</a>
           <button type="button" onClick={() => dosyaRef.current?.click()} className="flex flex-col items-center gap-1.5 rounded-xl border bg-card p-3 text-center text-sm font-semibold"><Camera className="size-6 text-primary" />Fotoğraf yükle</button>
           <AppLink to="plan" className="flex flex-col items-center gap-1.5 rounded-xl border bg-card p-3 text-center text-sm font-semibold"><Plus className="size-6 text-primary" />Gelecek ay hedefi</AppLink>
+        </div>
+      )}
+
+      {taslakGeldi && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-3 text-sm">
+          <span>Yarım kalan rapor taslağınız geri getirildi.</span>
+          <Button type="button" size="sm" variant="ghost" onClick={() => { taslakSil(); setNot(""); setMahal(""); setEngel(""); setMalzeme(""); }}>Taslağı sil</Button>
         </div>
       )}
 
@@ -353,7 +401,7 @@ export function RaporEkrani() {
 
         <div className="sticky bottom-20 z-10 lg:bottom-4">
           {fotolar.length === 0 && <p className="mb-2 rounded-lg bg-card/95 px-3 py-1.5 text-center text-xs text-muted-foreground shadow-sm">Şantiye-M için en az 1 fotoğraf gerekir.</p>}
-          <Button type="submit" size="xl" className="h-16 w-full text-lg shadow-lg">Raporu gönder</Button>
+          <Button type="submit" size="xl" className="h-16 w-full text-lg shadow-lg">{baglanti.cevrimici ? "Raporu gönder" : "Telefona kaydet (çevrimdışı)"}</Button>
         </div>
       </form>
     </div>

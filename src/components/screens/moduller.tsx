@@ -19,6 +19,7 @@ const kisaTarih = (iso: string) => {
 };
 import { cn } from "@/lib/utils";
 import { OrnekVeriNotu } from "./ortak";
+import { CevrimdisiKarti } from "@/components/cevrimdisi";
 
 // ---------------- Menü (mobil "daha fazla") ----------------
 export function MenuEkrani() {
@@ -44,6 +45,7 @@ export function MenuEkrani() {
           </section>
         );
       })}
+      <CevrimdisiKarti />
     </>
   );
 }

@@ -21,14 +21,15 @@ import { fmtSayi } from "@/lib/hesap";
 import {
   BETON_SINIFLARI, DOKUM_MADDELERI, ISG_CALISANLARI, ISG_MADDELERI, KKD_TURLERI, YARALANMA_ADI,
   dokumDeposu, isgKontrolDeposu, kirimDegerlendir, kontrolOzeti, olayDeposu, onerilenNumune, sgkSonGun, zimmetDeposu,
-  type Dokum, type IsgCevap, type IsgMaddeId, type KkdZimmet, type Olay, type Yaralanma,
+  type Dokum, type IsgCevap, type IsgKontrol, type IsgMaddeId, type KkdZimmet, type Olay, type Yaralanma,
 } from "@/lib/isg";
-import { DEMO_SEF_ID, SANTIYELER, SIRKET, bugunISO, gunEkle, gunFarki, kullaniciBul, santiyeBul, tarihMetni } from "@/lib/ornek-veri";
+import { DEMO_SEF_ID, SANTIYELER, SIRKET, type Gorev, bugunISO, gunEkle, gunFarki, kullaniciBul, santiyeBul, tarihMetni } from "@/lib/ornek-veri";
 import { rolKullanici } from "@/lib/satin-alma";
 import { useBugun, useDurum } from "@/lib/uygulama";
 import { cn } from "@/lib/utils";
 import { damgaliFotolar } from "./gorevler";
 import { OrnekVeriNotu } from "./ortak";
+import { kaydiGonder, urldenBlob } from "@/lib/cevrimdisi";
 
 type Sekme = "kontrol" | "olay" | "kkd" | "dokum";
 const SEKMELER: { id: Sekme; ad: string }[] = [
@@ -238,14 +239,18 @@ function KontrolPenceresi({ santiyeId, onKapat }: { santiyeId: string; onKapat: 
     uygunsuz.forEach((m) => {
       const c = cevaplar[m.id]!;
       const gorevId = yeniId("g");
-      gorevEkle({
+      const g: Gorev = {
         id: gorevId, santiyeId, tur: "eksik", baslik: `İSG: ${c.not!.trim()}`, yer: m.ad, sorumlu: sorumlu.trim() || yapan, sonTarih: bugun, durum: "acik", acil: true,
         olusturan: yapan, olusturma: bugun, not: "Günlük İSG kontrolünden açıldı; düzelene kadar o bölgede çalışılmamalı.",
         fotoOnce: c.fotoUrl?.length ?? 0, fotoSonra: 0, fotoUrl: c.fotoUrl ?? [],
-      });
+      };
+      gorevEkle(g);
+      urldenBlob(c.fotoUrl).then((fotolar) => kaydiGonder({ tur: "gorev", ozet: g.baslik, veri: { ...g, fotoUrl: [] }, fotolar }));
       son[m.id] = { ...c, gorevId };
     });
-    isgKontrolDeposu.ayarla((l) => [{ id: yeniId("ik"), santiyeId, tarih: bugun, saat: saatSimdi(), yapan, cevaplar: son }, ...l]);
+    const kontrol: IsgKontrol = { id: yeniId("ik"), santiyeId, tarih: bugun, saat: saatSimdi(), yapan, cevaplar: son };
+    isgKontrolDeposu.ayarla((l) => [kontrol, ...l]);
+    void kaydiGonder({ tur: "isg", ozet: `${santiyeBul(santiyeId)?.ad ?? ""} · ${uygunsuz.length ? `${uygunsuz.length} uygunsuz` : "hepsi uygun"}`, veri: kontrol });
     onKapat();
   };
 
@@ -380,10 +385,12 @@ function OlayPenceresi({ varsayilanSantiye, santiyeSabit, onKapat }: { varsayila
         <form className="mt-4 space-y-4" onSubmit={(e) => {
           e.preventDefault();
           if (!tamam) return;
-          olayDeposu.ayarla((l) => [{
+          const olay: Olay = {
             id: yeniId("o"), santiyeId, tur, tarih, saat, yer: yer.trim(), ...(kisi.trim() ? { kisi: kisi.trim() } : {}), aciklama: aciklama.trim(),
             yaralanma: tur === "ramak-kala" ? "yok" : yaralanma, onlem: onlem.trim(), ...(tanik.trim() ? { tanik: tanik.trim() } : {}), kaydeden: rolKullanici(rol), fotoUrl: foto,
-          }, ...l]);
+          };
+          olayDeposu.ayarla((l) => [olay, ...l]);
+          urldenBlob(foto).then((fotolar) => kaydiGonder({ tur: "olay", ozet: `${tur === "kaza" ? "İş kazası" : "Ramak kala"} · ${olay.yer}`, veri: { ...olay, fotoUrl: [] }, fotolar }));
           onKapat();
         }}>
           <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Olay türü">
@@ -568,7 +575,9 @@ function ZimmetPenceresi({ bilgi, santiyeSabit, onKapat }: { bilgi: { santiyeId:
         <form className="mt-4 space-y-4" onSubmit={(e) => {
           e.preventDefault();
           if (!tamam) return;
-          zimmetDeposu.ayarla((l) => [{ id: yeniId("z"), santiyeId, calisan: calisan.trim(), gorevi: gorevi.trim() || "—", malzemeler, tarih: bugunISO(), veren: rolKullanici(rol), ...(imza ? { imza } : {}) }, ...l]);
+          const z: KkdZimmet = { id: yeniId("z"), santiyeId, calisan: calisan.trim(), gorevi: gorevi.trim() || "—", malzemeler, tarih: bugunISO(), veren: rolKullanici(rol), ...(imza ? { imza } : {}) };
+          zimmetDeposu.ayarla((l) => [z, ...l]);
+          void kaydiGonder({ tur: "zimmet", ozet: `${z.calisan} · ${z.malzemeler.length} donanım`, veri: z });
           onKapat();
         }}>
           {!santiyeSabit && (
