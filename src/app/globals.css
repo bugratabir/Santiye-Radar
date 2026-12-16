@@ -41,7 +41,7 @@
   --celik: #4F6C7C;
   --celik-foreground: #ffffff;
   --celik-soft: #EAF1F4;
-  --turuncu-yuzey: #FFF3EA;
+  --turuncu-yuzey: #FFFAF6;
   --turuncu-cizgi: #EFD2BE;
   --chart-1: #E58A4D;
   --chart-2: #829CA9;
@@ -110,7 +110,7 @@
 :root[data-accent="blue"] {
   --primary: #315E91; --ring: #315E91;
   --accent: #E4EDF9; --accent-foreground: #294F7D;
-  --turuncu-yuzey: #F2F6FC; --turuncu-cizgi: #CDDCF0;
+  --turuncu-yuzey: #F8FAFD; --turuncu-cizgi: #CDDCF0;
   --chart-1: #729DC9; --chart-area: #729DC9;
   --chart-bar-top: #BCD5EE; --chart-bar-mid: #D0E2F4; --chart-bar-bottom: #E5EFF9;
   --chart-last-top: #71A4D6; --chart-last-mid: #89B6E1; --chart-last-bottom: #A4C9EA;
@@ -118,7 +118,7 @@
 :root[data-accent="red"] {
   --primary: #A1444D; --ring: #A1444D;
   --accent: #FBE5E5; --accent-foreground: #94363F;
-  --turuncu-yuzey: #FFF3F3; --turuncu-cizgi: #EFCFD2;
+  --turuncu-yuzey: #FFFAFA; --turuncu-cizgi: #EFCFD2;
   --chart-1: #CF7C83; --chart-area: #CF7C83;
   --chart-bar-top: #EAB0B3; --chart-bar-mid: #F2C5C8; --chart-bar-bottom: #F8DDDF;
   --chart-last-top: #D47780; --chart-last-mid: #E2949A; --chart-last-bottom: #EDACB1;
@@ -126,7 +126,7 @@
 :root[data-accent="yellow"] {
   --primary: #80580D; --ring: #80580D;
   --accent: #FFF1CC; --accent-foreground: #74500D;
-  --turuncu-yuzey: #FFFAEA; --turuncu-cizgi: #EDD9A5;
+  --turuncu-yuzey: #FFFCF5; --turuncu-cizgi: #EDD9A5;
   --chart-1: #C7A047; --chart-area: #C7A047;
   --chart-bar-top: #F1D48B; --chart-bar-mid: #F5DFAB; --chart-bar-bottom: #FBEDD0;
   --chart-last-top: #D6AC4E; --chart-last-mid: #E2BF72; --chart-last-bottom: #EBCF91;
@@ -134,7 +134,7 @@
 :root[data-accent="green"] {
   --primary: #326949; --ring: #326949;
   --accent: #E4F1E5; --accent-foreground: #315F43;
-  --turuncu-yuzey: #F1F8F1; --turuncu-cizgi: #CDDFCE;
+  --turuncu-yuzey: #F8FBF8; --turuncu-cizgi: #CDDFCE;
   --chart-1: #80AA8B; --chart-area: #80AA8B;
   --chart-bar-top: #B7D5BB; --chart-bar-mid: #CAE2CE; --chart-bar-bottom: #E0EFE2;
   --chart-last-top: #78AD84; --chart-last-mid: #94BE9D; --chart-last-bottom: #ACCEB2;
@@ -142,7 +142,7 @@
 :root[data-accent="purple"] {
   --primary: #704E96; --ring: #704E96;
   --accent: #F0E6F8; --accent-foreground: #644187;
-  --turuncu-yuzey: #F8F2FC; --turuncu-cizgi: #E3D2EF;
+  --turuncu-yuzey: #FBF8FD; --turuncu-cizgi: #E3D2EF;
   --chart-1: #AD91C9; --chart-area: #AD91C9;
   --chart-bar-top: #D4BFE8; --chart-bar-mid: #E0D0EF; --chart-bar-bottom: #EEE4F7;
   --chart-last-top: #AC89CC; --chart-last-mid: #C09FDC; --chart-last-bottom: #D0B6E6;

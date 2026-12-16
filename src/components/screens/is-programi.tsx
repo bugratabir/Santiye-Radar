@@ -55,9 +55,9 @@ export function IsProgramiEkrani() {
       </div>
 
       {/* Hangi aylar yüklü */}
-      <Card className="mb-4 border-turuncu-cizgi bg-turuncu-yuzey">
+      <Card className="mb-4 border-border bg-card">
         <CardContent>
-          <div className="mb-2 text-sm font-semibold text-accent-foreground">Yüklenen aylar</div>
+          <div className="mb-2 text-sm font-semibold text-foreground">Yüklenen aylar</div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {aylar.map((a) => {
               const p = yuklu.find((x) => x.ay === a);
@@ -93,13 +93,13 @@ export function IsProgramiEkrani() {
                   <GunGunListe program={program} bugun={bugun} />
                 </CardContent>
               </Card>
-              <Card className="border-turuncu-cizgi bg-turuncu-yuzey">
+              <Card className="border-border bg-card">
                 <CardHeader><CardTitle>İşler{finans && " ve maliyet"}</CardTitle></CardHeader>
                 <CardContent><IsListesi faaliyetler={program.faaliyetler} bugun={bugun} maliyetGoster={finans} /></CardContent>
               </Card>
             </>
           ) : (
-            <Card className="border-2 border-dashed border-turuncu-cizgi bg-turuncu-yuzey">
+            <Card className="border-2 border-dashed border-border bg-card">
               <CardContent className="py-6 text-center">
                 <FileSpreadsheet className="mx-auto size-10 text-primary" />
                 <p className="mt-2 text-lg font-semibold">{ayAdi(ay)} için program yüklenmedi</p>
@@ -118,7 +118,7 @@ export function IsProgramiEkrani() {
           </Card>
 
           {ilerleme && (
-            <Card className="border-turuncu-cizgi bg-turuncu-yuzey">
+            <Card className="border-border bg-card">
               <CardHeader><CardTitle>Şantiye ilerlemesi</CardTitle></CardHeader>
               <CardContent className="space-y-3 text-sm">
                 <div>

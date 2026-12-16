@@ -39,7 +39,7 @@ export function GunGunListe({ program, bugun, sadeceIsGunleri = true, bugunuOrta
               "flex gap-3 rounded-xl border px-3 py-2.5",
               d === "bitti" && "border-transparent bg-muted/70 opacity-55",
               d === "bugun" && "border border-turuncu-cizgi bg-turuncu-yuzey",
-              d === "gelecek" && "border-turuncu-cizgi bg-turuncu-yuzey/60"
+              d === "gelecek" && "border-border bg-card"
             )}
           >
             <div className="w-12 shrink-0 text-center leading-tight">
@@ -87,7 +87,7 @@ export function IsListesi({ faaliyetler, bugun, maliyetGoster = true }: { faaliy
                 </div>
               </div>
             </div>
-            <Progress value={oran} className="mt-1.5 h-1.5 bg-turuncu-cizgi/60" barClassName={oran === 100 ? "bg-success" : "bg-primary"} />
+            <Progress value={oran} className="mt-1.5 h-1.5 bg-secondary" barClassName={oran === 100 ? "bg-success" : "bg-chart-1"} />
           </li>
         );
       })}
@@ -175,8 +175,8 @@ export function AyPlaniPenceresi({ santiyeId, acik, onKapat }: { santiyeId: stri
                 <GunGunListe program={program} bugun={bugun} bugunuOrtala />
               </section>
 
-              <section className="rounded-xl border border-turuncu-cizgi bg-turuncu-yuzey px-4 py-2">
-                <h3 className="pt-1 text-sm font-semibold text-accent-foreground">İşler{finans && " ve maliyet"}</h3>
+              <section className="rounded-xl border border-border bg-card px-4 py-2">
+                <h3 className="pt-1 text-sm font-semibold text-foreground">İşler{finans && " ve maliyet"}</h3>
                 <IsListesi faaliyetler={program.faaliyetler} bugun={bugun} maliyetGoster={finans} />
               </section>
               <p className="text-xs text-muted-foreground">Soluk günler bugünden öncedir ve bitmiş sayılır. İlerleme bu günlere göre hesaplanır.</p>

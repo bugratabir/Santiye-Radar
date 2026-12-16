@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import {
-  Bell, ChevronDown, Menu as MenuIkon, LogOut, ShieldAlert, Palette,
+  Bell, ChevronDown, Menu as MenuIkon, LogOut, ShieldAlert,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AppLink, EKRAN_YETKI, useDurum, useNav, type Ekran } from "@/lib/uygulama";
@@ -67,7 +67,7 @@ function Kullanici() {
   );
 }
 
-const TEMALAR = [
+export const TEMALAR = [
   { id: "orange", ad: "Turuncu", renk: "#E58A4D" },
   { id: "blue", ad: "Mavi", renk: "#729DC9" },
   { id: "red", ad: "Kırmızı", renk: "#CF7C83" },
@@ -77,19 +77,12 @@ const TEMALAR = [
 ] as const;
 type Tema = typeof TEMALAR[number]["id"];
 
-function TemaSecici({ tema, sec }: { tema: Tema; sec: (t: Tema) => void }) {
-  return (
-    <div className="relative flex shrink-0 items-center gap-2 rounded-xl border bg-card px-2.5 py-2">
-      <Palette className="size-4 shrink-0 text-primary" aria-hidden />
-      <select aria-label="Renk teması" value={tema} onChange={(e) => sec(e.target.value as Tema)}
-        className="max-w-[7rem] cursor-pointer bg-transparent text-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-sm">
-        {TEMALAR.map((t) => <option key={t.id} value={t.id}>{t.ad}</option>)}
-      </select>
-      <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ backgroundColor: TEMALAR.find((t) => t.id === tema)?.renk }} />
-    </div>
-  );
+const TemaCtx = React.createContext<{ tema: Tema; sec: (t: Tema) => void } | null>(null);
+export function useTema() {
+  const v = React.useContext(TemaCtx);
+  if (!v) throw new Error("Tema sağlayıcısı bulunamadı");
+  return v;
 }
-
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [tema, setTema] = React.useState<Tema>("orange");
   React.useEffect(() => {
@@ -112,6 +105,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const yetkili = EKRAN_YETKI[ekran]?.includes(rol) ?? true;
 
   return (
+    <TemaCtx.Provider value={{ tema, sec: temaSec }}>
     <AcikKategoriSaglayici>
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
       <CevrimdisiYonetici />
@@ -144,7 +138,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header className="hidden items-center justify-between gap-4 border-b bg-sidebar px-7 py-3 lg:flex">
           <div className="text-sm font-medium text-muted-foreground">{MODULLER.find((m) => m.ekran === ekran)?.ad ?? "ŞantiyeRadar"}</div>
           <div className="flex items-center gap-4">
-            <TemaSecici tema={tema} sec={temaSec} />
             <AppLink to="bildirimler" className="relative grid size-10 place-items-center rounded-xl border bg-card hover:bg-accent" aria-label="Bildirimler">
               <Bell className="size-5" />
               {okunmamis > 0 && <span className="absolute right-2 top-2 size-2 rounded-full bg-primary" />}
@@ -164,9 +157,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <LogOut className="size-5" />
             </AppLink>
           </div>
-          <div className="flex flex-wrap items-center gap-2 px-4 pb-2.5">
-            <RolDegistirici className="flex-1" />
-            <TemaSecici tema={tema} sec={temaSec} />
+          <div className="px-4 pb-2.5">
+            <RolDegistirici />
           </div>
         </header>
 
@@ -198,6 +190,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
     </div>
     </AcikKategoriSaglayici>
+    </TemaCtx.Provider>
   );
 }
 
@@ -233,6 +226,10 @@ function KenarKategori({ kategori, ekran, okunmamis }: { kategori: MenuKategoris
   const kayitli = ctx?.[0][kategori.id];
   const acik = kayitli ?? (icinde || kategori.id === "genel");
   const id = `menu-${kategori.id}`;
+  if (kategori.id === "ayar" && kategori.ogeler.length === 1) {
+    const o = kategori.ogeler[0];
+    return <AppLink to={o.ekran} aria-current={ekran === o.ekran ? "page" : undefined} className={cn("flex min-h-11 items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground", ekran === o.ekran && SECILI)}><o.ikon className="size-[18px]" />{o.ad}</AppLink>;
+  }
   return (
     <div>
       <button
