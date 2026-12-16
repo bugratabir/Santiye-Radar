@@ -80,16 +80,16 @@ export function RaporlarEkrani() {
           const H = HAVA_IKON[r.hava];
           const bekliyor = santiyeMDurumu(r, bugun).tur === "bekliyor";
           return (
-            <Card key={r.id} className="border-turuncu-cizgi bg-turuncu-yuzey">
+            <Card key={r.id} className="border-border bg-card">
               <CardContent>
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                   <h2 className="text-lg font-semibold">{santiyeBul(r.santiyeId)?.ad}</h2>
                   <span className="text-sm text-muted-foreground">{tarihMetni(r.tarih)} · {r.saat}</span>
                 </div>
-                {r.mahal && <div className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-accent-foreground"><MapPin className="size-4" />{r.mahal}</div>}
+                {r.mahal && <div className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground"><MapPin className="size-4" />{r.mahal}</div>}
                 <p className="mt-2">{r.not}</p>
                 {r.engel && !/^yok$/i.test(r.engel) && <p className="mt-1 text-sm"><span className="font-semibold">Engel:</span> {r.engel}</p>}
-                <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-accent-foreground/80">
+                <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
                   <span className="inline-flex items-center gap-1.5"><Users className="size-4" />{r.isci} işçi</span>
                   <span className="inline-flex items-center gap-1.5"><H className="size-4" />{HAVA_ADLARI[r.hava]}{r.sicaklik !== undefined ? `, ${r.sicaklik} °C` : ""}</span>
                   <span className="inline-flex items-center gap-1.5"><Camera className="size-4" />{r.fotoSayisi} fotoğraf</span>
