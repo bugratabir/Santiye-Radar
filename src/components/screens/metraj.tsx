@@ -187,7 +187,7 @@ function GirisKarti({ g, onDuzenle, onSil }: { g: MetrajGirisi; onDuzenle: () =>
   const m = girisMaliyeti(g, fiyatlar);
   const birim = girisBirimi(g);
   return (
-    <Card className="gap-3 border-l-4 border-l-primary py-4">
+    <Card className="gap-3 border-l-2 border-l-turuncu-cizgi py-4">
       <CardContent className="space-y-2 px-4">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
