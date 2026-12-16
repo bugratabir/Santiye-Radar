@@ -9,7 +9,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { BirimFiyat } from "./hesap";
-import { BIRIM_FIYATLAR, DEMO_BUGUN, RAPORLAR, SANTIYELER, bugunISO, type GunlukRapor, type Rol, type Santiye } from "./ornek-veri";
+import { BIRIM_FIYATLAR, DEMO_BUGUN, GOREVLER, RAPORLAR, SANTIYELER, bugunISO, gunEkle, gunFarki, type Gorev, type GunlukRapor, type Rol, type Santiye } from "./ornek-veri";
 import { IS_PROGRAMLARI, type AylikProgram } from "./is-programi";
 
 // ---------- Gezinme ----------
@@ -29,6 +29,7 @@ export type Ekran =
   | "stok"
   | "kasa"
   | "metraj"
+  | "gorevler"
   | "menu";
 
 type NavDegeri = { ekran: Ekran; git: (e: Ekran) => void; mod: "next" | "hash" };
@@ -77,6 +78,13 @@ type Durum = {
   setFiyatlar: (f: BirimFiyat[]) => void;
   raporlar: GunlukRapor[];
   raporEkle: (r: GunlukRapor) => void;
+  raporGuncelle: (id: string, degisen: Partial<GunlukRapor>) => void;
+  /** Şantiye bazlı çalışılmayan günler (Şantiye-M'deki "Çalışılmayan Günleri Seç" ile aynı) */
+  calisilmayan: Record<string, string[]>;
+  calisilmayanDegistir: (santiyeId: string, tarih: string) => void;
+  gorevler: Gorev[];
+  gorevEkle: (g: Gorev) => void;
+  gorevGuncelle: (id: string, degisen: Partial<Gorev>) => void;
   santiyeler: Santiye[];
   santiyeEkle: (s: Santiye) => void;
   programlar: AylikProgram[];
@@ -106,8 +114,17 @@ export function DurumSaglayici({ children }: { children: React.ReactNode }) {
   const [raporlar, setRaporlar] = React.useState<GunlukRapor[]>(RAPORLAR);
   const [santiyeler, setSantiyeler] = React.useState<Santiye[]>(SANTIYELER);
   const [programlar, setProgramlar] = React.useState<AylikProgram[]>(IS_PROGRAMLARI);
+  const [calisilmayan, setCalisilmayan] = React.useState<Record<string, string[]>>({});
+  const [gorevler, setGorevler] = React.useState<Gorev[]>(GOREVLER);
 
   React.useEffect(() => {
+    // Örnek rapor ve görev tarihleri DEMO_BUGUN'e göre yazıldı; prototip hangi gün açılırsa açılsın
+    // "dünkü rapor", "yarın son gün" gibi durumlar aynı kalsın diye bugüne kaydırılır.
+    const kayma = gunFarki(DEMO_BUGUN, bugunISO());
+    if (kayma) {
+      setRaporlar((eski) => eski.map((r) => (RAPORLAR.includes(r) ? { ...r, tarih: gunEkle(r.tarih, kayma) } : r)));
+      setGorevler((eski) => eski.map((g) => (GOREVLER.includes(g) ? { ...g, sonTarih: gunEkle(g.sonTarih, kayma), olusturma: gunEkle(g.olusturma, kayma) } : g)));
+    }
     setRolS(oku<Rol>("sr-rol", "patron"));
     // Kayıtlı kart eskiyse, sonradan eklenen örnek kalemler (boya, seramik, kazı…) eksik kalmasın
     const kayitli = oku<BirimFiyat[]>("sr-fiyatlar", BIRIM_FIYATLAR);
@@ -122,13 +139,23 @@ export function DurumSaglayici({ children }: { children: React.ReactNode }) {
       setFiyatlar: (f) => { setFiyatlarS(f); yaz("sr-fiyatlar", f); },
       raporlar,
       raporEkle: (r) => setRaporlar((eski) => [r, ...eski]),
+      raporGuncelle: (id, degisen) => setRaporlar((eski) => eski.map((r) => (r.id === id ? { ...r, ...degisen } : r))),
+      calisilmayan,
+      calisilmayanDegistir: (santiyeId, tarih) =>
+        setCalisilmayan((eski) => {
+          const l = eski[santiyeId] ?? [];
+          return { ...eski, [santiyeId]: l.includes(tarih) ? l.filter((t) => t !== tarih) : [...l, tarih] };
+        }),
+      gorevler,
+      gorevEkle: (g) => setGorevler((eski) => [g, ...eski]),
+      gorevGuncelle: (id, degisen) => setGorevler((eski) => eski.map((g) => (g.id === id ? { ...g, ...degisen } : g))),
       santiyeler,
       santiyeEkle: (yeni) => setSantiyeler((eski) => [...eski, yeni]),
       programlar,
       // Aynı şantiye + ay için yeni dosya eskisinin yerine geçer
       programEkle: (p) => setProgramlar((eski) => [...eski.filter((x) => !(x.santiyeId === p.santiyeId && x.ay === p.ay)), p]),
     }),
-    [rol, fiyatlar, raporlar, santiyeler, programlar]
+    [rol, fiyatlar, raporlar, santiyeler, programlar, calisilmayan, gorevler]
   );
   return <DurumCtx.Provider value={deger}>{children}</DurumCtx.Provider>;
 }
@@ -163,5 +190,6 @@ export const EKRAN_YETKI: Record<Ekran, Rol[]> = {
   stok: ["patron", "muhasebe", "sef"],
   kasa: ["patron", "muhasebe"],
   metraj: ["patron", "sef"],
+  gorevler: ["patron", "sef"],
   menu: ["patron", "muhasebe", "sef"],
 };

@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import {
-  Bell, Boxes, ChartGantt, Handshake, Landmark, Menu as MenuIkon, Ruler, UserCheck, Building2, CalendarRange, ClipboardList, HardHat, LayoutDashboard, LogOut, Settings, ShieldAlert, SquarePen,
+  Bell, Boxes, ChartGantt, Handshake, Landmark, ListChecks, Menu as MenuIkon, Ruler, UserCheck, Building2, CalendarRange, ClipboardList, HardHat, LayoutDashboard, LogOut, Settings, ShieldAlert, SquarePen,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AppLink, EKRAN_YETKI, useDurum, useNav, type Ekran } from "@/lib/uygulama";
@@ -19,6 +19,7 @@ export const MODULLER: Oge[] = [
   { ekran: "santiyeler", ad: "Şantiyeler", ikon: Building2, grup: "saha" },
   { ekran: "isprogrami", ad: "İş Programı", kisa: "Program", ikon: ChartGantt, grup: "saha" },
   { ekran: "raporlar", ad: "Saha Raporları", kisa: "Raporlar", ikon: ClipboardList, grup: "saha" },
+  { ekran: "gorevler", ad: "Görevler ve Eksikler", kisa: "Görevler", ikon: ListChecks, grup: "saha" },
   { ekran: "puantaj", ad: "Puantaj", ikon: UserCheck, grup: "saha" },
   { ekran: "stok", ad: "Malzeme ve Stok", kisa: "Stok", ikon: Boxes, grup: "saha" },
   { ekran: "hakedis", ad: "Taşeron ve Hakediş", kisa: "Hakediş", ikon: Handshake, grup: "finans" },
@@ -32,7 +33,7 @@ export const GRUP_ADLARI = { ana: "Öne çıkan", saha: "Saha", finans: "Finans"
 const ALT_MENU: Record<Rol, Ekran[]> = {
   patron: ["panel", "santiyeler", "plan", "metraj"],
   muhasebe: ["panel", "kasa", "hakedis", "plan"],
-  sef: ["rapor", "puantaj", "plan", "stok"],
+  sef: ["rapor", "puantaj", "gorevler", "stok"],
 };
 
 /** Seçili menü öğesi: canlı turuncu zemin + net açık turuncu çerçeve (lacivert üstünde). */

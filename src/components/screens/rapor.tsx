@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { Boxes, Camera, CheckCircle2, FileText, ImagePlus, Loader2, Mic, Minus, Paperclip, Plus, Sparkles, SquarePen, Trash2 } from "lucide-react";
+import { Boxes, Camera, CheckCircle2, FileText, ImagePlus, Landmark, Loader2, MapPin, Mic, Minus, Paperclip, Plus, Sparkles, SquarePen, Trash2 } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -8,13 +8,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { AppLink, useDurum } from "@/lib/uygulama";
-import { boyutMetni, fotoSikistir } from "@/lib/foto-sikistir";
-import { DEMO_SEF_ID, HAVA_ADLARI, SANTIYELER, bugunISO, kullaniciBul, santiyeBul, tarihMetni, type Hava } from "@/lib/ornek-veri";
+import { AppLink, useBugun, useDurum } from "@/lib/uygulama";
+import { boyutMetni, damgaZamani, fotoSikistir } from "@/lib/foto-sikistir";
+import { anlikHava, konumAl, konumIzniVar, konumMetni, type Konum } from "@/lib/hava-durumu";
+import { SANTIYE_M_EN_COK_FOTO, SANTIYE_M_GERI_GUN } from "@/lib/santiye-m";
+import { DEMO_SEF_ID, HAVA_ADLARI, SANTIYELER, bugunISO, gunFarki, kullaniciBul, santiyeBul, tarihMetni, type GunlukRapor, type Hava } from "@/lib/ornek-veri";
 import { cn } from "@/lib/utils";
 import { HAVA_IKON } from "./ortak";
+import { SantiyeMAktarPenceresi } from "./santiye-m";
 
-type Foto = { id: string; url: string; once: number; sonra: number };
+type Foto = { id: string; url: string; blob: Blob; once: number; sonra: number };
 
 // Sesli giriş simülasyonu: Aşama 4'te gerçek ses → yazı (AI) servisine bağlanacak.
 const ORNEK_SESLI_NOT = "Bugün B blokta 45 işçi çalıştı, 5. kat döşemeye 120 metreküp beton döküldü. Yarın demirciler 6. kata başlıyor. Pompa 1 saat gecikti.";
@@ -33,22 +36,61 @@ export function RaporEkrani() {
   const raporDosyaRef = React.useRef<HTMLInputElement>(null);
   const [not, setNot] = React.useState("");
   const [hava, setHava] = React.useState<Hava>("gunesli");
+  const [sicaklik, setSicaklik] = React.useState("");
+  const [mahal, setMahal] = React.useState("");
+  const [engel, setEngel] = React.useState("");
+  const [malzeme, setMalzeme] = React.useState("");
   const [fotolar, setFotolar] = React.useState<Foto[]>([]);
   const [isleniyor, setIsleniyor] = React.useState(false);
   const [ses, setSes] = React.useState<"bos" | "dinliyor" | "yaziyor">("bos");
-  const [gonderildi, setGonderildi] = React.useState(false);
+  const [gonderilen, setGonderilen] = React.useState<GunlukRapor | null>(null);
+  const [aktarAcik, setAktarAcik] = React.useState(false);
   const dosyaRef = React.useRef<HTMLInputElement>(null);
+  const bugun = useBugun();
+
+  // Konum: fotoğraf damgası ve hava durumu için. "otomatik" = hava ve sıcaklık servisten geldi.
+  const [konum, setKonum] = React.useState<Konum | null>(null);
+  const [konumDurumu, setKonumDurumu] = React.useState<"bos" | "aliniyor" | "tamam" | "yok">("bos");
+  const [havaOtomatik, setHavaOtomatik] = React.useState(false);
+  const konumSozu = React.useRef<Promise<Konum | null> | null>(null);
+
+  const konumVeHava = React.useCallback(() => {
+    if (konumSozu.current) return konumSozu.current;
+    setKonumDurumu("aliniyor");
+    konumSozu.current = konumAl().then((k) => {
+      setKonum(k);
+      // Telefon konumu yoksa şantiyenin kayıtlı konumundan hava alınır. Fotoğraflar havayı beklemez.
+      const yer = k ?? santiyeBul(santiyeId)?.koordinat;
+      (yer ? anlikHava(yer) : Promise.resolve(null)).then((h) => {
+        if (h) {
+          setHava(h.hava);
+          setSicaklik(String(h.sicaklik));
+          setHavaOtomatik(true);
+        }
+        setKonumDurumu(k ? "tamam" : "yok");
+      });
+      return k;
+    });
+    return konumSozu.current;
+  }, [santiyeId]);
 
   React.useEffect(() => setTarih(bugunISO()), []);
+  // İzin daha önce verildiyse form açılır açılmaz konum ve hava gelsin (izin penceresi açılmaz)
+  React.useEffect(() => { konumIzniVar().then((v) => { if (v) konumVeHava(); }); }, [konumVeHava]);
 
   const fotoEkle = async (liste: FileList | null) => {
     if (!liste?.length) return;
+    // Dosyalar hemen kopyalanır: input aşağıda temizlenince FileList boşalır
+    const secilen = Array.from(liste).slice(0, 10);
     setIsleniyor(true);
+    // Damgada konum olsun diye önce konum istenir (ilk fotoğrafta bir kez)
+    const k = await konumVeHava();
+    const damga = [`${damgaZamani()} · ${santiyeBul(santiyeId)?.ad ?? ""}`, k ? `Konum: ${konumMetni(k)}` : "Konum alınamadı"];
     const yeni: Foto[] = [];
-    for (const d of Array.from(liste).slice(0, 10)) {
+    for (const d of secilen) {
       try {
-        const s = await fotoSikistir(d);
-        yeni.push({ id: crypto.randomUUID(), url: s.url, once: d.size, sonra: s.blob.size });
+        const s = await fotoSikistir(d, 1600, 0.72, damga);
+        yeni.push({ id: crypto.randomUUID(), url: s.url, blob: s.blob, once: d.size, sonra: s.blob.size });
       } catch {
         /* desteklenmeyen dosyayı atla */
       }
@@ -77,7 +119,8 @@ export function RaporEkrani() {
 
   const gonder = (e: React.FormEvent) => {
     e.preventDefault();
-    raporEkle({
+    const sicaklikSayi = Number(sicaklik.replace(",", "."));
+    const r: GunlukRapor = {
       id: "r" + Date.now(),
       santiyeId,
       tarih: tarih || bugunISO(),
@@ -89,24 +132,45 @@ export function RaporEkrani() {
       not: not || "(not girilmedi)",
       fotoSayisi: fotolar.length,
       dosyalar: dosyalar.map((d) => d.ad),
-    });
-    setGonderildi(true);
+      ...(sicaklik.trim() && Number.isFinite(sicaklikSayi) ? { sicaklik: Math.round(sicaklikSayi) } : {}),
+      ...(mahal.trim() ? { mahal: mahal.trim() } : {}),
+      ...(engel.trim() ? { engel: engel.trim() } : {}),
+      ...(malzeme.trim() ? { malzeme: malzeme.trim() } : {}),
+      ...(konum ? { konum: { lat: konum.lat, lon: konum.lon } } : {}),
+      santiyeM: { girildi: false },
+    };
+    raporEkle(r);
+    setGonderilen(r);
     window.scrollTo(0, 0);
   };
 
   const stokIpucu = /şap|duvar|sıva|beton/i.test(not);
+  const gecenGun = tarih ? gunFarki(tarih, bugun) : 0;
 
-  if (gonderildi) {
+  if (gonderilen) {
     return (
       <div className="mx-auto max-w-lg pt-6 text-center">
         <CheckCircle2 className="mx-auto size-16 text-success" />
         <h1 className="mt-4 text-[28px] font-bold">Rapor gönderildi</h1>
         <p className="mt-2 text-muted-foreground">{santiyeBul(santiyeId)?.ad} · {tarih && tarihMetni(tarih)}</p>
-        <Card className="mt-6 text-left">
+
+        {/* Şantiye-M: şef sahadan çıkmadan Bakanlık defterine de girsin */}
+        <div className="mt-6 rounded-xl border-2 border-primary bg-accent p-4 text-left">
+          <div className="flex items-start gap-3">
+            <Landmark className="size-6 shrink-0 text-primary" />
+            <div className="min-w-0">
+              <div className="font-semibold text-accent-foreground">Şimdi Şantiye-M’e geçirin</div>
+              <p className="text-sm text-accent-foreground/85">Metin hazır, fotoğraflar damgalı. Şantiye-M konumunuzu aldığı için şantiyeden çıkmadan girin.</p>
+            </div>
+          </div>
+          <Button size="xl" className="mt-3 w-full" onClick={() => setAktarAcik(true)}>Şantiye-M’e geçir</Button>
+        </div>
+
+        <Card className="mt-4 text-left">
           <CardContent className="grid grid-cols-2 gap-4 text-sm">
             <div><div className="text-muted-foreground">İşçi</div><div className="text-lg font-semibold">{isci}</div></div>
             <div><div className="text-muted-foreground">Rapor dosyası</div><div className="text-lg font-semibold">{dosyalar.length}</div></div>
-            <div><div className="text-muted-foreground">Hava</div><div className="text-lg font-semibold">{HAVA_ADLARI[hava]}</div></div>
+            <div><div className="text-muted-foreground">Hava</div><div className="text-lg font-semibold">{HAVA_ADLARI[hava]}{sicaklik ? `, ${sicaklik} °C` : ""}</div></div>
             <div><div className="text-muted-foreground">Fotoğraf</div><div className="text-lg font-semibold">{fotolar.length}</div></div>
           </CardContent>
         </Card>
@@ -122,9 +186,10 @@ export function RaporEkrani() {
         )}
         <p className="mt-4 text-sm text-muted-foreground">Patrona bildirim gitti. İyi akşamlar!</p>
         <div className="mt-6 grid gap-2">
-          <Button size="xl" onClick={() => { setGonderildi(false); setFotolar([]); setDosyalar([]); setNot(""); }}>Yeni rapor</Button>
+          <Button size="xl" variant="outline" onClick={() => { setGonderilen(null); setFotolar([]); setDosyalar([]); setNot(""); setMahal(""); setEngel(""); setMalzeme(""); }}>Yeni rapor</Button>
           <Button asChild size="xl" variant="outline"><AppLink to="raporlar">Raporlarımı gör</AppLink></Button>
         </div>
+        <SantiyeMAktarPenceresi rapor={gonderilen} fotolar={fotolar.map((f, i) => ({ blob: f.blob, ad: `santiye-${gonderilen.tarih}-${i + 1}.jpg` }))} acik={aktarAcik} onKapat={() => setAktarAcik(false)} />
       </div>
     );
   }
@@ -171,9 +236,14 @@ export function RaporEkrani() {
           </div>
           <div className="space-y-2">
             <Label htmlFor="tarih">Tarih</Label>
-            <Input id="tarih" type="date" value={tarih} onChange={(e) => setTarih(e.target.value)} />
+            <Input id="tarih" type="date" value={tarih} max={bugun} onChange={(e) => setTarih(e.target.value)} aria-describedby="tarih-not" />
           </div>
         </div>
+        {gecenGun > SANTIYE_M_GERI_GUN && (
+          <p id="tarih-not" role="alert" className="-mt-2 rounded-lg bg-warning/15 p-3 text-sm text-warning">
+            Şantiye-M {SANTIYE_M_GERI_GUN} günden eski kayıt kabul etmiyor. Bu rapor yalnızca ŞantiyeRadar arşivine girer.
+          </p>
+        )}
 
         <div className="flex items-center justify-between gap-3 rounded-xl border bg-card px-4 py-2.5">
           <Label htmlFor="isci" className="text-sm">Bugün çalışan işçi</Label>
@@ -185,12 +255,35 @@ export function RaporEkrani() {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="not">Yapılan imalat / metraj notu</Label>
-          <Textarea id="not" value={not} onChange={(e) => setNot(e.target.value)} placeholder="Örn: 5. kat döşemeye 120 m³ beton döküldü, 3. kat duvarları bitti (140 m²)" />
+          <Label htmlFor="mahal">Çalışılan yer (mahal, kat, kot)</Label>
+          <Input id="mahal" value={mahal} onChange={(e) => setMahal(e.target.value)} placeholder="Örn: B Blok 5. kat döşeme (+15,00)" />
         </div>
 
         <div className="space-y-2">
-          <Label>Hava durumu</Label>
+          <Label htmlFor="not">Yapılan iş ve ilerleme</Label>
+          <Textarea id="not" value={not} onChange={(e) => setNot(e.target.value)} placeholder="Örn: 5. kat döşemeye 120 m³ beton döküldü, 3. kat duvarları bitti (140 m²)" />
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="engel">Engel / gecikme (varsa)</Label>
+            <Input id="engel" value={engel} onChange={(e) => setEngel(e.target.value)} placeholder="Örn: Pompa 1 saat gecikti" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="malzeme">Gelen malzeme (varsa)</Label>
+            <Input id="malzeme" value={malzeme} onChange={(e) => setMalzeme(e.target.value)} placeholder="Örn: 200 torba çimento" />
+          </div>
+        </div>
+        <p className="-mt-2 flex items-start gap-1.5 text-xs text-muted-foreground"><Landmark className="mt-0.5 size-3.5 shrink-0 text-primary" />Bu alanlar Bakanlığın Şantiye-M defterinin istediği düzende; gönderince tek tuşla oraya aktarılacak metin hazırlanır.</p>
+
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Label>Hava durumu ve sıcaklık</Label>
+            <button type="button" onClick={() => { konumSozu.current = null; konumVeHava(); }} className="inline-flex items-center gap-1 text-sm font-semibold text-primary disabled:opacity-60" disabled={konumDurumu === "aliniyor"}>
+              {konumDurumu === "aliniyor" ? <Loader2 className="size-4 animate-spin" /> : <MapPin className="size-4" />}
+              {konumDurumu === "aliniyor" ? "Konum alınıyor…" : havaOtomatik ? "Yeniden al" : "Konumdan doldur"}
+            </button>
+          </div>
           <div className="grid grid-cols-5 gap-2">
             {(Object.keys(HAVA_ADLARI) as Hava[]).map((h) => {
               const I = HAVA_IKON[h];
@@ -201,6 +294,16 @@ export function RaporEkrani() {
                 </button>
               );
             })}
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="relative w-28">
+              <Input id="sicaklik" inputMode="decimal" value={sicaklik} onChange={(e) => { setSicaklik(e.target.value.replace(/[^\d,.-]/g, "")); setHavaOtomatik(false); }} placeholder="12" className="pr-9 font-semibold tabular" aria-label="Sıcaklık (°C)" />
+              <span className="pointer-events-none absolute inset-y-0 right-3 grid place-items-center text-sm text-muted-foreground">°C</span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {havaOtomatik ? "Konumdan otomatik geldi, düzeltebilirsiniz." : konumDurumu === "yok" ? "Konum alınamadı; elle seçin." : "Şantiye-M’de sıcaklık zorunlu."}
+              {konum && <><br />Konum: {konumMetni(konum)}</>}
+            </p>
           </div>
         </div>
 
@@ -232,11 +335,12 @@ export function RaporEkrani() {
             {isleniyor ? <Loader2 className="size-6 animate-spin" /> : <ImagePlus className="size-6" />}
             {isleniyor ? "Sıkıştırılıyor…" : "Fotoğraf çek veya seç"}
           </button>
-          <p className="text-xs text-muted-foreground">Fotoğraflar göndermeden önce telefonda küçültülür (en fazla 1600 px, JPEG).</p>
+          <p className="text-xs text-muted-foreground">Fotoğraflara tarih, saat, şantiye ve konum damgası basılır; telefonda küçültülür (en fazla 1600 px). Şantiye-M en az 1, en fazla {SANTIYE_M_EN_COK_FOTO} fotoğraf ister; ilk {SANTIYE_M_EN_COK_FOTO} fotoğraf aktarılır.</p>
           {fotolar.length > 0 && (
             <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-              {fotolar.map((f) => (
+              {fotolar.map((f, i) => (
                 <li key={f.id} className="relative overflow-hidden rounded-lg border bg-muted">
+                  {i < SANTIYE_M_EN_COK_FOTO && <span className="absolute top-1 left-1 rounded bg-primary px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground">Şantiye-M</span>}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={f.url} alt="Şantiye fotoğrafı" className="aspect-square w-full object-cover" />
                   <div className="absolute inset-x-0 bottom-0 bg-black/60 px-1.5 py-1 text-[10px] text-white">{boyutMetni(f.once)} → {boyutMetni(f.sonra)}</div>
@@ -248,6 +352,7 @@ export function RaporEkrani() {
         </div>
 
         <div className="sticky bottom-20 z-10 lg:bottom-4">
+          {fotolar.length === 0 && <p className="mb-2 rounded-lg bg-card/95 px-3 py-1.5 text-center text-xs text-muted-foreground shadow-sm">Şantiye-M için en az 1 fotoğraf gerekir.</p>}
           <Button type="submit" size="xl" className="h-16 w-full text-lg shadow-lg">Raporu gönder</Button>
         </div>
       </form>

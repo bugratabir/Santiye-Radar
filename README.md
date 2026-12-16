@@ -41,7 +41,24 @@ npm run onizleme   # tek klasörlük tarayıcı önizlemesi üretir (dist-onizle
 
 Ana 6 modül: Giriş/şirket kurulumu/roller · Patron paneli · Birim fiyat kartı · Günlük saha raporu · Gelecek ay iş planı ve maliyet tahmini · Bildirimler
 
-Ek modüller (yer tutucu): Puantaj · Taşeron ve hakediş · Malzeme ve stok (irsaliyeden otomatik kayıt) · Kasa ve cari · Metraj (manuel + AI)
+Ek modüller (yer tutucu): Puantaj · Taşeron ve hakediş · Malzeme ve stok (irsaliyeden otomatik kayıt) · Kasa ve cari · Metraj (manuel + AI) · Görevler ve eksikler
+
+## Şantiye-M uyumu
+
+Şantiye şefleri 1 Ocak 2026'dan beri günlük kayıtları Bakanlığın **Şantiye-M** (Şantiyem) uygulamasına girmek zorunda
+(Şantiye Şefleri Hakkında Yönetmelik, 16.09.2025 değişikliği). Şantiye-M'in **açık bir API'si yok**: şef kendi e-Devlet
+kimliğiyle girer ve kayıtların doğruluğundan kişisel olarak sorumludur. Bu yüzden ŞantiyeRadar raporu oraya göndermez,
+girişi hızlandırır ve takip eder (`src/lib/santiye-m.ts`, `src/components/screens/santiye-m.tsx`):
+
+- Günlük rapor formu Şantiye-M'in istediği alanları aynı düzende toplar: tarih (ileri tarih yok), hava ve sıcaklık,
+  çalışılan yer (mahal, kat, kot), yapılan iş ve ilerleme, engel, gelen malzeme, 1-5 fotoğraf.
+- Hava ve sıcaklık konumdan kendiliğinden dolar (`src/lib/hava-durumu.ts`, Open-Meteo). Open-Meteo'nun ücretsiz sürümü
+  ticari kullanıma kapalı: müşterilere açmadan önce ücretli plana veya başka servise geçilmeli.
+- Fotoğraflara tarih, saat, şantiye ve konum damgası resmin içine basılır (`src/lib/foto-sikistir.ts`).
+- "Şantiye-M'e geçir": açıklamayı kopyalar, fotoğrafları telefona kaydettirir, Şantiyem uygulamasını açar; şef "girdim" der.
+- Raporlar ekranında son 7 günün şeridi (girildi / girilmedi / rapor yok / çalışılmadı), panelde şantiye bazlı özet,
+  aylık şantiye defteri (yazdır / PDF). Şantiye-M 7 günden eski kayıt kabul etmediği için süre dolmadan uyarılır.
+- Şantiye kartında yapı ruhsatı no tutulur; Şantiye-M'de işler ruhsata göre seçilir.
 
 Roller: Patron (her şey), Muhasebe (finans ve tahmin, ekip yönetimi yok), Şantiye Şefi (yalnızca kendi şantiyesi, şirket kasası yok).
 

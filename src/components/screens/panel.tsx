@@ -1,16 +1,18 @@
 "use client";
 import * as React from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from "recharts";
-import { ArrowRight, Camera, Sparkles, Users } from "lucide-react";
+import { ArrowRight, Camera, Landmark, ListChecks, Sparkles, Users } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { AppLink, useDurum } from "@/lib/uygulama";
+import { AppLink, useBugun, useDurum } from "@/lib/uygulama";
 import { nakitTahmini } from "@/lib/tahmin";
 import { fmtMilyon, fmtTL } from "@/lib/hesap";
-import { AI_UYARILARI, AYLIK_HARCAMA, GELECEK_AY, SANTIYELER, TAHMIN_AYLARI, kullaniciBul, santiyeBul } from "@/lib/ornek-veri";
+import { AI_UYARILARI, AYLIK_HARCAMA, GELECEK_AY, SANTIYELER, TAHMIN_AYLARI, goreliGun, kullaniciBul, santiyeBul } from "@/lib/ornek-veri";
 import { DurumRozeti, HAVA_IKON, OrnekVeriNotu, SANTIYE_RENK, SeviyeIkonu } from "./ortak";
+import { SantiyeMSeridi, useEksikGun } from "./santiye-m";
+import { useGorevOzeti } from "./gorevler";
 
 const kasimToplam = (() => {
   const k = AYLIK_HARCAMA[AYLIK_HARCAMA.length - 1];
@@ -19,6 +21,7 @@ const kasimToplam = (() => {
 
 export function PanelEkrani() {
   const { fiyatlar, raporlar } = useDurum();
+  const bugun = useBugun();
   const t = React.useMemo(() => nakitTahmini(fiyatlar), [fiyatlar]);
   const ocak = t.toplam[0];
   const fark = ((ocak - kasimToplam) / kasimToplam) * 100;
@@ -131,6 +134,7 @@ export function PanelEkrani() {
                   <span>Şef: {kullaniciBul(s.sefId)?.ad}</span>
                   <span>Son rapor: {s.sonRapor}</span>
                 </div>
+                <SahaUyumu santiyeId={s.id} />
               </CardContent>
             </Card>
           );
@@ -178,7 +182,7 @@ export function PanelEkrani() {
                   <li key={r.id} className="py-3">
                     <div className="flex items-center gap-2 text-sm">
                       <span className="font-semibold">{santiyeBul(r.santiyeId)?.ad}</span>
-                      <span className="ml-auto shrink-0 text-xs text-muted-foreground">{r.tarih === "2026-12-07" ? "Bugün" : "Dün"} {r.saat}</span>
+                      <span className="ml-auto shrink-0 text-xs text-muted-foreground">{goreliGun(r.tarih, bugun)} {r.saat}</span>
                     </div>
                     <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{r.not}</p>
                     <div className="mt-1.5 flex gap-3 text-xs text-muted-foreground">
@@ -195,6 +199,25 @@ export function PanelEkrani() {
       </div>
       <OrnekVeriNotu className="mt-6" />
     </>
+  );
+}
+
+/** Şantiye kartında: Şantiye-M’in son 7 günü ve açık eksikler */
+function SahaUyumu({ santiyeId }: { santiyeId: string }) {
+  const eksikGun = useEksikGun(santiyeId);
+  const g = useGorevOzeti(santiyeId);
+  return (
+    <div className="space-y-2 border-t pt-3">
+      <AppLink to="raporlar" className="flex items-center justify-between gap-2 text-sm">
+        <span className="inline-flex items-center gap-1.5 text-muted-foreground"><Landmark className="size-4" />Şantiye-M, son 7 gün</span>
+        <span className={eksikGun ? "font-semibold text-destructive" : "font-semibold text-success"}>{eksikGun ? `${eksikGun} gün eksik` : "Tam"}</span>
+      </AppLink>
+      <SantiyeMSeridi santiyeId={santiyeId} kucuk />
+      <AppLink to="gorevler" className="flex items-center justify-between gap-2 text-sm">
+        <span className="inline-flex items-center gap-1.5 text-muted-foreground"><ListChecks className="size-4" />Görevler ve eksikler</span>
+        <span className="font-semibold">{g.acikEksik} açık eksik{g.gecikmis > 0 && <span className="text-destructive"> · {g.gecikmis} gecikmiş iş</span>}</span>
+      </AppLink>
+    </div>
   );
 }
 
