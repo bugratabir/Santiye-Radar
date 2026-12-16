@@ -11,6 +11,12 @@ import { fmtMilyon, fmtTL } from "@/lib/hesap";
 import { SANTIYELER, santiyeBul } from "@/lib/ornek-veri";
 import { useDepo } from "@/lib/depo";
 import { acikHakedisler, ekIsDeposu, hakedisDeposu, sozlesmeDeposu } from "@/lib/hakedis";
+import { useKesinOdemeler } from "@/lib/odemeler";
+
+const kisaTarih = (iso: string) => {
+  const [y, m, g] = iso.split("-").map(Number);
+  return new Date(y, m - 1, g).toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
+};
 import { cn } from "@/lib/utils";
 import { OrnekVeriNotu } from "./ortak";
 
@@ -67,12 +73,13 @@ export function KasaEkrani() {
   const sozlesmeler = useDepo(sozlesmeDeposu);
   const hakedisler = useDepo(hakedisDeposu);
   const ekIsler = useDepo(ekIsDeposu);
-  // Hakediş modülünden: onaydaki taşeron hakedişleri ödeme, işverene kesilenler alacak olarak düşer
+  // Hakediş ve satın alma modüllerinden: onaydaki taşeron hakedişleri ve onaylı siparişler ödeme,
+  // işverene gönderilen hakedişler cari alacak olarak düşer
+  const kesin = useKesinOdemeler();
   const acik = acikHakedisler(sozlesmeler, hakedisler, ekIsler);
   const odemeler: { tarih: string; ad: string; tur: string; tutar: number; santiye?: string }[] = [
     ...ODEMELER,
-    ...acik.filter((x) => x.s.taraf === "taseron" && x.h.durum === "onay")
-      .map((x) => ({ tarih: "Onayda", ad: `${x.s.firma} (hakediş #${x.h.no})`, tur: "Hakediş", tutar: Math.round(x.sonuc.net / 100), santiye: x.s.santiyeId })),
+    ...kesin.map((o) => ({ tarih: o.kaynak === "hakedis" ? "Onayda" : kisaTarih(o.tarih), ad: o.ad, tur: o.tur, tutar: Math.round(o.tutarKurus / 100), santiye: o.santiyeId })),
   ];
   const cariler = [
     ...CARILER,
@@ -81,7 +88,7 @@ export function KasaEkrani() {
   const toplamOdeme = odemeler.reduce((a, o) => a + o.tutar, 0);
   return (
     <>
-      <EkranBasligi baslik="Kasa ve cari hesaplar" aciklama={`Aralık'ta ${fmtMilyon(toplamOdeme)} ödeme var`} />
+      <EkranBasligi baslik="Kasa ve cari hesaplar" aciklama={`Yaklaşan ${fmtMilyon(toplamOdeme)} ödeme var`} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {SANTIYELER.map((s, i) => (
           <Card key={s.id}><CardContent>

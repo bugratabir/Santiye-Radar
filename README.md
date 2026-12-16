@@ -41,7 +41,7 @@ npm run onizleme   # tek klasörlük tarayıcı önizlemesi üretir (dist-onizle
 
 Ana 6 modül: Giriş/şirket kurulumu/roller · Patron paneli · Birim fiyat kartı · Günlük saha raporu · Gelecek ay iş planı ve maliyet tahmini · Bildirimler
 
-Ek modüller: Puantaj · Hakediş ve sözleşmeler · Malzeme ve stok (irsaliyeden otomatik kayıt) · Kasa ve cari · Metraj (manuel + AI) · Görevler ve eksikler
+Ek modüller: Puantaj · Hakediş ve sözleşmeler · Satın alma · Malzeme ve stok (irsaliyeden otomatik kayıt) · Kasa ve cari · Metraj (manuel + AI) · Görevler ve eksikler
 
 ## Şantiye-M uyumu
 
@@ -73,6 +73,18 @@ girişi hızlandırır ve takip eder (`src/lib/santiye-m.ts`, `src/components/sc
 - Uygulamaya yarım kalmış işle geçenler için "devir": önceki hakediş sayısı, miktarlar, mahsup edilen avans.
 - Onaydaki taşeron hakedişleri Kasa'da yaklaşan ödeme, işverene gönderilenler cari alacak olarak görünür.
 - İcmal yazdırılırken yalnızca belge basılır (`globals.css` içindeki `data-yazdir` kuralı).
+
+## Satın alma
+
+`src/lib/satin-alma.ts` ve `src/components/screens/satinalma.tsx`. Akış: talep → teklif → patron onayı → sipariş → teslim.
+
+- Şef talebi sahadan açar (ne, ne kadar, ne zaman, acil mi). Stokta kritik seviyenin altına düşen malzemeden tek tuşla talep açılır.
+- Muhasebe teklifleri girer (birim fiyat, KDV, teslim süresi, vade, ödeme şekli, nakliye). WhatsApp ile teklif isteme metni hazır.
+- Patron teklifleri yan yana görür: en ucuz, en hızlı, en uzun vade ve fiyat kartına göre fark. Seçtiği teklif siparişe döner;
+  isterse fiyat kartını bu fiyatla günceller, gelecek ay tahmini de değişir.
+- Şef teslim alır (kısmi teslim, irsaliye no, damgalı fotoğraf); depo takibi olan malzeme stoğa girer.
+- Ödeme tarihi = teslim + vade. Kesinleşen ödemeler (`src/lib/odemeler.ts`) Kasa'da ve panelde ay ay görünür.
+- Şef fiyat ve ödeme bilgisini görmez.
 
 Modül verileri `src/lib/depo.ts` ile modül başına küçük depolarda tutulur; Supabase'e geçişte yalnızca depolar değişir.
 

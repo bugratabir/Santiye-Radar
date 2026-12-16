@@ -48,7 +48,7 @@ export function useGorevOzeti(santiyeId?: string) {
   };
 }
 
-async function damgaliFotolar(dosyalar: File[], santiyeAdi: string) {
+export async function damgaliFotolar(dosyalar: File[], santiyeAdi: string) {
   const k = await konumAl(5000);
   const damga = [`${damgaZamani()} · ${santiyeAdi}`, k ? `Konum: ${konumMetni(k)}` : "Konum alınamadı"];
   const url: string[] = [];

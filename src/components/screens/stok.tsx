@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { AlertTriangle, Boxes, Camera, Check, Loader2, PackageMinus, PackagePlus, ScanLine, Sparkles, X } from "lucide-react";
+import { AlertTriangle, Boxes, Camera, Check, Loader2, PackageMinus, PackagePlus, ScanLine, ShoppingCart, Sparkles, X } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,26 +10,24 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import { fmtSayi } from "@/lib/hesap";
-import { tarihMetni } from "@/lib/ornek-veri";
-import { STOK_BASLANGIC, STOK_ONERILERI, type StokKalemi, type StokOnerisi } from "@/lib/stok";
+import { gunEkle, tarihMetni } from "@/lib/ornek-veri";
+import { useDepo } from "@/lib/depo";
+import {
+  STOK_KAYNAK_ADI, STOK_ONERILERI, STOK_SANTIYE_ID, hareketDeposu, stokDeposu, stokHareketEkle, stokMiktarDegistir, type StokKalemi, type StokOnerisi,
+} from "@/lib/stok";
+import { yeniTalepOlustur } from "@/lib/satin-alma";
+import { useBugun, useDurum, useNav } from "@/lib/uygulama";
 import { cn } from "@/lib/utils";
 import { OrnekVeriNotu } from "./ortak";
 
-type Hareket = { id: string; tarih: string; yon: "giris" | "cikis"; kalem: string; miktar: string; aciklama: string; kaynak: "irsaliye" | "manuel" | "otomatik" };
-
-const HAREKETLER: Hareket[] = [
-  { id: "h1", tarih: "7 Ara", yon: "giris", kalem: "C30 beton", miktar: "18 m³", aciklama: "Marmara Hazır Beton", kaynak: "irsaliye" },
-  { id: "h2", tarih: "6 Ara", yon: "giris", kalem: "C30 beton", miktar: "120 m³", aciklama: "Marmara Hazır Beton", kaynak: "irsaliye" },
-  { id: "h3", tarih: "6 Ara", yon: "cikis", kalem: "Bağ teli", miktar: "15 kg", aciklama: "5. kat döşeme demiri", kaynak: "manuel" },
-  { id: "h4", tarih: "5 Ara", yon: "giris", kalem: "Ø16 demir", miktar: "12,5 ton", aciklama: "Kardemir Bayi", kaynak: "irsaliye" },
-];
-const KAYNAK_ADI: Record<Hareket["kaynak"], string> = { irsaliye: "İrsaliye", manuel: "Elle", otomatik: "Otomatik" };
 const sayi = (v: string) => Number(v.replace(/\./g, "").replace(",", ".")) || 0;
-const bugunKisa = () => new Date().toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
 
 export function StokEkrani() {
-  const [stok, setStok] = React.useState<StokKalemi[]>(STOK_BASLANGIC);
-  const [hareketler, setHareketler] = React.useState<Hareket[]>(HAREKETLER);
+  const stok = useDepo(stokDeposu);
+  const hareketler = useDepo(hareketDeposu);
+  const { rol } = useDurum();
+  const { git } = useNav();
+  const bugun = useBugun();
   const [oneriler, setOneriler] = React.useState<StokOnerisi[]>(STOK_ONERILERI);
   const [manuel, setManuel] = React.useState<"giris" | "cikis" | null>(null);
   const [pencereNo, setPencereNo] = React.useState(0);
@@ -37,8 +35,16 @@ export function StokEkrani() {
   const [tarandi, setTarandi] = React.useState<"bos" | "okunuyor" | "hazir">("bos");
   const tara = () => { setTarandi("okunuyor"); window.setTimeout(() => setTarandi("hazir"), 1400); };
 
-  const hareketEkle = (h: Omit<Hareket, "id" | "tarih">) => setHareketler((l) => [{ ...h, id: "h" + Date.now() + Math.random(), tarih: bugunKisa() }, ...l]);
-  const miktarDegistir = (id: string, fark: number) => setStok((l) => l.map((s) => (s.id === id ? { ...s, miktar: Math.max(0, Number((s.miktar + fark).toFixed(2))) } : s)));
+  const hareketEkle = stokHareketEkle;
+  const miktarDegistir = stokMiktarDegistir;
+  /** Kritik seviyenin altındaki malzeme için satın alma talebi açar (kritik seviyenin iki katına tamamlar) */
+  const talepAc = (k: StokKalemi) => {
+    yeniTalepOlustur({
+      santiyeId: STOK_SANTIYE_ID, malzeme: k.ad, stokId: k.id, miktar: Math.ceil(k.min * 2 - k.miktar), birim: k.birim,
+      ihtiyacTarihi: gunEkle(bugun, 5), acil: false, rol, not: `Stok ${fmtSayi(k.miktar)} ${k.birim}, kritik seviye ${fmtSayi(k.min)} ${k.birim}`,
+    });
+    git("satinalma");
+  };
   const ac = (y: "giris" | "cikis") => { setPencereNo((n) => n + 1); setManuel(y); };
 
   return (
@@ -47,7 +53,7 @@ export function StokEkrani() {
         baslik="Malzeme ve stok"
         aciklama="Kartal Konut Projesi B Blok deposu"
         sag={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button size="lg" onClick={() => ac("giris")}><PackagePlus />Malzeme girişi</Button>
             <Button size="lg" variant="koyu" onClick={() => ac("cikis")}><PackageMinus />Malzeme çıkışı</Button>
           </div>
@@ -109,7 +115,12 @@ export function StokEkrani() {
                       <span className={cn("font-semibold tabular whitespace-nowrap", az && "text-destructive")}>{fmtSayi(s.miktar)} {s.birim}</span>
                     </div>
                     <Progress value={s.min ? (s.miktar / (s.min * 2)) * 100 : 100} className="mt-1.5 h-2" barClassName={az ? "bg-destructive" : "bg-success"} />
-                    {az && <div className="mt-1 flex items-center gap-1 text-xs text-destructive"><AlertTriangle className="size-3.5" />Kritik seviyenin altında ({fmtSayi(s.min)} {s.birim})</div>}
+                    {az && (
+                      <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                        <span className="flex items-center gap-1 text-xs text-destructive"><AlertTriangle className="size-3.5" />Kritik seviyenin altında ({fmtSayi(s.min)} {s.birim})</span>
+                        <Button size="sm" variant="outline" onClick={() => talepAc(s)}><ShoppingCart />Satın alma talebi aç</Button>
+                      </div>
+                    )}
                   </li>
                 );
               })}
@@ -127,7 +138,7 @@ export function StokEkrani() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="font-medium">{r.yon === "giris" ? "+" : "−"}{r.miktar} · {r.kalem}</div>
-                    <div className="text-xs text-muted-foreground">{r.aciklama} · {KAYNAK_ADI[r.kaynak]}</div>
+                    <div className="text-xs text-muted-foreground">{r.aciklama} · {STOK_KAYNAK_ADI[r.kaynak]}</div>
                   </div>
                   <span className="shrink-0 text-xs text-muted-foreground">{r.tarih}</span>
                 </li>
@@ -147,7 +158,7 @@ export function StokEkrani() {
           let kalem = stok.find((s) => s.id === id);
           if (yeni) {
             kalem = { id: "m" + Date.now(), ad: yeni.ad, birim: yeni.birim, miktar: 0, min: 0 };
-            setStok((l) => [...l, { ...kalem!, miktar }]);
+            stokDeposu.ayarla((l) => [...l, { ...kalem!, miktar }]);
           } else if (kalem) {
             miktarDegistir(kalem.id, manuel === "cikis" ? -miktar : miktar);
           }

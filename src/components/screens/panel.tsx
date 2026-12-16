@@ -13,6 +13,8 @@ import { AI_UYARILARI, AYLIK_HARCAMA, GELECEK_AY, SANTIYELER, TAHMIN_AYLARI, gor
 import { DurumRozeti, HAVA_IKON, OrnekVeriNotu, SANTIYE_RENK, SeviyeIkonu } from "./ortak";
 import { SantiyeMSeridi, useEksikGun } from "./santiye-m";
 import { useGorevOzeti } from "./gorevler";
+import { useKesinOdemeler } from "@/lib/odemeler";
+import { donemAdi, sonrakiDonem } from "@/lib/hakedis";
 
 const kasimToplam = (() => {
   const k = AYLIK_HARCAMA[AYLIK_HARCAMA.length - 1];
@@ -88,6 +90,8 @@ export function PanelEkrani() {
           </CardContent>
         </Card>
 
+        <div className="space-y-4">
+        <KesinOdemelerKarti />
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><Sparkles className="size-5 text-primary" />AI maliyet uyarıları</CardTitle>
@@ -111,6 +115,7 @@ export function PanelEkrani() {
             </ul>
           </CardContent>
         </Card>
+        </div>
       </div>
 
       <h2 className="mt-8 mb-3 text-xl font-semibold">Aktif şantiyeler</h2>
@@ -230,5 +235,42 @@ function Satir({ etiket, deger, uyari }: { etiket: string; deger: number; uyari?
       </div>
       <Progress value={deger} barClassName={uyari ? "bg-destructive" : etiket === "İş ilerlemesi" ? "bg-success" : undefined} />
     </div>
+  );
+}
+
+/** Onaylı sipariş ve taşeron hakedişlerinden kesinleşen ödemeler: tahminin ne kadarı artık kesin */
+function KesinOdemelerKarti() {
+  const odemeler = useKesinOdemeler();
+  const bugun = useBugun();
+  const buAy = bugun.slice(0, 7);
+  const gelecek = sonrakiDonem(buAy);
+  const ay = (d: string) => donemAdi(d).split(" ")[0];
+  const gruplar = [
+    { ad: `${ay(buAy)} (kalan günler)`, l: odemeler.filter((o) => o.tarih.slice(0, 7) <= buAy) },
+    { ad: ay(gelecek), l: odemeler.filter((o) => o.tarih.slice(0, 7) === gelecek) },
+    { ad: "Daha sonra", l: odemeler.filter((o) => o.tarih.slice(0, 7) > gelecek) },
+  ];
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2"><Landmark className="size-5 text-primary" />Kesinleşen ödemeler</CardTitle>
+        <CardDescription>Onaylı siparişler (teslim + vade) ve ödeme onayındaki taşeron hakedişleri, KDV dahil</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ul className="divide-y">
+          {gruplar.map((g) => (
+            <li key={g.ad} className="flex items-center justify-between gap-3 py-2.5">
+              <span className="text-sm font-medium">{g.ad}<span className="ml-1.5 text-xs text-muted-foreground">{g.l.length} ödeme</span></span>
+              <span className="font-semibold tabular whitespace-nowrap">{fmtMilyon(g.l.reduce((a, o) => a + o.tutarKurus, 0) / 100)}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button asChild size="sm" variant="outline"><AppLink to="satinalma">Satın alma</AppLink></Button>
+          <Button asChild size="sm" variant="outline"><AppLink to="hakedis">Hakediş</AppLink></Button>
+          <Button asChild size="sm" variant="ghost"><AppLink to="kasa">Kasa <ArrowRight /></AppLink></Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
