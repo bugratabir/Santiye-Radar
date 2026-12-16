@@ -111,7 +111,7 @@ export function PuantajEkrani() {
                       {(["tam", "yarim", "yok"] as Yoklama[]).map((d) => (
                         <button key={d} onClick={() => isaretle(i, d)} aria-pressed={durum[i] === d}
                           className={cn("h-10 rounded-md px-3 text-xs font-semibold text-muted-foreground",
-                            durum[i] === d && (d === "yok" ? "bg-destructive text-white" : d === "yarim" ? "bg-celik text-celik-foreground" : "bg-primary text-primary-foreground"))}>
+                            durum[i] === d && (d === "yok" ? "bg-danger-surface text-destructive" : d === "yarim" ? "bg-celik-soft text-info-text" : "bg-accent text-accent-foreground"))}>
                           {d === "tam" ? "Geldi" : d === "yarim" ? "Yarım" : "Yok"}
                         </button>
                       ))}
@@ -208,9 +208,9 @@ function QrPenceresi({ acik, onKapat }: { acik: boolean; onKapat: () => void }) 
           <div className="mt-1 text-sm font-semibold">Kartal B Blok · giriş kapısı</div>
         </div>
         <ol className="mt-4 space-y-3 text-sm">
-          <li className="flex gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary font-bold text-primary-foreground">1</span><span>Bu QR kod yazdırılıp şantiye girişine asılır.</span></li>
-          <li className="flex gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary font-bold text-primary-foreground"><Smartphone className="size-4" /></span><span>İşçi sabah gelince telefon kamerasıyla okutur. Uygulama indirmesi gerekmez.</span></li>
-          <li className="flex gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary font-bold text-primary-foreground"><ScanLine className="size-4" /></span><span>Geliş saati puantaja kendiliğinden “Geldi” olarak işlenir. Telefonu olmayan işçiyi şef kendi telefonundan işaretler.</span></li>
+          <li className="flex gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent font-bold text-accent-foreground">1</span><span>Bu QR kod yazdırılıp şantiye girişine asılır.</span></li>
+          <li className="flex gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent font-bold text-accent-foreground"><Smartphone className="size-4" /></span><span>İşçi sabah gelince telefon kamerasıyla okutur. Uygulama indirmesi gerekmez.</span></li>
+          <li className="flex gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent font-bold text-accent-foreground"><ScanLine className="size-4" /></span><span>Geliş saati puantaja kendiliğinden “Geldi” olarak işlenir. Telefonu olmayan işçiyi şef kendi telefonundan işaretler.</span></li>
         </ol>
         <p className="mt-4 rounded-lg bg-accent p-3 text-xs text-accent-foreground">Faydası: Sabah yoklaması saniyeler sürer, “geldim ama yazılmamış” tartışması biter, geç gelenler saatiyle görünür. Prototipte kod çalışmaz, Aşama 5’te devreye girer.</p>
         <Button size="lg" className="mt-4 w-full" onClick={onKapat}>Anladım</Button>
