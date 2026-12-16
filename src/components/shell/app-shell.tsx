@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import {
-  Bell, ChevronDown, Menu as MenuIkon, LogOut, ShieldAlert,
+  Bell, ChevronDown, Menu as MenuIkon, LogOut, ShieldAlert, Palette,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AppLink, EKRAN_YETKI, useDurum, useNav, type Ekran } from "@/lib/uygulama";
@@ -67,7 +67,44 @@ function Kullanici() {
   );
 }
 
+const TEMALAR = [
+  { id: "orange", ad: "Turuncu", renk: "#E58A4D" },
+  { id: "blue", ad: "Mavi", renk: "#729DC9" },
+  { id: "red", ad: "Kırmızı", renk: "#CF7C83" },
+  { id: "yellow", ad: "Sarı", renk: "#C7A047" },
+  { id: "green", ad: "Yeşil", renk: "#80AA8B" },
+  { id: "purple", ad: "Mor", renk: "#AD91C9" },
+] as const;
+type Tema = typeof TEMALAR[number]["id"];
+
+function TemaSecici({ tema, sec }: { tema: Tema; sec: (t: Tema) => void }) {
+  return (
+    <div className="relative flex shrink-0 items-center gap-2 rounded-xl border bg-card px-2.5 py-2">
+      <Palette className="size-4 shrink-0 text-primary" aria-hidden />
+      <select aria-label="Renk teması" value={tema} onChange={(e) => sec(e.target.value as Tema)}
+        className="max-w-[7rem] cursor-pointer bg-transparent text-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-sm">
+        {TEMALAR.map((t) => <option key={t.id} value={t.id}>{t.ad}</option>)}
+      </select>
+      <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ backgroundColor: TEMALAR.find((t) => t.id === tema)?.renk }} />
+    </div>
+  );
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const [tema, setTema] = React.useState<Tema>("orange");
+  React.useEffect(() => {
+    try {
+      const kayit = localStorage.getItem("sr-renk-temasi");
+      const secili = TEMALAR.find((t) => t.id === kayit)?.id ?? "orange";
+      setTema(secili);
+      document.documentElement.dataset.accent = secili;
+    } catch { /* depolama yoksa varsayılan tema */ }
+  }, []);
+  const temaSec = (t: Tema) => {
+    setTema(t);
+    document.documentElement.dataset.accent = t;
+    try { localStorage.setItem("sr-renk-temasi", t); } catch { /* tema bu oturumda geçerli */ }
+  };
   const { rol } = useDurum();
   const { ekran } = useNav();
   const alt: Oge[] = [...ALT_MENU[rol].map((e) => MODULLER.find((m) => m.ekran === e)!), { ekran: "menu", ad: "Menü", ikon: MenuIkon }];
@@ -107,6 +144,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header className="hidden items-center justify-between gap-4 border-b bg-sidebar px-7 py-3 lg:flex">
           <div className="text-sm font-medium text-muted-foreground">{MODULLER.find((m) => m.ekran === ekran)?.ad ?? "ŞantiyeRadar"}</div>
           <div className="flex items-center gap-4">
+            <TemaSecici tema={tema} sec={temaSec} />
             <AppLink to="bildirimler" className="relative grid size-10 place-items-center rounded-xl border bg-card hover:bg-accent" aria-label="Bildirimler">
               <Bell className="size-5" />
               {okunmamis > 0 && <span className="absolute right-2 top-2 size-2 rounded-full bg-primary" />}
@@ -126,8 +164,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <LogOut className="size-5" />
             </AppLink>
           </div>
-          <div className="px-4 pb-2.5">
-            <RolDegistirici />
+          <div className="flex flex-wrap items-center gap-2 px-4 pb-2.5">
+            <RolDegistirici className="flex-1" />
+            <TemaSecici tema={tema} sec={temaSec} />
           </div>
         </header>
 
