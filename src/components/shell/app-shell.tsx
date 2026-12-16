@@ -42,8 +42,8 @@ const ALT_MENU: Record<Rol, Ekran[]> = {
   sef: ["rapor", "puantaj", "gorevler", "stok"],
 };
 
-/** Seçili menü öğesi: canlı turuncu zemin + net açık turuncu çerçeve (lacivert üstünde). */
-const SECILI = "border-[var(--secim-cizgi)] bg-primary text-primary-foreground shadow-[0_0_0_3px_rgb(253_186_116/0.25)] hover:bg-primary hover:text-primary-foreground";
+/** Soft orange active navigation, shared by desktop and mobile. */
+const SECILI = "border-[var(--nav-active-border)] bg-[var(--nav-active)] text-[var(--nav-active-text)] hover:bg-[var(--nav-active)] hover:text-[var(--nav-active-text)]";
 
 export const ROL_ANA_EKRAN: Record<Rol, Ekran> = { patron: "panel", muhasebe: "panel", sef: "rapor" };
 
@@ -96,18 +96,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const yetkili = EKRAN_YETKI[ekran]?.includes(rol) ?? true;
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[264px_minmax(0,1fr)]">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
       <CevrimdisiYonetici />
       {/* Kenar menüsü (masaüstü) */}
-      <aside className="lacivert sticky top-0 hidden h-dvh flex-col border-r bg-sidebar lg:flex">
-        <div className="flex items-center gap-2.5 px-5 pt-5 pb-1">
-          <Logo />
+      <aside className="soft-nav sticky top-0 hidden h-dvh flex-col border-r bg-sidebar lg:flex">
+        <div className="flex items-center gap-2.5 px-6 pt-7 pb-4">
           <div className="leading-tight">
-            <div className="font-display text-lg font-bold">ŞantiyeRadar</div>
+            <div className="font-display text-xl font-bold">ŞantiyeRadar</div>
             <div className="text-xs text-muted-foreground">{SIRKET.kisaAd}</div>
           </div>
         </div>
-        <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-3">
+        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 pb-3">
           {(Object.keys(GRUP_ADLARI) as (keyof typeof GRUP_ADLARI)[]).map((g) => {
             const ogeler = yan.filter((o) => o.grup === g);
             if (!ogeler.length) return null;
@@ -118,15 +117,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <AppLink
                     key={o.ekran}
                     to={o.ekran}
+                    aria-current={ekran === o.ekran ? "page" : undefined}
                     className={cn(
-                      "flex h-11 items-center gap-3 rounded-lg border-2 border-transparent px-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                      "flex h-11 items-center gap-3 rounded-xl border border-transparent px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
                       ekran === o.ekran && SECILI
                     )}
                   >
                     <o.ikon className="size-5" />
                     {o.ad}
                     {o.ekran === "bildirimler" && okunmamis > 0 && <span className={cn("ml-auto rounded-full px-2 text-xs", ekran === o.ekran ? "bg-white text-primary" : "bg-primary text-primary-foreground")}>{okunmamis}</span>}
-                    {o.ekran === "metraj" && <span className={cn("ml-auto rounded px-1.5 text-[10px] font-bold", ekran === o.ekran ? "bg-white text-primary" : "bg-primary/20 text-[#fdba74]")}>YENİ</span>}
+                    {o.ekran === "metraj" && <span className={cn("ml-auto rounded px-1.5 text-[10px] font-bold", ekran === o.ekran ? "bg-white text-primary" : "bg-accent text-accent-foreground")}>YENİ</span>}
                   </AppLink>
                 ))}
               </React.Fragment>
@@ -146,10 +146,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex min-h-dvh flex-col">
+        <header className="hidden items-center justify-between gap-4 border-b bg-sidebar px-7 py-3 lg:flex">
+          <div className="text-sm font-medium text-muted-foreground">{MODULLER.find((m) => m.ekran === ekran)?.ad ?? "ŞantiyeRadar"}</div>
+          <div className="flex items-center gap-4">
+            <AppLink to="bildirimler" className="relative grid size-10 place-items-center rounded-xl border bg-card hover:bg-accent" aria-label="Bildirimler">
+              <Bell className="size-5" />
+              {okunmamis > 0 && <span className="absolute right-2 top-2 size-2 rounded-full bg-primary" />}
+            </AppLink>
+            <Kullanici />
+          </div>
+        </header>
         {/* Üst bar (mobil) */}
         <header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur lg:hidden">
           <div className="flex h-14 items-center gap-2 px-4">
-            <Logo />
             <div className="font-display text-lg font-bold">ŞantiyeRadar</div>
             <AppLink to="bildirimler" className="relative ml-auto grid size-11 place-items-center rounded-lg hover:bg-muted" aria-label="Bildirimler">
               <Bell className="size-5" />
@@ -164,13 +173,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12">
+        <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 pt-5 pb-28 sm:px-6 lg:px-7 lg:pt-7 lg:pb-12">
           <CevrimdisiSeridi />
           {yetkili ? children : <YetkiYok />}
         </main>
 
         {/* Alt navigasyon (mobil) */}
-        <nav className="lacivert pb-safe fixed inset-x-0 bottom-0 z-40 border-t bg-sidebar lg:hidden" aria-label="Alt menü">
+        <nav className="soft-nav pb-safe fixed inset-x-0 bottom-0 z-40 border-t bg-sidebar lg:hidden" aria-label="Alt menü">
           <div className="mx-auto grid max-w-lg" style={{ gridTemplateColumns: `repeat(${alt.length}, minmax(0, 1fr))` }}>
             {alt.map((o) => {
               const aktif = ekran === o.ekran;
@@ -178,7 +187,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <AppLink
                   key={o.ekran}
                   to={o.ekran}
-                  className={cn("flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold text-muted-foreground", aktif && "text-white")}
+                  className={cn("flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold text-muted-foreground", aktif && "text-accent-foreground")}
                 >
                   <span className={cn("grid h-8 w-14 place-items-center rounded-full border-2 border-transparent", aktif && SECILI)}>
                     <o.ikon className="size-5" />
