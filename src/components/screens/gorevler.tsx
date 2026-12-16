@@ -7,6 +7,7 @@
 import * as React from "react";
 import { AlertTriangle, Camera, CheckCircle2, HardHat, ImagePlus, ListChecks, Loader2, MapPin, MessageCircle, Plus, RotateCcw, Siren, Trash2 } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
+import { CsvButonu } from "@/components/csv-butonu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -125,7 +126,13 @@ export function GorevlerEkrani() {
       <EkranBasligi
         baslik="Görevler ve eksikler"
         aciklama="Fotoğraflı eksik-kusur listesi; sorumlusu ve son tarihiyle"
-        sag={<Button size="lg" onClick={() => { setPencereNo((n) => n + 1); setYeniAcik(true); }}><Plus />Yeni kayıt</Button>}
+        sag={
+          <div className="flex flex-wrap gap-2">
+            <CsvButonu className="h-12" dosyaAdi="gorevler" basliklar={["Başlık", "Şantiye", "Yer", "Sorumlu", "Son tarih", "Durum", "Acil", "Oluşturan", "Not"]}
+              satirlar={() => kapsam.map((g) => [g.baslik, santiyeBul(g.santiyeId)?.ad ?? "", g.yer, g.sorumlu, g.sonTarih, GOREV_DURUM_ADLARI[g.durum], g.acil, g.olusturan, g.not ?? ""])} />
+            <Button size="lg" onClick={() => { setPencereNo((n) => n + 1); setYeniAcik(true); }}><Plus />Yeni kayıt</Button>
+          </div>
+        }
       />
 
       <div className="grid grid-cols-3 gap-2 sm:gap-3">

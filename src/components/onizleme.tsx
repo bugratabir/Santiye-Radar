@@ -18,6 +18,11 @@ import { DokumanlarEkrani } from "./screens/dokumanlar";
 import { MakinelerEkrani } from "./screens/makineler";
 import { PortallarEkrani } from "./screens/portallar";
 import { PortalSayfasi } from "./portal";
+import { NakitEkrani } from "./screens/nakit";
+import { CeklerEkrani } from "./screens/cekler";
+import { TekliflerEkrani } from "./screens/teklifler";
+import { SatislarEkrani } from "./screens/satislar";
+import { DevamEdenEkrani } from "./screens/devam-eden";
 import { HakedisEkrani, KasaEkrani, MenuEkrani, MetrajEkrani, PuantajEkrani, StokEkrani } from "./screens/moduller";
 
 const UYGULAMA: Partial<Record<Ekran, () => React.ReactElement>> = {
@@ -41,6 +46,11 @@ const UYGULAMA: Partial<Record<Ekran, () => React.ReactElement>> = {
   makineler: MakinelerEkrani,
   portallar: PortallarEkrani,
   menu: MenuEkrani,
+  nakit: NakitEkrani,
+  cekler: CeklerEkrani,
+  teklifler: TekliflerEkrani,
+  satislar: SatislarEkrani,
+  devameden: DevamEdenEkrani,
 };
 
 function Yonlendirici() {

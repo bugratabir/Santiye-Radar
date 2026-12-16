@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { CheckCircle2, FileSpreadsheet, FileUp, Info, Loader2, Upload } from "lucide-react";
+import { CheckCircle2, FileSpreadsheet, Info } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,14 +11,13 @@ import { useBugun, useDurum } from "@/lib/uygulama";
 import { fmtMilyon, fmtTL } from "@/lib/hesap";
 import { DEMO_SEF_ID, kullaniciBul } from "@/lib/ornek-veri";
 import {
-  ONCEKI_DONEM, PROGRAM_TURU_ADLARI, ayAdi, ayAnahtari, kisaTarih, ornekProgramUret, programdanHarcanan, programlariBul, santiyeIlerlemesi, sonrakiAy, tamamlanmaOrani,
-  type ProgramTuru,
+  ONCEKI_DONEM, PROGRAM_TURU_ADLARI, ayAdi, ayAnahtari, kisaTarih, programdanHarcanan, programlariBul, santiyeIlerlemesi, sonrakiAy, tamamlanmaOrani,
 } from "@/lib/is-programi";
 import { cn } from "@/lib/utils";
 import { OrnekVeriNotu } from "./ortak";
 import { GunGunListe, IsListesi } from "./ay-plani";
+import { ProgramYukleyici } from "./is-programi-aktar";
 
-const UZANTI: Record<ProgramTuru, string> = { excel: ".xlsx,.xls,.csv", primavera: ".xml,.xer", msproject: ".xml,.mpp" };
 
 export function IsProgramiEkrani() {
   const { rol, santiyeler, programlar, programEkle } = useDurum();
@@ -36,22 +35,6 @@ export function IsProgramiEkrani() {
   const [secAy, setSecAy] = React.useState<string | null>(null);
   const ay = secAy ?? (yuklu.find((p) => p.ay === buAy)?.ay ?? yuklu[0]?.ay ?? buAy);
   const program = yuklu.find((p) => p.ay === ay);
-
-  // Yükleme formu
-  const [tur, setTur] = React.useState<ProgramTuru>("excel");
-  const [yukAy, setYukAy] = React.useState(buAy);
-  const [durum, setDurum] = React.useState<"bos" | "okunuyor">("bos");
-  const dosyaRef = React.useRef<HTMLInputElement>(null);
-  React.useEffect(() => setYukAy(buAy), [buAy]);
-
-  const yukle = (dosyaAdi: string) => {
-    setDurum("okunuyor");
-    window.setTimeout(() => {
-      programEkle(ornekProgramUret(santiyeId, yukAy, tur, dosyaAdi, bugun));
-      setSecAy(yukAy);
-      setDurum("bos");
-    }, 1200);
-  };
 
   const finans = rol !== "sef";
   const ilerleme = santiye ? santiyeIlerlemesi(santiye, programlar, bugun) : null;
@@ -128,29 +111,9 @@ export function IsProgramiEkrani() {
 
         <div className="space-y-4">
           <Card>
-            <CardHeader><CardTitle>Program yükle</CardTitle><CardDescription>Her ay için ayrı dosya yükleyebilirsiniz. Aynı aya yeni dosya yüklerseniz eskisinin yerine geçer.</CardDescription></CardHeader>
-            <CardContent className="space-y-3">
-              <div className="grid grid-cols-3 gap-1 rounded-xl bg-secondary p-1" role="radiogroup" aria-label="Dosya türü">
-                {(Object.keys(PROGRAM_TURU_ADLARI) as ProgramTuru[]).map((t) => (
-                  <button key={t} role="radio" aria-checked={tur === t} onClick={() => setTur(t)}
-                    className={cn("h-11 rounded-lg px-1 text-xs font-semibold text-muted-foreground sm:text-sm", tur === t && "bg-celik text-celik-foreground shadow-sm")}>
-                    {PROGRAM_TURU_ADLARI[t]}
-                  </button>
-                ))}
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="ip-ay">Hangi ayın programı?</Label>
-                <NativeSelect id="ip-ay" value={yukAy} onChange={(e) => setYukAy(e.target.value)}>
-                  {aylar.map((a) => <option key={a} value={a}>{ayAdi(a)}{yuklu.some((p) => p.ay === a) ? " (yüklü, yenilenir)" : ""}</option>)}
-                </NativeSelect>
-              </div>
-              <input ref={dosyaRef} type="file" accept={UZANTI[tur]} hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) yukle(f.name); e.target.value = ""; }} />
-              <Button size="xl" className="w-full" onClick={() => dosyaRef.current?.click()} disabled={durum === "okunuyor"}>
-                {durum === "okunuyor" ? <Loader2 className="animate-spin" /> : <Upload />}
-                {durum === "okunuyor" ? "Dosya okunuyor…" : "Dosya seç ve yükle"}
-              </Button>
-              <Button variant="link" className="h-auto w-full p-0" onClick={() => yukle(tur === "excel" ? `ornek-${yukAy}.xlsx` : `ornek-${yukAy}.xml`)}>Örnek dosyayla dene</Button>
-              <p className="flex gap-2 text-xs text-muted-foreground"><FileUp className="size-4 shrink-0" />Desteklenen: Excel (.xlsx), Primavera P6 (.xml, .xer), MS Project (.xml). Aşama 1’de dosya okunmaz, örnek işler eklenir.</p>
+            <CardHeader><CardTitle>Program yükle</CardTitle><CardDescription>Dosyadaki işler tarihlerine göre aylara bölünür, fiyat kartınızla eşleştirilip maliyeti hesaplanır ve ödeme vadesiyle nakit akışına düşer. Aynı aya yeni dosya yüklerseniz eskisinin yerine geçer.</CardDescription></CardHeader>
+            <CardContent>
+              <ProgramYukleyici santiyeId={santiyeId} onAktarildi={(ilkAy) => setSecAy(ilkAy)} />
             </CardContent>
           </Card>
 

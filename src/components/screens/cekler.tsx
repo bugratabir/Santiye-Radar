@@ -22,6 +22,7 @@ import { Kutu, SantiyeSecici, TutarGirdisi, kisaTL, kisaTarih, tlMetni, useSanti
 const DURUM_RENK: Partial<Record<CekDurumu, "warning" | "success" | "danger" | "secondary" | "accent">> = {
   bekliyor: "warning", portfoyde: "accent", tahsilde: "warning", odendi: "success", tahsil: "success", ciro: "secondary", karsiliksiz: "danger", iade: "secondary",
 };
+const yeniId = (on: string) => on + Date.now().toString(36);
 const GRUP_ADI = { gecmis: "Vadesi geçti", "bu-hafta": "Bu hafta", "bu-ay": "30 gün içinde", sonra: "Daha sonra" } as const;
 
 export function CeklerEkrani() {
@@ -149,7 +150,7 @@ function CekListesi({ cekler, bugun, santiyeAdi, onSec, onCiro }: { cekler: Cek[
 function CekPenceresi({ cek, yon, kapat, varsayilanSantiye = "" }: { cek?: Cek; yon?: Yon; kapat: () => void; varsayilanSantiye?: string }) {
   const bugun = useBugun();
   const y = cek?.yon ?? yon ?? "verilen";
-  const [f, setF] = React.useState<Cek>(cek ?? { id: "c" + Date.now(), tur: "cek", yon: y, no: "", banka: "", karsiTaraf: "", tutarKurus: 0, duzenleme: bugun, vade: bugun, santiyeId: varsayilanSantiye || undefined, durum: y === "verilen" ? "bekliyor" : "portfoyde" });
+  const [f, setF] = React.useState<Cek>(() => cek ?? { id: yeniId("c"), tur: "cek", yon: y, no: "", banka: "", karsiTaraf: "", tutarKurus: 0, duzenleme: bugun, vade: bugun, santiyeId: varsayilanSantiye || undefined, durum: y === "verilen" ? "bekliyor" : "portfoyde" });
   const d = (x: Partial<Cek>) => setF((e) => ({ ...e, ...x }));
   const kaydet = () => { if (!f.karsiTaraf || !f.tutarKurus) return; if (cek) cekGuncelle(cek.id, f); else cekEkle(f); kapat(); };
   return (

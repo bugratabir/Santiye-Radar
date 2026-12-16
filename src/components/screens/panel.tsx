@@ -17,6 +17,7 @@ import { useGorevOzeti } from "./gorevler";
 import { useIsgOzeti } from "./isg";
 import { useMakineOzeti } from "./makineler";
 import { useKesinOdemeler } from "@/lib/odemeler";
+import { NakitOzetKarti } from "./nakit";
 import { donemAdi, sonrakiDonem } from "@/lib/hakedis";
 import { useDepo } from "@/lib/depo";
 import { dokumanDeposu, takipListesi } from "@/lib/dokuman";
@@ -215,6 +216,7 @@ export function PanelEkrani() {
             </ul>
           </CardContent>
         </Card>
+        <NakitOzetKarti />
         <KesinOdemelerKarti />
         </div>
       </div>

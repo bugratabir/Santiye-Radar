@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { Building2, CalendarDays, CalendarRange, Check, ClipboardList, Info, MapPin, Plus, Sparkles, Users, X } from "lucide-react";
+import { Building2, CalendarDays, CalendarRange, Check, ClipboardList, Info, MapPin, PlayCircle, Plus, Sparkles, Users, X } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -32,7 +32,12 @@ export function SantiyelerEkrani() {
       <EkranBasligi
         baslik={rol === "sef" ? "Şantiyem" : "Şantiyeler"}
         aciklama={rol === "sef" ? "Size atanan şantiye" : `${liste.length} aktif şantiye`}
-        sag={rol === "patron" && <Button size="lg" onClick={() => { setPencereNo((n) => n + 1); setEkleAcik(true); }}><Plus />Yeni şantiye</Button>}
+        sag={rol === "patron" && (
+          <div className="flex flex-wrap gap-2">
+            <Button size="lg" variant="outline" asChild><AppLink to="devameden"><PlayCircle />Devam eden şantiyeyi ekle</AppLink></Button>
+            <Button size="lg" onClick={() => { setPencereNo((n) => n + 1); setEkleAcik(true); }}><Plus />Yeni şantiye</Button>
+          </div>
+        )}
       />
       <div className="grid gap-4 lg:grid-cols-2">
         {liste.map((s) => {

@@ -6,6 +6,7 @@
 import * as React from "react";
 import { EkranBasligi, menuKategorileri } from "@/components/shell/app-shell";
 import { ChevronDown } from "lucide-react";
+import { CsvButonu } from "@/components/csv-butonu";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AppLink, useDurum } from "@/lib/uygulama";
 import { fmtMilyon, fmtTL } from "@/lib/hesap";
@@ -95,7 +96,12 @@ export function KasaEkrani() {
   const toplamOdeme = odemeler.reduce((a, o) => a + o.tutar, 0);
   return (
     <>
-      <EkranBasligi baslik="Kasa ve cari hesaplar" aciklama={`Yaklaşan ${fmtMilyon(toplamOdeme)} ödeme var`} />
+      <EkranBasligi baslik="Kasa ve cari hesaplar" aciklama={`Yaklaşan ${fmtMilyon(toplamOdeme)} ödeme var`} sag={
+        <div className="flex flex-wrap gap-2">
+          <CsvButonu dosyaAdi="yaklasan-odemeler" etiket="Ödemeleri aktar" basliklar={["Tarih", "Ad", "Tür", "Tutar (TL)", "Şantiye"]} satirlar={() => odemeler.map((o) => [o.tarih, o.ad, o.tur, o.tutar, o.santiye ? santiyeBul(o.santiye)?.ad ?? "" : ""])} />
+          <CsvButonu dosyaAdi="cari-hesaplar" etiket="Carileri aktar" basliklar={["Cari", "Bakiye (TL)"]} satirlar={() => cariler.map((c) => [c.ad, c.bakiye])} />
+        </div>
+      } />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {SANTIYELER.map((s, i) => (
           <Card key={s.id}><CardContent>
