@@ -17,7 +17,7 @@ import { fmtKurus, fmtKurusTam, fmtMilyon, fmtTL, planHesapla, KDV_ORANI, type P
 import { metniAyristir } from "@/lib/metin-ayristir";
 import { DEMO_SEF_ID, GELECEK_AY, PLANLAR, SANTIYELER, SIRKET, kullaniciBul, santiyeBul } from "@/lib/ornek-veri";
 
-const AKTIF_SEKME = "data-[state=active]:bg-primary data-[state=active]:text-primary-foreground";
+const AKTIF_SEKME = "data-[state=active]:bg-accent data-[state=active]:text-accent-foreground";
 
 const yeniId = () => "x" + Math.random().toString(36).slice(2, 8);
 
@@ -73,7 +73,7 @@ export function PlanEkrani() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
         <div className="space-y-4">
-          <Card className="border-yuzey-border bg-yuzey">
+          <Card className="border-border bg-card">
             <CardContent className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="psantiye">Şantiye</Label>
@@ -93,7 +93,7 @@ export function PlanEkrani() {
           </Card>
 
           <Tabs value={sekme} onValueChange={setSekme}>
-            <TabsList className="border border-yuzey-border bg-yuzey">
+            <TabsList className="border border-border bg-card">
               <TabsTrigger value="manuel" className={AKTIF_SEKME}><Package />Manuel</TabsTrigger>
               <TabsTrigger value="metin" className={AKTIF_SEKME}><Wand2 />Metinle</TabsTrigger>
               <TabsTrigger value="excel" className={AKTIF_SEKME}><FileSpreadsheet />Excel</TabsTrigger>
@@ -101,7 +101,7 @@ export function PlanEkrani() {
             </TabsList>
 
             <TabsContent value="manuel">
-              <Card className="border-yuzey-border bg-yuzey">
+              <Card className="border-border bg-card">
                 <CardHeader>
                   <CardTitle>Planlanan işler</CardTitle>
                   <CardDescription>Metrajlı kalemler ve yevmiyeli işçilik</CardDescription>
@@ -111,7 +111,7 @@ export function PlanEkrani() {
                   {satirlar.map((s, i) => {
                     const sonuc = ozet.satirlar[i];
                     return (
-                      <div key={s.id} className={s.tip === "metraj" ? "rounded-xl border border-yuzey-border border-l-4 border-l-primary bg-background/70 p-3" : "rounded-xl border border-yuzey-border border-l-4 border-l-celik bg-background/70 p-3"}>
+                      <div key={s.id} className={s.tip === "metraj" ? "rounded-xl border border-yuzey-border bg-card p-3" : "rounded-xl border border-yuzey-border bg-card p-3"}>
                         {s.tip === "metraj" ? (
                           <div className="grid grid-cols-[minmax(0,1fr)_7.5rem_auto] items-end gap-2">
                             <div className="space-y-1">
@@ -168,7 +168,7 @@ export function PlanEkrani() {
 
         {/* Sonuç */}
         <div className="space-y-4 lg:sticky lg:top-6">
-          <Card className="border-2 border-primary bg-yuzey">
+          <Card className="border-0 bg-card">
             <CardHeader>
               <CardDescription>{santiyeBul(santiyeId)?.ad} · {GELECEK_AY}</CardDescription>
               <CardTitle className="font-display text-[clamp(32px,5vw,44px)] leading-none font-bold text-primary tabular">{fmtMilyon(ozet.genelToplamKurus / 100)}</CardTitle>
@@ -259,7 +259,7 @@ function MetinSekmesi({ onEkle }: { onEkle: (s: PlanSatiri[]) => void }) {
   const [metin, setMetin] = React.useState("Gelecek ay 2 kat duvar örümü (450 m²), 600 m³ beton dökümü bekleniyor, 72 ton demir gelecek, 100 işçi 22 gün çalışacak.");
   const [sonuc, setSonuc] = React.useState<PlanSatiri[] | null>(null);
   return (
-    <Card className="border-yuzey-border bg-yuzey">
+    <Card className="border-border bg-card">
       <CardHeader>
         <CardTitle>Metinle anlatın</CardTitle>
         <CardDescription>Ne yapılacağını yazın, kalemlere biz ayıralım.</CardDescription>
@@ -270,7 +270,7 @@ function MetinSekmesi({ onEkle }: { onEkle: (s: PlanSatiri[]) => void }) {
         {sonuc && (
           sonuc.length ? (
             <div className="space-y-2">
-              <ul className="divide-y divide-yuzey-border rounded-lg border border-yuzey-border bg-background/70 text-sm">
+              <ul className="divide-y divide-yuzey-border rounded-lg border border-yuzey-border bg-card text-sm">
                 {planHesapla(sonuc, fiyatlar).satirlar.map((s) => (
                   <li key={s.id} className="flex justify-between gap-2 px-3 py-2"><span>{s.aciklama}</span><span className="text-muted-foreground tabular">{s.miktarMetni}</span></li>
                 ))}
@@ -310,13 +310,13 @@ function DosyaSekmesi({ tur, onEkle }: { tur: "excel" | "xml"; onEkle: (s: PlanS
   };
   const ad = tur === "excel" ? "Excel şablonu" : "MS Project / Primavera P6 (.xml)";
   return (
-    <Card className="border-yuzey-border bg-yuzey">
+    <Card className="border-border bg-card">
       <CardHeader>
         <CardTitle>{ad} yükleyin</CardTitle>
         <CardDescription>{tur === "excel" ? "Hazır şablonumuzu doldurup yükleyin: Kalem, Miktar, Birim sütunları." : "İş programınızdaki Ocak görevleri okunur, AI metrajları kalemlere eşler."}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        <label className="flex h-32 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-yuzey-border bg-background/70 text-sm font-semibold text-muted-foreground hover:border-primary hover:text-primary">
+        <label className="flex h-32 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-yuzey-border bg-card text-sm font-semibold text-muted-foreground hover:border-primary hover:text-primary">
           <FileUp className="size-7" />
           {dosya ?? "Dosya seçin veya buraya bırakın"}
           <span className="text-xs font-normal">{tur === "excel" ? ".xlsx, .xls, .csv" : ".xml (MSPDI veya P6 XML)"}</span>
@@ -328,14 +328,14 @@ function DosyaSekmesi({ tur, onEkle }: { tur: "excel" | "xml"; onEkle: (s: PlanS
         {dosya && !okunuyor && (
           <div className="space-y-2">
             {tur === "xml" && (
-              <ul className="divide-y divide-yuzey-border rounded-lg border border-yuzey-border bg-background/70 text-sm">
+              <ul className="divide-y divide-yuzey-border rounded-lg border border-yuzey-border bg-card text-sm">
                 {gorevler.map((g) => (
                   <li key={g.ad} className="flex flex-wrap justify-between gap-x-3 px-3 py-2"><span className="font-medium">{g.ad}</span><span className="text-muted-foreground tabular">{g.bas} – {g.bit}</span></li>
                 ))}
               </ul>
             )}
             <div className="text-sm font-semibold">{tur === "xml" ? "Görevlerden çıkarılan kalemler" : "Şablondan okunan satırlar"}</div>
-            <ul className="divide-y divide-yuzey-border rounded-lg border border-yuzey-border bg-background/70 text-sm">
+            <ul className="divide-y divide-yuzey-border rounded-lg border border-yuzey-border bg-card text-sm">
               {planHesapla(EXCEL_ORNEK, fiyatlar).satirlar.map((s) => (
                 <li key={s.id} className="flex justify-between gap-2 px-3 py-2"><span>{s.aciklama}</span><span className="text-muted-foreground tabular">{s.miktarMetni}</span></li>
               ))}
@@ -353,7 +353,7 @@ function PdfOnizleme({ ozet, santiyeId, kdv, aiHazir, satirlar }: { ozet: PlanOz
   const s = santiyeBul(santiyeId);
   return (
     <div className="mt-4 rounded-lg border bg-white p-5 text-[13px] text-neutral-900">
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b-2 border-[#ea580c] pb-3">
+      <div className="flex flex-wrap items-start justify-between gap-2 border-b-2 border-turuncu-cizgi pb-3">
         <div>
           <div className="font-display text-lg font-bold">{GELECEK_AY} Maliyet Tahmini</div>
           <div className="text-neutral-600">{s?.ad} · {s?.konum}</div>
@@ -362,7 +362,7 @@ function PdfOnizleme({ ozet, santiyeId, kdv, aiHazir, satirlar }: { ozet: PlanOz
       </div>
       <div className="my-4 flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="font-semibold">Toplam nakit ihtiyacı {kdv ? "(KDV dahil)" : "(KDV hariç)"}</span>
-        <span className="font-display text-2xl font-bold text-[#ea580c]">{fmtKurusTam(ozet.genelToplamKurus)}</span>
+        <span className="font-display text-2xl font-bold text-primary">{fmtKurusTam(ozet.genelToplamKurus)}</span>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-left">
@@ -380,7 +380,7 @@ function PdfOnizleme({ ozet, santiyeId, kdv, aiHazir, satirlar }: { ozet: PlanOz
         </table>
       </div>
       {aiHazir ? (
-        <div className="mt-4 rounded-md bg-orange-50 p-3"><div className="mb-1 font-semibold">Yönetici özeti</div><AiOzet ozet={ozet} santiyeId={santiyeId} satirlar={satirlar} /></div>
+        <div className="mt-4 rounded-md bg-turuncu-yuzey p-3"><div className="mb-1 font-semibold">Yönetici özeti</div><AiOzet ozet={ozet} santiyeId={santiyeId} satirlar={satirlar} /></div>
       ) : (
         <p className="mt-4 text-neutral-500">AI özeti eklemek için önce &quot;AI ile yorumla&quot;ya basın.</p>
       )}
