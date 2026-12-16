@@ -92,7 +92,7 @@ export function PuantajEkrani() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
-        <Card className="border-turuncu-cizgi bg-turuncu-yuzey py-2">
+        <Card className="border-border bg-card py-2">
           <CardContent className="px-0">
             {ekip.length === 0 ? (
               <div className="px-5 py-8 text-center">
@@ -111,7 +111,7 @@ export function PuantajEkrani() {
                       {(["tam", "yarim", "yok"] as Yoklama[]).map((d) => (
                         <button key={d} onClick={() => isaretle(i, d)} aria-pressed={durum[i] === d}
                           className={cn("h-10 rounded-md px-3 text-xs font-semibold text-muted-foreground",
-                            durum[i] === d && (d === "yok" ? "bg-danger-surface text-destructive" : d === "yarim" ? "bg-celik-soft text-info-text" : "bg-accent text-accent-foreground"))}>
+                            durum[i] === d && (d === "yok" ? "bg-danger-surface text-destructive" : d === "yarim" ? "bg-celik-soft text-info-text" : "bg-success-surface text-success"))}>
                           {d === "tam" ? "Geldi" : d === "yarim" ? "Yarım" : "Yok"}
                         </button>
                       ))}
@@ -123,13 +123,13 @@ export function PuantajEkrani() {
           </CardContent>
         </Card>
         <div className="space-y-4">
-          <Card className="border-turuncu-cizgi bg-turuncu-yuzey">
+          <Card className="border-border bg-card">
             <CardContent className="grid grid-cols-2 gap-4">
               <div><div className="text-sm text-muted-foreground">Sahada</div><div className="font-display text-3xl font-bold">{gelen} / {ekip.length}</div></div>
               <div><div className="text-sm text-muted-foreground">Bugün adam-gün</div><div className="font-display text-3xl font-bold tabular">{adamGun.toLocaleString("tr-TR")}</div></div>
             </CardContent>
           </Card>
-          <Card className="border-turuncu-cizgi bg-turuncu-yuzey">
+          <Card className="border-border bg-card">
             <CardHeader><CardTitle>Aralık özeti</CardTitle><CardDescription>Ay sonunda kişi kişi gün listesi çıkar</CardDescription></CardHeader>
             <CardContent className="space-y-2 text-sm">
               <div className="flex justify-between"><span>Toplam adam-gün</span><span className="font-semibold">214</span></div>
@@ -138,7 +138,7 @@ export function PuantajEkrani() {
             </CardContent>
           </Card>
           <Button size="xl" className="w-full" onClick={() => setKaydedildi(true)}><CheckCircle2 />{kaydedildi ? "Kaydedildi" : "Puantajı kaydet"}</Button>
-          <div className="flex gap-2 rounded-xl border border-turuncu-cizgi bg-turuncu-yuzey p-3 text-xs text-accent-foreground">
+          <div className="flex gap-2 rounded-xl border border-border bg-card p-3 text-xs text-muted-foreground">
             <Info className="size-4 shrink-0" />
             <span><b>QR ile yoklama:</b> Şantiye girişine asılan QR kodu işçi kendi telefonuyla okutur, geliş saati puantaja kendiliğinden işlenir. Şefin herkesi tek tek işaretlemesine gerek kalmaz.</span>
           </div>
