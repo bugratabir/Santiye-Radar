@@ -131,7 +131,7 @@ export function CevrimdisiSeridi() {
       <><WifiOff className="size-4 shrink-0" />
         <span>{giden.length ? `Çevrimdışı · ${giden.length} kayıt telefonda bekliyor` : "Çevrimdışı · Girdiğiniz kayıtlar telefona kaydedilir"}{b.test ? " (deneme)" : ""}</span></>
     );
-  } else if (giden.length) {
+  } else if (giden.length && b.bekleyenler) {
     renk = "bg-sky-100 text-sky-950 border-sky-300";
     icerik = <><Loader2 className="size-4 shrink-0 animate-spin" /><span>{giden.length} kayıt gönderiliyor…</span></>;
   } else if (bitti) {

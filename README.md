@@ -41,7 +41,7 @@ npm run onizleme   # tek klasörlük tarayıcı önizlemesi üretir (dist-onizle
 
 Ana 6 modül: Giriş/şirket kurulumu/roller · Patron paneli · Birim fiyat kartı · Günlük saha raporu · Gelecek ay iş planı ve maliyet tahmini · Bildirimler
 
-Ek modüller: Puantaj · Hakediş ve sözleşmeler · Satın alma · İSG ve kalite · Doküman arşivi · Makine ve araçlar · Malzeme ve stok (irsaliyeden otomatik kayıt) · Kasa ve cari · Metraj (manuel + AI) · Görevler ve eksikler
+Ek modüller: Puantaj · Hakediş ve sözleşmeler · Satın alma · İSG ve kalite · Doküman arşivi · Makine ve araçlar · İşveren portalı · Malzeme ve stok (irsaliyeden otomatik kayıt) · Kasa ve cari · Metraj (manuel + AI) · Görevler ve eksikler
 
 ## Şantiye-M uyumu
 
@@ -126,6 +126,19 @@ girişi hızlandırır ve takip eder (`src/lib/santiye-m.ts`, `src/components/sc
 - Bakım aralığı (saat / km) ve sonraki bakım, muayene, trafik sigortası, kasko, periyodik kontrol bitişleri; arıza bildirince acil
   görev açılır; patron makineyi başka şantiyeye gönderebilir. Panelde şantiye kartında makine uyarıları.
 - Şef fiyat ve kira tutarlarını görmez. Sayaç ve yakıt kayıtları çevrimdışıyken giden kutusunda bekler.
+
+## İşveren ve arsa sahibi portalı
+
+`src/lib/portal.ts`, `src/components/portal.tsx` (müşterinin gördüğü sayfa) ve `src/components/screens/portallar.tsx` (patron):
+
+- Patron şantiye başına kişiye özel bağlantı oluşturur (işveren ya da arsa sahibi) ve hangi bölümlerin görüneceğini seçer:
+  ilerleme ve teslim tarihi, iş programındaki işler (maliyetsiz), saha günleri (işçi sayısı, hava), paylaşılan fotoğraflar,
+  işverene kendi hakedişleri ve onay bekleyen ek işler, arsa sahibine kendi dairelerinin kat kat aşaması, seçilen belgeler.
+- Maliyet, bütçe kullanımı, kasa, taşeron fiyatları, stok, iç uyarılar ve rapor notları portala hiç gelmez. İlerleme olarak
+  fiziksel iş ilerlemesi gösterilir; harcamadan hesaplanan oran gösterilmez.
+- Bağlantı giriş istemez: `/portal?k=KOD` (önizlemede `#portal=KOD`). Patron not yazar, fotoğraf paylaşır, WhatsApp ile
+  gönderir, kaç kez ve en son ne zaman açıldığını görür, erişimi tek dokunuşla kapatır.
+- Aşama 2: kod sunucuda doğrulanacak, yalnızca paylaşılan alanları döndüren bir Supabase fonksiyonu okunacak.
 
 ## Çevrimdışı çalışma
 

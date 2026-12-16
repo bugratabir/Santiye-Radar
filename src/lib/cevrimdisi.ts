@@ -13,8 +13,9 @@ export type GidenTur = "rapor" | "gorev" | "isg" | "olay" | "talep" | "teslim" |
 export const GIDEN_TUR_ADI: Record<GidenTur, string> = {
   rapor: "Günlük rapor", gorev: "Görev / eksik", isg: "İSG kontrolü", olay: "Kaza / ramak kala", talep: "Satın alma talebi", teslim: "Malzeme teslimi", zimmet: "KKD zimmeti", dokuman: "Belge", calisma: "Makine çalışması", yakit: "Yakıt dolumu",
 };
-export type GidenKayit = { id: string; tur: GidenTur; ozet: string; zaman: string; veri: unknown; fotolar?: Blob[] };
-export type GidenOzet = Pick<GidenKayit, "id" | "tur" | "ozet" | "zaman"> & { fotoSayisi: number };
+/** `cevrimdisi`: kayıt bağlantı yokken girildi (gönderilince "bekleyen kayıtlar gönderildi" denir) */
+export type GidenKayit = { id: string; tur: GidenTur; ozet: string; zaman: string; veri: unknown; fotolar?: Blob[]; cevrimdisi?: boolean };
+export type GidenOzet = Pick<GidenKayit, "id" | "tur" | "ozet" | "zaman" | "cevrimdisi"> & { fotoSayisi: number };
 
 const DB = "santiyeradar";
 const KUTU = "giden";
@@ -38,12 +39,13 @@ async function islem<T>(mod: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRe
   });
 }
 
-const ozetle = (k: GidenKayit): GidenOzet => ({ id: k.id, tur: k.tur, ozet: k.ozet, zaman: k.zaman, fotoSayisi: k.fotolar?.length ?? 0 });
+const ozetle = (k: GidenKayit): GidenOzet => ({ id: k.id, tur: k.tur, ozet: k.ozet, zaman: k.zaman, cevrimdisi: k.cevrimdisi, fotoSayisi: k.fotolar?.length ?? 0 });
 
 /** Arayüz için: kutudaki kayıtların özeti, bağlantı ve gönderim durumu */
 export const gidenDeposu = depoOlustur<GidenOzet[]>([]);
-export const baglantiDeposu = depoOlustur<{ cevrimici: boolean; test: boolean; gonderiyor: boolean; sonGonderim?: number }>(
-  { cevrimici: true, test: false, gonderiyor: false },
+/** `bekleyenler`: gönderilen kayıtlar telefonda beklemiş miydi (çevrimdışı girilmiş). Çevrimiçi kayıtta şerit gösterilmez. */
+export const baglantiDeposu = depoOlustur<{ cevrimici: boolean; test: boolean; gonderiyor: boolean; bekleyenler: boolean; sonGonderim?: number }>(
+  { cevrimici: true, test: false, gonderiyor: false, bekleyenler: false },
   (ilk) => {
     let test = false;
     try { test = localStorage.getItem(TEST_ANAHTARI) === "1"; } catch { /* depolama yok */ }
@@ -73,8 +75,8 @@ export async function gidenleriYukle() {
  * Kaydı giden kutusuna yazar; bağlantı varsa hemen gönderir.
  * Dönüş: "kuyrukta" (telefonda bekliyor) ya da "gonderiliyor".
  */
-export async function kaydiGonder(k: Omit<GidenKayit, "id" | "zaman">): Promise<"kuyrukta" | "gonderiliyor"> {
-  const kayit: GidenKayit = { ...k, id: "q" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), zaman: new Date().toISOString() };
+export async function kaydiGonder(k: Omit<GidenKayit, "id" | "zaman" | "cevrimdisi">): Promise<"kuyrukta" | "gonderiliyor"> {
+  const kayit: GidenKayit = { ...k, id: "q" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), zaman: new Date().toISOString(), cevrimdisi: !cevrimiciMi() };
   try {
     await islem("readwrite", (s) => s.put(kayit));
   } catch {
@@ -88,10 +90,14 @@ export async function kaydiGonder(k: Omit<GidenKayit, "id" | "zaman">): Promise<
 
 let gonderimSuruyor = false;
 /** Kutudaki kayıtları sırayla gönderir. Aşama 2: her kayıt için Supabase insert + Storage yükleme. */
+const BEKLEME_MS = 5000;
 export async function kutuyuGonder() {
-  if (gonderimSuruyor || !cevrimiciMi()) return;
+  if (gonderimSuruyor || !cevrimiciMi() || !gidenDeposu.al().length) return;
   gonderimSuruyor = true;
-  baglantiDeposu.ayarla((b) => ({ ...b, gonderiyor: true }));
+  // Bağlantı yokken girilmiş ya da uygulama kapanıp açıldığında kutuda kalmış kayıtlar
+  const bekleyenler = gidenDeposu.al().some((o) => o.cevrimdisi || Date.now() - Date.parse(o.zaman) > BEKLEME_MS);
+  let gonderilen = 0;
+  baglantiDeposu.ayarla((b) => ({ ...b, gonderiyor: true, bekleyenler }));
   try {
     for (const o of [...gidenDeposu.al()]) {
       if (!cevrimiciMi()) break;
@@ -102,10 +108,13 @@ export async function kutuyuGonder() {
         /* bellekte tutulan kayıt */
       }
       gidenDeposu.ayarla((l) => l.filter((x) => x.id !== o.id));
+      gonderilen++;
     }
   } finally {
     gonderimSuruyor = false;
-    baglantiDeposu.ayarla((b) => ({ ...b, gonderiyor: false, sonGonderim: Date.now() }));
+    baglantiDeposu.ayarla((b) => ({ ...b, gonderiyor: false, bekleyenler: false, ...(bekleyenler && gonderilen ? { sonGonderim: Date.now() } : {}) }));
+    // Gönderim sürerken yeni kayıt geldiyse onu da gönder
+    if (gidenDeposu.al().length && cevrimiciMi()) void kutuyuGonder();
   }
 }
 

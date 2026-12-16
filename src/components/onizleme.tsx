@@ -16,6 +16,8 @@ import { SatinAlmaEkrani } from "./screens/satinalma";
 import { IsgEkrani } from "./screens/isg";
 import { DokumanlarEkrani } from "./screens/dokumanlar";
 import { MakinelerEkrani } from "./screens/makineler";
+import { PortallarEkrani } from "./screens/portallar";
+import { PortalSayfasi } from "./portal";
 import { HakedisEkrani, KasaEkrani, MenuEkrani, MetrajEkrani, PuantajEkrani, StokEkrani } from "./screens/moduller";
 
 const UYGULAMA: Partial<Record<Ekran, () => React.ReactElement>> = {
@@ -37,12 +39,15 @@ const UYGULAMA: Partial<Record<Ekran, () => React.ReactElement>> = {
   isg: IsgEkrani,
   dokumanlar: DokumanlarEkrani,
   makineler: MakinelerEkrani,
+  portallar: PortallarEkrani,
   menu: MenuEkrani,
 };
 
 function Yonlendirici() {
   const { ekran } = useNav();
   if (ekran === "kurulum") return <KurulumEkrani />;
+  // İşveren / arsa sahibinin açtığı salt okunur sayfa: #portal=KOD
+  if (ekran.startsWith("portal=")) return <PortalSayfasi key={ekran} kod={ekran.slice(7)} />;
   const E = UYGULAMA[ekran];
   if (!E) return <GirisEkrani />;
   return <AppShell><E /></AppShell>;

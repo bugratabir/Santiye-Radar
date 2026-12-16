@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import {
-  Bell, Boxes, FolderOpen, Tractor, ChartGantt, Handshake, Landmark, ListChecks, Menu as MenuIkon, Ruler, UserCheck, Building2, CalendarRange, ClipboardList, HardHat, LayoutDashboard, LogOut, Settings, ShieldAlert, ShieldCheck, ShoppingCart, SquarePen,
+  Bell, Boxes, FolderOpen, Share2, Tractor, ChartGantt, Handshake, Landmark, ListChecks, Menu as MenuIkon, Ruler, UserCheck, Building2, CalendarRange, ClipboardList, HardHat, LayoutDashboard, LogOut, Settings, ShieldAlert, ShieldCheck, ShoppingCart, SquarePen,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AppLink, EKRAN_YETKI, useDurum, useNav, type Ekran } from "@/lib/uygulama";
@@ -30,6 +30,7 @@ export const MODULLER: Oge[] = [
   { ekran: "hakedis", ad: "Hakediş ve Sözleşme", kisa: "Hakediş", ikon: Handshake, grup: "finans" },
   { ekran: "kasa", ad: "Kasa ve Cari", kisa: "Kasa", ikon: Landmark, grup: "finans" },
   { ekran: "ayarlar", ad: "Fiyatlar ve Ekip", kisa: "Ayarlar", ikon: Settings, grup: "ayar" },
+  { ekran: "portallar", ad: "İşveren Portalı", kisa: "Portal", ikon: Share2, grup: "ayar" },
   { ekran: "bildirimler", ad: "Bildirimler", ikon: Bell, grup: "ayar" },
 ];
 export const GRUP_ADLARI = { ana: "Öne çıkan", saha: "Saha", finans: "Finans", ayar: "Ayarlar" } as const;
