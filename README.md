@@ -41,7 +41,7 @@ npm run onizleme   # tek klasörlük tarayıcı önizlemesi üretir (dist-onizle
 
 Ana 6 modül: Giriş/şirket kurulumu/roller · Patron paneli · Birim fiyat kartı · Günlük saha raporu · Gelecek ay iş planı ve maliyet tahmini · Bildirimler
 
-Ek modüller: Puantaj · Hakediş ve sözleşmeler · Satın alma · İSG ve kalite · Malzeme ve stok (irsaliyeden otomatik kayıt) · Kasa ve cari · Metraj (manuel + AI) · Görevler ve eksikler
+Ek modüller: Puantaj · Hakediş ve sözleşmeler · Satın alma · İSG ve kalite · Doküman arşivi · Malzeme ve stok (irsaliyeden otomatik kayıt) · Kasa ve cari · Metraj (manuel + AI) · Görevler ve eksikler
 
 ## Şantiye-M uyumu
 
@@ -98,13 +98,28 @@ girişi hızlandırır ve takip eder (`src/lib/santiye-m.ts`, `src/components/sc
 - Beton döküm öncesi 10 maddelik kontrol; liste tamamlanmadan "döküldü" denemez. Önerilen numune sayısı Beton Numuneleri
   Genelgesi 2015/04 tablosundan yaklaşık hesaplanır; 7 ve 28 günlük kırım tarihleri ve sonuçları takip edilir.
 
+## Doküman arşivi
+
+`src/lib/dokuman.ts` ve `src/components/screens/dokumanlar.tsx`:
+
+- Kategoriler: proje ve paftalar, ruhsat ve izinler, sözleşmeler, yapı denetim yazışmaları, sigorta / teminat / muayene,
+  İSG belgeleri, fatura ve irsaliyeler. Arama, şantiye filtresi; şef sözleşme ve faturaları görmez.
+- Pafta revizyonu: aynı paftaya yeni revizyon yüklenince eskisi "eski revizyon" olur ve listeden gizlenir; revizyon geçmişi
+  ayrıntıda. Arşivdeki DWG/DXF tek dokunuşla Metraj > AI metraj > çizimden metraja gider.
+- Süreli belgeler (CAR poliçesi, vinç ve iskele kontrolleri, teminat mektubu): bitişe 30 gün kala ve süresi dolunca uyarı;
+  "Yenisini yükle" eskisini takipten düşürür.
+- Yapı denetim yazışmaları: gelen / giden, sayı, cevap son tarihi. Cevap yazısı yüklenince gelen yazı "cevaplandı" olur;
+  yazıdaki eksik tek dokunuşla göreve çevrilir.
+- Panelde şantiye kartında belge durumu. Belge sahada fotoğrafla da eklenir (sıkıştırılır) ve çevrimdışıyken giden kutusunda bekler.
+- Prototipte dosyalar tarayıcı belleğindedir; Aşama 2'de Supabase Storage'a yüklenecek.
+
 ## Çevrimdışı çalışma
 
 - `public/sw.js`: kurulumda saha ekranları (rapor, görevler, İSG, stok, puantaj, satın alma, menü…) ve derlenmiş dosyaları
   önbelleğe alır; sinyal yokken sayfa son haliyle açılır. Sayfalar önce ağdan, derlenmiş dosyalar önce önbellekten gelir.
   `next.config.ts` sw.js için `Cache-Control: no-cache` gönderir. Yalnızca HTTPS'te (ve localhost'ta) kaydedilir.
 - `src/lib/cevrimdisi.ts`: giden kutusu (IndexedDB). Rapor, görev, İSG kontrolü, kaza / ramak kala, KKD zimmeti, satın alma talebi
-  ve teslim kayıtları fotoğraflarıyla önce telefona yazılır; bağlantı gelince sırayla gönderilir. Uygulama kapanıp açılırsa
+  teslim kayıtları ve yüklenen belgeler fotoğraflarıyla önce telefona yazılır; bağlantı gelince sırayla gönderilir. Uygulama kapanıp açılırsa
   bekleyen kayıtlar ekranlara geri konur. Prototipte "gönderme" kutudan silmektir; Aşama 2'de Supabase'e yüklenecek.
 - Rapor formu yazılırken taslak telefona kaydedilir; yarım kalan rapor geri gelir.
 - Her ekranın üstünde bağlantı şeridi; Menü'de bekleyen kayıtlar ve "bağlantı yokmuş gibi dene" anahtarı.

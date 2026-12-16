@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
   // DWG/DXF okuyucu (WebAssembly) paketlenmeden node_modules'tan yüklenir; .wasm dosyasını kendisi bulur.
   serverExternalPackages: ["@mlightcad/libredwg-web", "undici"],
   ...(isPreview
-    ? { output: "export" as const, images: { unoptimized: true } }
+    ? { output: "export" as const, images: { unoptimized: true }, env: { NEXT_PUBLIC_ONIZLEME: "1" } }
     : {
         // Service worker her açılışta güncel sürümü kontrol etsin (önbelleğe alınmasın)
         async headers() {

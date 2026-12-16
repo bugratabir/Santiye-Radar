@@ -28,6 +28,7 @@ import {
   kalemBul, metrajOzeti, olcuMiktari, sablonCsv, sayiOku, type AiOnerisi, type MetrajGirisi, type OlcuSatiri, type YapiBilgisi,
 } from "@/lib/metraj";
 import { MetrajAiHatasi, metrajOnerisiIste, prototipOnerisi, type MetrajAiCevabi } from "@/lib/ai/metraj-ai";
+import { metrajCizimiAl } from "@/lib/dokuman";
 import { DEMO_SEF_ID, kullaniciBul } from "@/lib/ornek-veri";
 import { CizimMetraj } from "@/components/screens/metraj-cizim";
 import { cn } from "@/lib/utils";
@@ -62,8 +63,12 @@ export function MetrajEkrani() {
   const [sekme, setSekme] = React.useState<"manuel" | "ai">("manuel");
   const [tum, setTum] = React.useState<Record<string, MetrajGirisi[]>>(ORNEK);
   const [bildirim, setBildirim] = React.useState<string | null>(null);
+  // Doküman arşivinden "Metraj çıkar" ile gelen DWG/DXF
+  const [arsivCizimi, setArsivCizimi] = React.useState<File[] | null>(null);
 
   React.useEffect(() => {
+    const c = metrajCizimiAl();
+    if (c) { setArsivCizimi(c); setSekme("ai"); }
     try {
       const k = window.localStorage.getItem(SAKLAMA);
       if (k) setTum(JSON.parse(k));
@@ -116,7 +121,7 @@ export function MetrajEkrani() {
           <ManuelMetraj girisler={girisler} setGirisler={setGirisler} />
         </TabsContent>
         <TabsContent value="ai">
-          <AiMetraj onOnayla={aiOnayla} />
+          <AiMetraj onOnayla={aiOnayla} ilkCizim={arsivCizimi} />
         </TabsContent>
       </Tabs>
     </>
@@ -447,9 +452,9 @@ const oneriGirisi = (s: OneriSatiri): MetrajGirisi => ({
   ...(s.kalemId === SERBEST_KALEM ? { ozelAd: s.ozelAd ?? "Adsız kalem", ozelBirim: s.ozelBirim ?? "birim", ozelFiyat: "" } : {}),
 });
 
-function AiMetraj({ onOnayla }: { onOnayla: (l: MetrajGirisi[]) => void }) {
-  const [mod, setMod] = React.useState<"bilgi" | "cizim">("bilgi");
-  const [cizimDosyalari, setCizimDosyalari] = React.useState<File[] | null>(null);
+function AiMetraj({ onOnayla, ilkCizim }: { onOnayla: (l: MetrajGirisi[]) => void; ilkCizim?: File[] | null }) {
+  const [mod, setMod] = React.useState<"bilgi" | "cizim">(ilkCizim ? "cizim" : "bilgi");
+  const [cizimDosyalari, setCizimDosyalari] = React.useState<File[] | null>(ilkCizim ?? null);
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary p-1 sm:max-w-xl" role="radiogroup" aria-label="AI metraj kaynağı">

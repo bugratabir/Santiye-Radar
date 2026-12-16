@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from "recharts";
-import { ArrowRight, Camera, Landmark, ListChecks, ShieldCheck, Sparkles, Users } from "lucide-react";
+import { ArrowRight, Camera, FolderOpen, Landmark, ListChecks, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,8 @@ import { useGorevOzeti } from "./gorevler";
 import { useIsgOzeti } from "./isg";
 import { useKesinOdemeler } from "@/lib/odemeler";
 import { donemAdi, sonrakiDonem } from "@/lib/hakedis";
+import { useDepo } from "@/lib/depo";
+import { dokumanDeposu, takipListesi } from "@/lib/dokuman";
 
 const kasimToplam = (() => {
   const k = AYLIK_HARCAMA[AYLIK_HARCAMA.length - 1];
@@ -213,6 +215,16 @@ function SahaUyumu({ santiyeId }: { santiyeId: string }) {
   const eksikGun = useEksikGun(santiyeId);
   const g = useGorevOzeti(santiyeId);
   const isg = useIsgOzeti(santiyeId);
+  const bugun = useBugun();
+  const belgeler = takipListesi(useDepo(dokumanDeposu).filter((d) => d.santiyeId === santiyeId), bugun);
+  const dolan = belgeler.filter((t) => t.tur === "sure" && t.gun < 0).length;
+  const yaklasan = belgeler.filter((t) => t.tur === "sure" && t.gun >= 0).length;
+  const cevap = belgeler.filter((t) => t.tur === "cevap");
+  const belgeParcalari = [
+    dolan > 0 && <span key="d" className="text-destructive">{dolan} belgenin süresi doldu</span>,
+    yaklasan > 0 && <span key="y" className="text-warning">{yaklasan} belge 30 günde doluyor</span>,
+    cevap.length > 0 && <span key="c" className={cevap.some((t) => t.gun < 0) ? "text-destructive" : "text-warning"}>{cevap.length} yazı cevap bekliyor</span>,
+  ].filter(Boolean);
   return (
     <div className="space-y-2 border-t pt-3">
       <AppLink to="raporlar" className="flex items-center justify-between gap-2 text-sm">
@@ -229,6 +241,12 @@ function SahaUyumu({ santiyeId }: { santiyeId: string }) {
         <span className="font-semibold">
           {isg.bugunYapildi ? <span className="text-success">Yapıldı</span> : <span className="text-warning">Yapılmadı</span>}
           {isg.sgkBekleyen > 0 && <span className="text-destructive"> · {isg.sgkBekleyen} kaza SGK’ya bildirilmedi</span>}
+        </span>
+      </AppLink>
+      <AppLink to="dokumanlar" className="flex items-center justify-between gap-2 text-sm">
+        <span className="inline-flex shrink-0 items-center gap-1.5 text-muted-foreground"><FolderOpen className="size-4" />Belgeler</span>
+        <span className="text-right font-semibold">
+          {belgeParcalari.length ? belgeParcalari.flatMap((p, i) => (i ? [" · ", p] : [p])) : <span className="text-success">Güncel</span>}
         </span>
       </AppLink>
     </div>

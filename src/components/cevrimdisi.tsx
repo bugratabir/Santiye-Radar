@@ -12,6 +12,7 @@ import { useDepo } from "@/lib/depo";
 import {
   GIDEN_TUR_ADI, baglantiDeposu, baglantiyiGuncelle, gidenDeposu, gidenleriYukle, kutuyuGonder, testModu, type GidenKayit,
 } from "@/lib/cevrimdisi";
+import { dokumanGeriKoy, type Dokuman } from "@/lib/dokuman";
 import { isgKontrolDeposu, olayDeposu, zimmetDeposu, type IsgKontrol, type KkdZimmet, type Olay } from "@/lib/isg";
 import type { Gorev, GunlukRapor } from "@/lib/ornek-veri";
 import { satinAlmaDeposu, type SatinAlma } from "@/lib/satin-alma";
@@ -82,6 +83,10 @@ function geriKoy(k: GidenKayit, d: DurumRef) {
     case "zimmet": {
       const x = k.veri as KkdZimmet;
       zimmetDeposu.ayarla((l) => (varMi(l, x.id) ? l : [x, ...l]));
+      break;
+    }
+    case "dokuman": {
+      dokumanGeriKoy(k.veri as { dokuman: Dokuman; cevapVerilen?: string; yerine?: string }, k.fotolar?.[0]);
       break;
     }
     case "teslim": {
