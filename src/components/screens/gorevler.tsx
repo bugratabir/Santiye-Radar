@@ -5,12 +5,11 @@
  * son tarih ve durum takibi; kapanırken "sonrası" fotoğrafı. Taşerona WhatsApp ile tek tuşla gider.
  */
 import * as React from "react";
-import { AlertTriangle, Camera, CheckCircle2, HardHat, ImagePlus, ListChecks, Loader2, MapPin, MessageCircle, Plus, RotateCcw, Siren, Trash2 } from "lucide-react";
+import { AlertTriangle, Building2, CalendarDays, Camera, CheckCircle2, Circle, Clock3, HardHat, MoreHorizontal, RefreshCw, ImagePlus, ListChecks, Loader2, MapPin, MessageCircle, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { CsvButonu } from "@/components/csv-butonu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,12 +27,14 @@ import { cn } from "@/lib/utils";
 import { OrnekVeriNotu } from "./ortak";
 import { kaydiGonder, urldenBlob } from "@/lib/cevrimdisi";
 
-type Sekme = "acik" | "kontrol" | "kapandi" | "hepsi";
+type Sekme = "acik" | "yapiliyor" | "kontrol" | "kapandi" | "hepsi" | "gecikmis";
 const SEKMELER: { id: Sekme; ad: string; durumlar: GorevDurumu[] }[] = [
-  { id: "acik", ad: "Açık", durumlar: ["acik", "yapiliyor"] },
-  { id: "kontrol", ad: "Kontrol bekliyor", durumlar: ["kontrol"] },
-  { id: "kapandi", ad: "Kapandı", durumlar: ["kapandi"] },
   { id: "hepsi", ad: "Tümü", durumlar: ["acik", "yapiliyor", "kontrol", "kapandi"] },
+  { id: "acik", ad: "Açık", durumlar: ["acik"] },
+  { id: "yapiliyor", ad: "Yapılıyor", durumlar: ["yapiliyor"] },
+  { id: "kontrol", ad: "Kontrol bekliyor", durumlar: ["kontrol"] },
+  { id: "kapandi", ad: "Tamamlandı", durumlar: ["kapandi"] },
+  { id: "gecikmis", ad: "Gecikmiş", durumlar: ["acik", "yapiliyor", "kontrol"] },
 ];
 
 export const gecikti = (g: Gorev, bugun: string) => g.durum !== "kapandi" && gunFarki(g.sonTarih, bugun) > 0;
@@ -81,15 +82,15 @@ function whatsappMetni(g: Gorev, bugun: string) {
     `Yer: ${g.yer}`,
     `Son tarih: ${goreliGun(g.sonTarih, bugun)}`,
     g.not ? `Not: ${g.not}` : "",
-    "Bitince fotoğrafını atın.",
+    "Bitince haber verin; varsa fotoğrafını paylaşın.",
   ].filter(Boolean).join("\n");
 }
 
 export function GorevlerEkrani() {
-  const { rol, gorevler, gorevGuncelle } = useDurum();
+  const { rol, gorevler, gorevGuncelle, santiyeler } = useDurum();
   const bugun = useBugun();
   const sefSantiye = kullaniciBul(DEMO_SEF_ID)?.santiyeId;
-  const [sekme, setSekme] = React.useState<Sekme>("acik");
+  const [sekme, setSekme] = React.useState<Sekme>("hepsi");
   const [tur, setTur] = React.useState<GorevTuru | "hepsi">("hepsi");
   const [santiye, setSantiye] = React.useState(rol === "sef" ? sefSantiye ?? "hepsi" : "hepsi");
   const [yeniAcik, setYeniAcik] = React.useState(false);
@@ -100,14 +101,12 @@ export function GorevlerEkrani() {
 
   const santiyeId = rol === "sef" ? sefSantiye : santiye === "hepsi" ? undefined : santiye;
   const kapsam = gorevler.filter((g) => !santiyeId || g.santiyeId === santiyeId);
-  const sekmeTanimi = SEKMELER.find((x) => x.id === sekme)!;
-  const liste = kapsam
-    .filter((g) => sekmeTanimi.durumlar.includes(g.durum) && (tur === "hepsi" || g.tur === tur))
-    .sort((a, b) => Number(b.acil) - Number(a.acil) || Number(gecikti(b, bugun)) - Number(gecikti(a, bugun)) || a.sonTarih.localeCompare(b.sonTarih));
-
-  const acikSayisi = kapsam.filter((g) => g.durum === "acik" || g.durum === "yapiliyor").length;
-  const gecikmis = kapsam.filter((g) => gecikti(g, bugun)).length;
-  const kontrolde = kapsam.filter((g) => g.durum === "kontrol").length;
+  const turKapsami = kapsam.filter((g) => tur === "hepsi" || g.tur === tur);
+  const sekmeyeUyar = (g: Gorev, id: Sekme) =>
+    SEKMELER.find((x) => x.id === id)!.durumlar.includes(g.durum) && (id !== "gecikmis" || gecikti(g, bugun));
+  const liste = turKapsami
+    .filter((g) => sekmeyeUyar(g, sekme))
+    .sort((a, b) => Number(a.durum === "kapandi") - Number(b.durum === "kapandi") || Number(b.acil) - Number(a.acil) || Number(gecikti(b, bugun)) - Number(gecikti(a, bugun)) || a.sonTarih.localeCompare(b.sonTarih));
 
   const sonraEkle = async (dosyalar: File[]) => {
     const hedef = sonraHedef;
@@ -125,7 +124,7 @@ export function GorevlerEkrani() {
     <>
       <EkranBasligi
         baslik="Görevler ve eksikler"
-        aciklama="Fotoğraflı eksik-kusur listesi; sorumlusu ve son tarihiyle"
+        aciklama="Görevlerinizi, eksikleri ve tamamlanan işleri takip edin."
         sag={
           <div className="flex flex-wrap gap-2">
             <CsvButonu className="h-12" dosyaAdi="gorevler" basliklar={["Başlık", "Şantiye", "Yer", "Sorumlu", "Son tarih", "Durum", "Acil", "Oluşturan", "Not"]}
@@ -135,18 +134,14 @@ export function GorevlerEkrani() {
         }
       />
 
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        <Ozet etiket="Açık" deger={acikSayisi} onClick={() => setSekme("acik")} secili={sekme === "acik"} />
-        <Ozet etiket="Gecikmiş" deger={gecikmis} vurgu={gecikmis > 0} onClick={() => setSekme("acik")} />
-        <Ozet etiket="Kontrol bekliyor" deger={kontrolde} onClick={() => setSekme("kontrol")} secili={sekme === "kontrol"} />
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <div className="flex gap-1 overflow-x-auto rounded-lg bg-secondary p-1" role="tablist" aria-label="Durum">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex max-w-full gap-1 overflow-x-auto rounded-xl border bg-card p-1" role="group" aria-label="Görev durumu">
           {SEKMELER.map((x) => (
-            <button key={x.id} role="tab" aria-selected={sekme === x.id} onClick={() => setSekme(x.id)}
-              className={cn("h-9 shrink-0 rounded-md px-3 text-sm font-semibold whitespace-nowrap text-muted-foreground", sekme === x.id && "bg-card text-foreground shadow-sm")}>
-              {x.ad}
+            <button key={x.id} type="button" aria-pressed={sekme === x.id} onClick={() => setSekme(x.id)}
+              className={cn("inline-flex h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium whitespace-nowrap text-muted-foreground hover:bg-muted", sekme === x.id && "bg-accent text-accent-foreground", x.id === "gecikmis" && sekme !== x.id && "text-destructive")}>
+              {x.id === "kapandi" && <CheckCircle2 className="size-4 text-success" />}
+              {x.id === "gecikmis" && <AlertTriangle className="size-4" />}
+              {x.ad}<span className="rounded-full bg-popover/90 px-1.5 py-0.5 text-xs tabular">{turKapsami.filter((g) => sekmeyeUyar(g, x.id)).length}</span>
             </button>
           ))}
         </div>
@@ -158,57 +153,76 @@ export function GorevlerEkrani() {
         {rol !== "sef" && (
           <NativeSelect value={santiye} onChange={(e) => setSantiye(e.target.value)} aria-label="Şantiye" className="h-11 w-auto">
             <option value="hepsi">Tüm şantiyeler</option>
-            {SANTIYELER.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+            {santiyeler.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
           </NativeSelect>
         )}
       </div>
 
       <input ref={sonraRef} type="file" accept="image/*" capture="environment" multiple hidden onChange={(e) => { sonraEkle(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
 
-      <div className="mt-4 space-y-3">
+      <div className="mt-5 overflow-hidden rounded-xl border bg-card">
         {liste.length === 0 && (
-          <div className="rounded-xl border border-dashed p-6 text-center text-muted-foreground">
-            <ListChecks className="mx-auto size-8" />
-            <p className="mt-2">Bu listede kayıt yok.</p>
+          <div className="p-8 text-center text-muted-foreground">
+            <ListChecks className="mx-auto size-9 text-primary" />
+            <p className="mt-2 text-sm">Bu listede kayıt yok.</p>
           </div>
         )}
-        {liste.map((g) => {
-          const gec = gecikti(g, bugun);
-          return (
-            <Card key={g.id} className={cn(gec && "border-destructive/50")}>
-              <CardContent>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge variant={g.tur === "eksik" ? "accent" : "secondary"}>{g.tur === "eksik" ? "Eksik-kusur" : "Görev"}</Badge>
-                  {g.acil && <Badge variant="danger"><Siren />Acil</Badge>}
-                  <Badge variant={g.durum === "kapandi" ? "success" : g.durum === "kontrol" ? "warning" : "outline"}>{GOREV_DURUM_ADLARI[g.durum]}</Badge>
-                  <span className={cn("ml-auto text-sm font-semibold", gec ? "text-destructive" : "text-muted-foreground")}>
-                    {gec && <AlertTriangle className="mr-1 inline size-4 align-[-3px]" />}{sonTarihMetni(g, bugun)}
+        <div className="divide-y">
+          {liste.map((g) => {
+            const gec = gecikti(g, bugun);
+            const durum = g.durum;
+            const Ikon = durum === "kapandi" ? CheckCircle2 : durum === "kontrol" ? Clock3 : gec || g.acil ? AlertTriangle : durum === "yapiliyor" ? RefreshCw : Circle;
+            const ikonRenk = durum === "kapandi" ? "bg-success-surface text-success" : durum === "kontrol" ? "bg-warning-surface text-warning" : gec || g.acil ? "bg-danger-surface text-destructive" : durum === "yapiliyor" ? "bg-celik-soft text-info-text" : "bg-muted text-muted-foreground";
+            const projeAdi = santiyeler.find((s) => s.id === g.santiyeId)?.ad ?? santiyeBul(g.santiyeId)?.ad ?? "Şantiye";
+            const fotograf = durum === "kapandi" && g.fotoUrl?.length ? g.fotoUrl[g.fotoUrl.length - 1] : undefined;
+            return (
+              <details key={g.id} className="group">
+                <summary className="flex list-none flex-wrap items-center gap-3 px-4 py-4 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring sm:flex-nowrap sm:gap-4 [&::-webkit-details-marker]:hidden">
+                  <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", ikonRenk)}><Ikon className="size-5" strokeWidth={2.4} aria-hidden /></span>
+                  {fotograf && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={fotograf} alt="Tamamlanan görevin fotoğrafı" className="size-12 shrink-0 rounded-lg border object-cover sm:size-14" />
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-semibold leading-snug text-foreground">{g.baslik}</span>
+                    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground sm:text-sm">
+                      <Building2 className="size-3.5 shrink-0" aria-hidden />{projeAdi}
+                      {g.acil && durum !== "kapandi" && <span className="font-semibold text-destructive">Acil</span>}
+                    </span>
                   </span>
-                </div>
-                <h2 className="mt-2 text-lg leading-snug font-semibold">{g.baslik}</h2>
-                <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5"><MapPin className="size-4" />{g.yer}</span>
-                  <span className="inline-flex items-center gap-1.5"><HardHat className="size-4" />{g.sorumlu}</span>
-                  {!santiyeId && <span>{santiyeBul(g.santiyeId)?.ad}</span>}
-                  <span className="inline-flex items-center gap-1.5"><Camera className="size-4" />Önce {g.fotoOnce} · Sonra {g.fotoSonra}</span>
-                </div>
-                {g.not && <p className="mt-2 text-sm">{g.not}</p>}
-                {!!g.fotoUrl?.length && (
-                  <ul className="mt-3 flex gap-2 overflow-x-auto">
-                    {g.fotoUrl.map((u) => (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <li key={u} className="shrink-0"><img src={u} alt="Kayıt fotoğrafı" className="size-20 rounded-lg border object-cover" /></li>
-                    ))}
-                  </ul>
-                )}
+                  <span className="ml-auto flex items-center gap-3 sm:gap-5">
+                    <Badge variant={durum === "kapandi" ? "success" : durum === "kontrol" ? "warning" : durum === "acik" && (gec || g.acil) ? "danger" : "secondary"} className={cn(durum === "yapiliyor" && "bg-celik-soft text-info-text")}>{durum === "kapandi" ? "Tamamlandı" : GOREV_DURUM_ADLARI[durum]}</Badge>
+                    <span className={cn("flex min-w-[72px] items-center gap-1.5 whitespace-nowrap text-xs font-medium sm:text-sm", gec ? "text-destructive" : "text-muted-foreground")} title={sonTarihMetni(g, bugun)}>
+                      <CalendarDays className="size-4 shrink-0" aria-hidden />{goreliGun(g.sonTarih, bugun)}
+                    </span>
+                    <span className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground group-open:bg-accent group-open:text-accent-foreground"><MoreHorizontal className="size-5" aria-hidden /><span className="sr-only">Ayrıntılar ve işlemler</span></span>
+                  </span>
+                </summary>
+                <div className="border-t bg-popover/60 px-4 py-4 sm:pl-[72px]">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
+                    <span className="inline-flex items-center gap-1.5"><MapPin className="size-4" />{g.yer}</span>
+                    <span className="inline-flex items-center gap-1.5"><HardHat className="size-4" />{g.sorumlu}</span>
+                    <span>{g.tur === "eksik" ? "Eksik-kusur" : "Görev"}</span>
+                    <span className={cn(gec && "font-semibold text-destructive")}>{sonTarihMetni(g, bugun)}</span>
+                    {(g.fotoOnce > 0 || g.fotoSonra > 0) && <span className="inline-flex items-center gap-1.5"><Camera className="size-4" />Önce {g.fotoOnce} · Sonra {g.fotoSonra}</span>}
+                  </div>
+                  {g.not && <p className="mt-3 text-sm leading-relaxed">{g.not}</p>}
+                  {!!g.fotoUrl?.length && (
+                    <ul className="mt-3 flex gap-2 overflow-x-auto">
+                      {g.fotoUrl.map((u, i) => (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <li key={i} className="shrink-0"><img src={u} alt={"Kayıt fotoğrafı " + (i + 1)} className="size-20 rounded-lg border object-cover" /></li>
+                      ))}
+                    </ul>
+                  )}
                 <div className="mt-3 flex flex-wrap gap-2">
                   {g.durum === "acik" && <Button size="sm" variant="outline" onClick={() => gorevGuncelle(g.id, { durum: "yapiliyor" })}>Başladı</Button>}
                   {(g.durum === "acik" || g.durum === "yapiliyor") && (
                     <Button size="sm" onClick={() => { setSonraHedef(g.id); sonraRef.current?.click(); }} disabled={sonraYukleniyor === g.id}>
-                      {sonraYukleniyor === g.id ? <Loader2 className="animate-spin" /> : <Camera />}Bitti, fotoğrafla
+                      {sonraYukleniyor === g.id ? <Loader2 className="animate-spin" /> : <Camera />}Fotoğrafla tamamla
                     </Button>
                   )}
-                  {(g.durum === "acik" || g.durum === "yapiliyor") && <Button size="sm" variant="ghost" onClick={() => gorevGuncelle(g.id, { durum: "kontrol" })}>Fotoğrafsız kontrole gönder</Button>}
+                  {(g.durum === "acik" || g.durum === "yapiliyor") && <Button size="sm" variant="secondary" onClick={() => gorevGuncelle(g.id, { durum: "kontrol" })}>Kontrole gönder</Button>}
                   {g.durum === "kontrol" && rol !== "muhasebe" && <Button size="sm" onClick={() => gorevGuncelle(g.id, { durum: "kapandi" })}><CheckCircle2 />Onayla ve kapat</Button>}
                   {(g.durum === "kontrol" || g.durum === "kapandi") && <Button size="sm" variant="outline" onClick={() => gorevGuncelle(g.id, { durum: "acik" })}><RotateCcw />Geri aç</Button>}
                   {g.durum !== "kapandi" && (
@@ -217,24 +231,16 @@ export function GorevlerEkrani() {
                     </Button>
                   )}
                 </div>
-              </CardContent>
-            </Card>
-          );
-        })}
+                </div>
+              </details>
+            );
+          })}
+        </div>
       </div>
       <OrnekVeriNotu className="mt-6" />
 
       {yeniAcik && <YeniKayitPenceresi key={pencereNo} acik={yeniAcik} onKapat={() => setYeniAcik(false)} varsayilanSantiye={santiyeId ?? sefSantiye ?? SANTIYELER[0].id} santiyeSabit={rol === "sef"} />}
     </>
-  );
-}
-
-function Ozet({ etiket, deger, vurgu, secili, onClick }: { etiket: string; deger: number; vurgu?: boolean; secili?: boolean; onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} className={cn("rounded-xl border bg-card p-3 text-left sm:p-4", secili && "border-primary", vurgu && "border-destructive/50 bg-destructive/5")}>
-      <div className="text-xs font-medium text-muted-foreground sm:text-sm">{etiket}</div>
-      <div className={cn("mt-1 font-display text-2xl font-bold tabular sm:text-3xl", vurgu && "text-destructive")}>{deger}</div>
-    </button>
   );
 }
 
@@ -283,7 +289,7 @@ function YeniKayitPenceresi({ acik, onKapat, varsayilanSantiye, santiyeSabit }: 
     <Dialog open={acik} onOpenChange={(a) => !a && onKapat()}>
       <DialogContent className="max-w-lg" onOpenAutoFocus={(e) => e.preventDefault()}>
         <DialogTitle>Yeni kayıt</DialogTitle>
-        <DialogDescription>Fotoğrafını çekin, sorumlusunu ve son tarihini yazın.</DialogDescription>
+        <DialogDescription>Görevi, sorumlusunu ve son tarihini yazın. Fotoğraf isteğe bağlıdır.</DialogDescription>
         <form className="mt-4 space-y-4" onSubmit={(e) => { e.preventDefault(); if (tamam) kaydet(); }}>
           <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Kayıt türü">
             {([["eksik", "Eksik-kusur"], ["gorev", "Görev"]] as const).map(([d, ad]) => (
@@ -303,7 +309,7 @@ function YeniKayitPenceresi({ acik, onKapat, varsayilanSantiye, santiyeSabit }: 
             }
           }} />
           <button type="button" onClick={() => fotoRef.current?.click()} className="flex h-20 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed bg-card text-sm font-semibold text-muted-foreground hover:border-primary hover:text-primary">
-            {yukleniyor ? <Loader2 className="size-5 animate-spin" /> : <ImagePlus className="size-5" />}{yukleniyor ? "Hazırlanıyor…" : "Fotoğraf çek (tarih ve konum damgalı)"}
+            {yukleniyor ? <Loader2 className="size-5 animate-spin" /> : <ImagePlus className="size-5" />}{yukleniyor ? "Hazırlanıyor…" : "Fotoğraf ekle (isteğe bağlı)"}
           </button>
           {foto.length > 0 && (
             <ul className="flex gap-2 overflow-x-auto">
