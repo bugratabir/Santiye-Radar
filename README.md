@@ -41,7 +41,7 @@ npm run onizleme   # tek klasörlük tarayıcı önizlemesi üretir (dist-onizle
 
 Ana 6 modül: Giriş/şirket kurulumu/roller · Patron paneli · Birim fiyat kartı · Günlük saha raporu · Gelecek ay iş planı ve maliyet tahmini · Bildirimler
 
-Ek modüller (yer tutucu): Puantaj · Taşeron ve hakediş · Malzeme ve stok (irsaliyeden otomatik kayıt) · Kasa ve cari · Metraj (manuel + AI) · Görevler ve eksikler
+Ek modüller: Puantaj · Hakediş ve sözleşmeler · Malzeme ve stok (irsaliyeden otomatik kayıt) · Kasa ve cari · Metraj (manuel + AI) · Görevler ve eksikler
 
 ## Şantiye-M uyumu
 
@@ -59,6 +59,22 @@ girişi hızlandırır ve takip eder (`src/lib/santiye-m.ts`, `src/components/sc
 - Raporlar ekranında son 7 günün şeridi (girildi / girilmedi / rapor yok / çalışılmadı), panelde şantiye bazlı özet,
   aylık şantiye defteri (yazdır / PDF). Şantiye-M 7 günden eski kayıt kabul etmediği için süre dolmadan uyarılır.
 - Şantiye kartında yapı ruhsatı no tutulur; Şantiye-M'de işler ruhsata göre seçilir.
+
+## Hakediş ve sözleşmeler
+
+`src/lib/hakedis.ts` (hesap, kuruş cinsinden saf JavaScript) ve `src/components/screens/hakedis.tsx`:
+
+- Taşeron sözleşmesi (biz öderiz) ve işveren sözleşmesi (biz alırız); birim fiyat ya da götürü bedel (yüzde ilerleme).
+- Her hakedişte önceki / bu dönem / kalan miktar; sözleşme miktarı aşılınca uyarı.
+- İcmal: bu dönem imalat + KDV − KDV tevkifatı (4/10) − stopaj (%5) − teminat − avans mahsubu − diğer kesintiler.
+  Tevkifat KDV dahil sözleşme bedeli 5 milyon TL ve üzerinde, kamu işlerinde tutar şartı olmadan uygulanır.
+  Oranlar 2026 mevzuatına göredir; ekranda "muhasebecinizle teyit edin" notu var.
+- Ek iş / keşif artışı: patron (taşeron) ya da işveren onaylayınca sözleşme bedeline eklenir, icmalde ayrı satır olur.
+- Uygulamaya yarım kalmış işle geçenler için "devir": önceki hakediş sayısı, miktarlar, mahsup edilen avans.
+- Onaydaki taşeron hakedişleri Kasa'da yaklaşan ödeme, işverene gönderilenler cari alacak olarak görünür.
+- İcmal yazdırılırken yalnızca belge basılır (`globals.css` içindeki `data-yazdir` kuralı).
+
+Modül verileri `src/lib/depo.ts` ile modül başına küçük depolarda tutulur; Supabase'e geçişte yalnızca depolar değişir.
 
 Roller: Patron (her şey), Muhasebe (finans ve tahmin, ekip yönetimi yok), Şantiye Şefi (yalnızca kendi şantiyesi, şirket kasası yok).
 

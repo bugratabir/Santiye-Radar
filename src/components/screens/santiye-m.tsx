@@ -242,7 +242,7 @@ export function AylikDefterPenceresi({ santiyeId, acik, onKapat }: { santiyeId: 
       <DialogContent className="max-w-3xl">
         <DialogTitle>Aylık şantiye defteri</DialogTitle>
         <DialogDescription>Şirket arşivi ve kanıt içindir; Bakanlığın Şantiye-M defterinin yerine geçmez.</DialogDescription>
-        <div className="mt-4 rounded-xl border bg-white p-5 text-[13px] text-neutral-900">
+        <div data-yazdir className="mt-4 rounded-xl border bg-white p-5 text-[13px] text-neutral-900">
           <div className="flex flex-wrap items-start justify-between gap-2 border-b pb-3">
             <div>
               <div className="text-base font-bold">{SIRKET.ad}</div>
