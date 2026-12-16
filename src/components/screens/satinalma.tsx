@@ -142,7 +142,7 @@ export function SatinAlmaEkrani() {
         <div className="flex gap-1 overflow-x-auto rounded-lg bg-secondary p-1" role="tablist" aria-label="Durum">
           {SEKMELER.map((x) => (
             <button key={x.id} role="tab" aria-selected={sekme === x.id} onClick={() => setSekme(x.id)}
-              className={cn("h-9 shrink-0 rounded-md px-3 text-sm font-semibold whitespace-nowrap text-muted-foreground", sekme === x.id && "bg-card text-foreground shadow-sm")}>
+              className={cn("h-9 shrink-0 rounded-md px-3 text-sm font-semibold whitespace-nowrap text-muted-foreground", sekme === x.id && "bg-accent text-accent-foreground")}>
               {x.ad}
             </button>
           ))}
@@ -441,7 +441,7 @@ function TeklifFormu({ tedarikciler, onEkle, onVazgec }: { tedarikciler: string[
   const [not, setNot] = React.useState("");
   const tamam = tedarikci.trim() && sayiOku(fiyat) > 0;
   return (
-    <form className="mt-3 space-y-3 rounded-xl border-2 border-dashed border-primary/40 p-3"
+    <form className="mt-3 space-y-3 rounded-xl border-2 border-dashed border-turuncu-cizgi p-3"
       onSubmit={(e) => {
         e.preventDefault();
         if (!tamam) return;
