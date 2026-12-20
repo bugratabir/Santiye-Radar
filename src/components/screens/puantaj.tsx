@@ -9,66 +9,40 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
-import { useDurum } from "@/lib/uygulama";
+import { useBugun, useDurum } from "@/lib/uygulama";
+import { useDepo } from "@/lib/depo";
 import { DEMO_SEF_ID, kullaniciBul } from "@/lib/ornek-veri";
+import { GOREVLER, personelDeposu, personelEkle, puantajListesi, type Personel } from "@/lib/personel";
 import { cn } from "@/lib/utils";
 import { OrnekVeriNotu } from "./ortak";
 
-type Isci = { id: string; ad: string; is: string; telefon?: string };
 type Yoklama = "tam" | "yarim" | "yok";
 
-const ISCILER: Record<string, Isci[]> = {
-  s1: [
-    { id: "i1", ad: "Mehmet Öztürk", is: "Kalıpçı ustası" },
-    { id: "i2", ad: "Ali Çelik", is: "Kalıpçı" },
-    { id: "i3", ad: "Hüseyin Koç", is: "Demirci ustası" },
-    { id: "i4", ad: "İbrahim Kurt", is: "Demirci" },
-    { id: "i5", ad: "Mustafa Şimşek", is: "Duvarcı" },
-    { id: "i6", ad: "Ramazan Polat", is: "Düz işçi" },
-    { id: "i7", ad: "Yusuf Erdoğan", is: "Düz işçi" },
-    { id: "i8", ad: "Osman Aksoy", is: "Operatör" },
-  ],
-  s2: [
-    { id: "i1", ad: "Cem Arslan", is: "Duvarcı ustası" },
-    { id: "i2", ad: "Kadir Yıldırım", is: "Duvarcı" },
-    { id: "i3", ad: "Selim Tekin", is: "Sıvacı" },
-    { id: "i4", ad: "Burak Güneş", is: "Düz işçi" },
-  ],
-  s3: [
-    { id: "i1", ad: "Erkan Doğan", is: "Kalıpçı ustası" },
-    { id: "i2", ad: "Volkan Şen", is: "Demirci" },
-    { id: "i3", ad: "Tuncay Kılıç", is: "Operatör" },
-  ],
-  s4: [
-    { id: "i1", ad: "Fatih Keskin", is: "Boyacı" },
-    { id: "i2", ad: "Halil Uçar", is: "Şapçı" },
-  ],
-};
-const MESLEKLER = ["Düz işçi", "Kalıpçı", "Kalıpçı ustası", "Demirci", "Demirci ustası", "Duvarcı", "Sıvacı", "Şapçı", "Boyacı", "Operatör", "Elektrikçi", "Tesisatçı"];
-
-const ilkYoklama = (l: Isci[]): Yoklama[] => l.map((_, i) => (i === 6 ? "yok" : i === 5 ? "yarim" : "tam"));
+/** Örnek ilk durum: Kartal'da biri yarım gün, biri gelmedi */
+const ILK_YOKLAMA: Record<string, Yoklama> = { "s1-i6": "yarim", "s1-i7": "yok" };
 
 export function PuantajEkrani() {
-  const { rol, santiyeler } = useDurum();
+  const { rol, santiyeler, fiyatlar } = useDurum();
+  const bugun = useBugun();
+  const yevmiye = fiyatlar.find((f) => f.id === "yevmiye")?.fiyat ?? 2400;
   const sefSantiye = kullaniciBul(DEMO_SEF_ID)?.santiyeId ?? "s1";
   const liste = rol === "sef" ? santiyeler.filter((s) => s.id === sefSantiye) : santiyeler;
   const [santiyeId, setSantiyeId] = React.useState(rol === "sef" ? sefSantiye : "s1");
   React.useEffect(() => { if (rol === "sef") setSantiyeId(sefSantiye); }, [rol, sefSantiye]);
 
-  const [isciler, setIsciler] = React.useState<Record<string, Isci[]>>(ISCILER);
-  const [yoklama, setYoklama] = React.useState<Record<string, Yoklama[]>>(() =>
-    Object.fromEntries(Object.entries(ISCILER).map(([k, v]) => [k, ilkYoklama(v)]))
-  );
+  // İşçiler Personel modülünden gelir; burada eklenen de oraya yazılır
+  const personel = useDepo(personelDeposu);
+  const [yoklama, setYoklama] = React.useState<Record<string, Yoklama>>(ILK_YOKLAMA);
   const [ekleAcik, setEkleAcik] = React.useState(false);
   const [pencereNo, setPencereNo] = React.useState(0);
   const [qrAcik, setQrAcik] = React.useState(false);
   const [kaydedildi, setKaydedildi] = React.useState(false);
 
-  const ekip = isciler[santiyeId] ?? [];
-  const durum = yoklama[santiyeId] ?? ekip.map(() => "tam" as Yoklama);
+  const ekip = puantajListesi(personel, santiyeId);
+  const durum = ekip.map((w) => yoklama[w.id] ?? "tam");
   const gelen = durum.filter((d) => d !== "yok").length;
   const adamGun = durum.reduce((a, d) => a + (d === "tam" ? 1 : d === "yarim" ? 0.5 : 0), 0);
-  const isaretle = (i: number, d: Yoklama) => { setKaydedildi(false); setYoklama({ ...yoklama, [santiyeId]: durum.map((x, j) => (j === i ? d : x)) }); };
+  const isaretle = (i: number, d: Yoklama) => { setKaydedildi(false); setYoklama({ ...yoklama, [ekip[i].id]: d }); };
 
   return (
     <>
@@ -79,7 +53,7 @@ export function PuantajEkrani() {
           <div className="flex gap-2">
             <Button variant="koyu" size="lg" onClick={() => { setPencereNo((n) => n + 1); setEkleAcik(true); }}><UserPlus />İşçi ekle</Button>
             <Button variant="outline" size="lg" onClick={() => setQrAcik(true)}><QrCode />QR ile yoklama</Button>
-            <CsvButonu className="h-12" dosyaAdi={`puantaj-${santiyeId}`} basliklar={["İşçi", "Meslek", "Bugün"]} satirlar={() => ekip.map((x, i) => [x.ad, x.is, durum[i] === "tam" ? "Tam gün" : durum[i] === "yarim" ? "Yarım gün" : "Gelmedi"])} />
+            <CsvButonu className="h-12" dosyaAdi={`puantaj-${santiyeId}`} basliklar={["İşçi", "Meslek", "Bugün"]} satirlar={() => ekip.map((x, i) => [x.ad, x.gorev, durum[i] === "tam" ? "Tam gün" : durum[i] === "yarim" ? "Yarım gün" : "Gelmedi"])} />
           </div>
         }
       />
@@ -105,7 +79,7 @@ export function PuantajEkrani() {
                   <li key={w.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
                     <div className="min-w-0 flex-1">
                       <div className="font-medium">{w.ad}</div>
-                      <div className="text-xs text-muted-foreground">{w.is}</div>
+                      <div className="text-xs text-muted-foreground">{w.gorev}</div>
                     </div>
                     <div className="grid grid-cols-3 gap-1 rounded-lg bg-card p-1">
                       {(["tam", "yarim", "yok"] as Yoklama[]).map((d) => (
@@ -150,10 +124,16 @@ export function PuantajEkrani() {
       <IsciEklePenceresi
         key={pencereNo}
         acik={ekleAcik}
+        santiyeler={liste}
+        varsayilanSantiye={santiyeId}
+        santiyeSabit={rol === "sef"}
+        bugun={bugun}
+        yevmiye={yevmiye}
         onKapat={() => setEkleAcik(false)}
         onEkle={(w) => {
-          setIsciler({ ...isciler, [santiyeId]: [...ekip, w] });
-          setYoklama({ ...yoklama, [santiyeId]: [...durum, "tam"] });
+          personelEkle(w);
+          // Başka şantiyeye eklendiyse o şantiyenin listesine geç, eklenen kişi görünsün
+          if (w.santiyeId) setSantiyeId(w.santiyeId);
           setEkleAcik(false);
         }}
       />
@@ -162,8 +142,11 @@ export function PuantajEkrani() {
   );
 }
 
-function IsciEklePenceresi({ acik, onKapat, onEkle }: { acik: boolean; onKapat: () => void; onEkle: (w: Isci) => void }) {
+function IsciEklePenceresi({ acik, santiyeler, varsayilanSantiye, santiyeSabit, bugun, yevmiye, onKapat, onEkle }: {
+  acik: boolean; bugun: string; yevmiye: number; santiyeler: { id: string; ad: string }[]; varsayilanSantiye: string; santiyeSabit: boolean; onKapat: () => void; onEkle: (w: Personel) => void;
+}) {
   const [ad, setAd] = React.useState("");
+  const [santiye, setSantiye] = React.useState(varsayilanSantiye);
   const [is, setIs] = React.useState("Düz işçi");
   const [telefon, setTelefon] = React.useState("");
   const tamam = ad.trim().split(/\s+/).length >= 2;
@@ -174,15 +157,21 @@ function IsciEklePenceresi({ acik, onKapat, onEkle }: { acik: boolean; onKapat: 
           <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-primary"><UserPlus className="size-5" /></span>
           <div className="min-w-0">
             <DialogTitle className="pr-0 text-lg leading-tight">Puantaja işçi ekle</DialogTitle>
-            <DialogDescription>Bugünden itibaren listede görünür.</DialogDescription>
+            <DialogDescription>Personel listesine de kaydedilir. Ücret ve belgeleri Personel ekranından tamamlanır.</DialogDescription>
           </div>
         </div>
         <div className="space-y-4 px-5 py-4">
+          <div className="space-y-2">
+            <Label htmlFor="w-santiye">Hangi şantiyede çalışacak?</Label>
+            <NativeSelect id="w-santiye" value={santiye} onChange={(e) => setSantiye(e.target.value)} disabled={santiyeSabit}>
+              {santiyeler.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+            </NativeSelect>
+          </div>
           <div className="space-y-2"><Label htmlFor="w-ad">Ad soyad</Label><Input id="w-ad" value={ad} onChange={(e) => setAd(e.target.value)} placeholder="Örn: Ahmet Kara" /></div>
           <div className="space-y-2">
             <Label htmlFor="w-is">Görevi</Label>
             <NativeSelect id="w-is" value={is} onChange={(e) => setIs(e.target.value)}>
-              {MESLEKLER.map((m) => <option key={m}>{m}</option>)}
+              {GOREVLER.saha.map((m) => <option key={m}>{m}</option>)}
             </NativeSelect>
           </div>
           <div className="space-y-2"><Label htmlFor="w-tel">Telefon (isteğe bağlı)</Label><Input id="w-tel" inputMode="tel" value={telefon} onChange={(e) => setTelefon(e.target.value)} placeholder="05xx xxx xx xx" /></div>
@@ -190,7 +179,10 @@ function IsciEklePenceresi({ acik, onKapat, onEkle }: { acik: boolean; onKapat: 
         </div>
         <div className="sticky bottom-0 grid grid-cols-2 gap-3 border-t border-yuzey-border bg-card px-5 py-4">
           <Button type="button" variant="outline" size="xl" onClick={onKapat}><X />Vazgeç</Button>
-          <Button type="button" size="xl" disabled={!tamam} onClick={() => onEkle({ id: "i" + Date.now(), ad: ad.trim(), is, telefon: telefon || undefined })}><Check />Ekle</Button>
+          <Button type="button" size="xl" disabled={!tamam} onClick={() => onEkle({
+            id: "p" + Date.now().toString(36), ad: ad.trim(), gorev: is, grup: "saha", santiyeId: santiye, telefon: telefon.trim() || undefined,
+            ucretTipi: "gunluk", ucret: yevmiye, iseGiris: bugun, sgkGirisi: false, belgeler: [], aktif: true,
+          })}><Check />Ekle</Button>
         </div>
       </DialogContent>
     </Dialog>
