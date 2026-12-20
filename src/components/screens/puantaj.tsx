@@ -49,7 +49,7 @@ export function PuantajEkrani() {
     <>
       <EkranBasligi
         baslik="Yoklama al"
-        aciklama={<>Bugün kim geldi, kim gelmedi. Kaydedince <AppLink to="puantajlistesi" className="font-semibold text-foreground underline">puantaj listesine</AppLink> işlenir.</>}
+        aciklama={<>Bugün kim geldi, kim gelmedi. Kaydedince <AppLink to="puantajlistesi" className="font-semibold underline">puantaj listesine</AppLink> işlenir.</>}
         sag={
           <div className="flex gap-2">
             <Button variant="koyu" size="lg" onClick={() => { setPencereNo((n) => n + 1); setEkleAcik(true); }}><UserPlus />İşçi ekle</Button>

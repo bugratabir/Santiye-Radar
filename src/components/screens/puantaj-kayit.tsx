@@ -36,7 +36,7 @@ export function PuantajKayitEkrani() {
     <>
       <EkranBasligi
         baslik="Yeni puantaj"
-        aciklama={<>Bir kişi için saat ve mesaiyle kayıt. <AppLink to="puantaj" className="font-semibold text-foreground underline">Tüm ekibin yoklaması için buraya dokunun</AppLink></>}
+        aciklama={<>Bir kişi için saat ve mesaiyle kayıt. <AppLink to="puantaj" className="font-semibold underline">Tüm ekibin yoklaması için buraya dokunun</AppLink></>}
       />
       <TekPuantajFormu />
     </>
@@ -59,7 +59,9 @@ export function TekPuantajFormu({ varsayilan, onBitti, sikistir }: {
 
   const [santiyeId, setSantiyeId] = React.useState(varsayilan?.santiyeId ?? (sef ? sefSantiye : ""));
   const [personelId, setPersonelId] = React.useState(varsayilan?.personelId ?? "");
-  const [tarih, setTarih] = React.useState(varsayilan?.tarih ?? bugun);
+  // Boşsa bugün: ilk çizimde örnek tarih, tarayıcıda gerçek tarih
+  const [tarihSecim, setTarih] = React.useState<string | null>(varsayilan?.tarih ?? null);
+  const tarih = tarihSecim ?? bugun;
   // Pencereden açıldıysa o günün kaydı varsa forma dolar
   const [ilk] = React.useState(() => (varsayilan ? kayitBul(puantajDeposu.al(), varsayilan.personelId, varsayilan.tarih) : undefined));
   const [durum, setDurum] = React.useState<PuantajDurumu>(ilk?.durum ?? "geldi");

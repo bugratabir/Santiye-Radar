@@ -273,3 +273,33 @@
   body:has([data-yazdir]) [data-yazdir] { border: 0 !important; margin: 0 !important; padding: 0 !important; }
   body:has([data-yazdir]) [data-yazdir] input { border: 0; box-shadow: none; padding: 0; }
 }
+
+/* Modül başlık bandı: vurgu renginden türeyen koyu geçiş, içindeki düğmeler banda uyar */
+.ekran-bandi {
+  background: linear-gradient(120deg,
+    color-mix(in srgb, var(--primary) 92%, #fff),
+    color-mix(in srgb, var(--primary) 62%, #000) 60%,
+    color-mix(in srgb, var(--primary) 28%, #000));
+  box-shadow: 0 10px 30px -14px color-mix(in srgb, var(--primary) 60%, transparent);
+}
+.ekran-bandi-sag [data-slot="button"] {
+  border-color: rgb(255 255 255 / .3);
+  background: rgb(255 255 255 / .12);
+  color: #fff;
+}
+.ekran-bandi-sag [data-slot="button"]:hover { background: rgb(255 255 255 / .2); }
+.ekran-bandi-sag [data-slot="button"].bg-accent {
+  border-color: transparent;
+  background: #fff;
+  color: color-mix(in srgb, var(--primary) 80%, #000);
+}
+.ekran-bandi-sag [data-slot="button"].bg-accent:hover { background: color-mix(in srgb, var(--primary) 8%, #fff); }
+.ekran-bandi-sag [data-slot="button"]:focus-visible { box-shadow: 0 0 0 3px rgb(255 255 255 / .55); }
+.ekran-bandi-sag > div { flex-wrap: wrap; }
+.ekran-bandi-sag :is(input, select, textarea) { color: var(--foreground); }
+:is([data-theme="dark"], .dark) .ekran-bandi {
+  background: linear-gradient(120deg,
+    color-mix(in srgb, var(--primary) 70%, #000),
+    color-mix(in srgb, var(--primary) 45%, #000) 60%,
+    color-mix(in srgb, var(--primary) 20%, #000));
+}

@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import {
-  Bell, ChevronDown, Menu as MenuIkon, LogOut, ShieldAlert,
+  Bell, ChevronDown, LayoutDashboard, Menu as MenuIkon, LogOut, ShieldAlert,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AppLink, EKRAN_YETKI, useDurum, useNav, type Ekran } from "@/lib/uygulama";
@@ -301,15 +301,22 @@ export function Logo({ className }: { className?: string }) {
   );
 }
 
-/** Ekran başlığı */
+/** Ekran başlığı: modülün ikonu filigran olarak arkada duran, vurgu renginden türeyen koyu bant */
 export function EkranBasligi({ baslik, aciklama, sag }: { baslik: string; aciklama?: React.ReactNode; sag?: React.ReactNode }) {
+  const { ekran } = useNav();
+  const kategori = MENU.find((k) => k.ogeler.some((o) => o.ekran === ekran));
+  const Ikon = TUM_OGELER.find((o) => o.ekran === ekran)?.ikon ?? kategori?.ikon ?? LayoutDashboard;
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-[28px] leading-tight font-bold text-balance sm:text-[32px]">{baslik}</h1>
-        {aciklama && <p className="mt-1 text-[15px] text-muted-foreground">{aciklama}</p>}
+    <div className="ekran-bandi relative mb-5 overflow-hidden rounded-2xl px-5 py-5 text-white sm:px-7 sm:py-6">
+      <Ikon aria-hidden className="pointer-events-none absolute top-1/2 right-[-24px] size-36 -translate-y-1/2 -rotate-12 opacity-[.12] [stroke-width:1.4] sm:right-[-12px] sm:size-48" />
+      <div className="relative flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0">
+          {kategori && kategori.id !== "ayar" && <p className="mb-1 text-[13px] text-white/75">{kategori.ad}</p>}
+          <h1 className="text-[26px] leading-tight font-bold text-balance sm:text-[30px]">{baslik}</h1>
+          {aciklama && <p className="mt-1 max-w-[70ch] text-[15px] text-white/85">{aciklama}</p>}
+        </div>
+        {sag && <div className="ekran-bandi-sag">{sag}</div>}
       </div>
-      {sag}
     </div>
   );
 }
