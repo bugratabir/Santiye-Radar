@@ -20,7 +20,7 @@ import { NativeSelect } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useDepo } from "@/lib/depo";
 import { bakimDeposu, makineDeposu, yakitDeposu } from "@/lib/makine";
-import { SIRKET, tarihMetni } from "@/lib/ornek-veri";
+import { sirketBilgisi, tarihMetni } from "@/lib/ornek-veri";
 import {
   CARI_FIRMALAR, GRAFIK_ADI, GRUP_ADLARI, ONERILEN_ALT_KALEMLER, RAPOR_TANIMLARI, VARSAYILAN_KARTLAR, kartDeposu, kartlariAyarla, kisaTL, raporVerisi, sayi, tanimBul,
   yeniKartId, type Filtre, type GrafikTuru, type Kaynak, type RaporGrubu, type RaporKarti, type RaporTuru, type RaporVerisi,
@@ -204,7 +204,7 @@ function excelIndir(k: RaporKarti, kaynak: Kaynak) {
     const v = raporVerisi(tur, filtre, kaynak);
     return {
       ad,
-      ustBilgi: [ad, `${SIRKET.ad} · ${filtreMetni({ ...k, tur }, kaynak)}`, `Oluşturma: ${tarihMetni(kaynak.bugun)}`, ...v.ozet.map((o) => `${o.ad}: ${o.deger}`)],
+      ustBilgi: [ad, `${sirketBilgisi().ad} · ${filtreMetni({ ...k, tur }, kaynak)}`, `Oluşturma: ${tarihMetni(kaynak.bugun)}`, ...v.ozet.map((o) => `${o.ad}: ${o.deger}`)],
       basliklar: v.tablo.basliklar,
       satirlar: v.tablo.toplam ? [...v.tablo.satirlar, v.tablo.toplam] : v.tablo.satirlar,
     };
@@ -421,7 +421,7 @@ function RaporPenceresi({ k, kaynak, yazdir, onKapat, onAltKalemler }: {
         <div data-yazdir className="mt-4 grid gap-5 rounded-xl border bg-white p-4 text-neutral-900 sm:p-6">
           <header className="flex flex-wrap items-start justify-between gap-3 border-b pb-3">
             <div>
-              <div className="text-xs text-neutral-500">{SIRKET.ad}</div>
+              <div className="text-xs text-neutral-500">{sirketBilgisi().ad}</div>
               <h2 className="text-xl font-bold">{k.baslik}</h2>
               <div className="text-sm text-neutral-600">{filtreMetni(k, kaynak)}</div>
             </div>
