@@ -227,7 +227,7 @@ function KenarKategori({ kategori, ekran, okunmamis }: { kategori: MenuKategoris
   const icinde = kategori.ogeler.some((o) => o.ekran === ekran);
   // Tek öğeli kategori: başlık yerine doğrudan bağlantı
   const kayitli = ctx?.[0][kategori.id];
-  const acik = kayitli ?? (icinde || kategori.id === "genel");
+  const acik = kayitli ?? (icinde || kategori.id === "genel" || kategori.id === "para");
   const id = `menu-${kategori.id}`;
   if (kategori.id === "ayar" && kategori.ogeler.length === 1) {
     const o = kategori.ogeler[0];
