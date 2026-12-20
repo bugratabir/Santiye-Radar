@@ -45,14 +45,14 @@ export function RaporlarEkrani() {
           </div>
         }
       />
-      {rol !== "sef" && (
-        <div className="mb-4 max-w-xs">
-          <NativeSelect value={filtre} onChange={(e) => setFiltre(e.target.value)} aria-label="Şantiye filtresi">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        {rol !== "sef" && (
+          <NativeSelect value={filtre} onChange={(e) => setFiltre(e.target.value)} aria-label="Şantiye filtresi" className="h-11 w-auto">
             <option value="hepsi">Tüm şantiyeler</option>
             {santiyeListesi().map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
           </NativeSelect>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Şantiye-M uyumu: son 7 gün */}
       <Card className="mb-5">

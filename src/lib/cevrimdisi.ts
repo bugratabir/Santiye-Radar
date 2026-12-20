@@ -9,9 +9,9 @@
  */
 import { depoOlustur } from "./depo";
 
-export type GidenTur = "rapor" | "gorev" | "isg" | "olay" | "talep" | "teslim" | "zimmet" | "dokuman" | "calisma" | "yakit";
+export type GidenTur = "rapor" | "gorev" | "sorun" | "talep" | "teslim" | "dokuman" | "calisma" | "yakit";
 export const GIDEN_TUR_ADI: Record<GidenTur, string> = {
-  rapor: "Günlük rapor", gorev: "Görev / eksik", isg: "İSG kontrolü", olay: "Kaza / ramak kala", talep: "Satın alma talebi", teslim: "Malzeme teslimi", zimmet: "KKD zimmeti", dokuman: "Belge", calisma: "Makine çalışması", yakit: "Yakıt dolumu",
+  rapor: "Günlük rapor", gorev: "Görev / eksik", sorun: "Sorun bildirimi", talep: "Satın alma talebi", teslim: "Malzeme teslimi", dokuman: "Belge", calisma: "Makine çalışması", yakit: "Yakıt dolumu",
 };
 /** `cevrimdisi`: kayıt bağlantı yokken girildi (gönderilince "bekleyen kayıtlar gönderildi" denir) */
 export type GidenKayit = { id: string; tur: GidenTur; ozet: string; zaman: string; veri: unknown; fotolar?: Blob[]; cevrimdisi?: boolean };

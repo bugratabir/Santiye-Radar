@@ -32,7 +32,7 @@ export const MENU: MenuKategorisi[] = [
       { ekran: "rapor", ad: "Rapor Gir", ikon: SquarePen },
       { ekran: "raporlar", ad: "Saha Raporları", kisa: "Raporlar", ikon: ClipboardList },
       { ekran: "gorevler", ad: "Görevler ve Eksikler", kisa: "Görevler", ikon: ListChecks },
-      { ekran: "isg", ad: "İSG ve Kalite", kisa: "İSG", ikon: ShieldCheck },
+      { ekran: "kalite", ad: "Kalite ve Güvenlik", kisa: "Sorunlar", ikon: ShieldCheck },
       { ekran: "makineler", ad: "Makine ve Araçlar", kisa: "Makineler", ikon: Tractor },
     ],
   },

@@ -106,7 +106,7 @@ export function SatinAlmaEkrani() {
   const [pencereNo, setPencereNo] = React.useState(0);
 
   const santiyeId = rol === "sef" ? sefSantiye : santiye === "hepsi" ? undefined : santiye;
-  const kapsam = tum.filter((x) => !santiyeId || x.santiyeId === santiyeId);
+  const kapsam = tum.filter((x) => (!santiyeId || x.santiyeId === santiyeId));
   const sekmeTanimi = SEKMELER.find((x) => x.id === sekme)!;
   const [tarihF, setTarihF] = React.useState<TarihAraligi>(TUM_TARIHLER);
   const liste = kapsam

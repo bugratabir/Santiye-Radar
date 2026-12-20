@@ -39,14 +39,23 @@ export function tarihUygun(tarih: string | undefined, a: TarihAraligi, bugun?: s
   return (!bas || t >= bas) && (!bit || t <= bit);
 }
 
-export function TarihFiltresi({ deger, onDegis, etiket = "Tarih", className, secenekler }: {
+/** Kalite/sorun ekranındaki adlarla aynı süzgeç */
+export type TarihFiltresiDegeri = TarihAraligi;
+export const TARIH_SECIM_ADI = SECIM_ADI;
+export const tarihAraligi = (f: TarihAraligi, bugun: string) => aralikSinirlari(f, bugun);
+export const tarihUyar = (tarih: string | undefined, f: TarihAraligi, bugun: string) => tarihUygun(tarih, f, bugun);
+
+export function TarihFiltresi({ deger, onDegis: onDegisProp, onChange, etiket = "Tarih", className, secenekler }: {
   deger: TarihAraligi;
-  onDegis: (a: TarihAraligi) => void;
+  onDegis?: (a: TarihAraligi) => void;
+  /** onDegis ile aynı */
+  onChange?: (a: TarihAraligi) => void;
   etiket?: string;
   className?: string;
   /** Varsayılan: hepsi, bugun, 7gun, buay, gecenay, ozel */
   secenekler?: TarihSecimi[];
 }) {
+  const onDegis = (a: TarihAraligi) => (onDegisProp ?? onChange)?.(a);
   const l = secenekler ?? ["hepsi", "bugun", "7gun", "30gun", "buay", "gecenay", "ozel"];
   return (
     <div className={cn("flex flex-wrap items-center gap-2", className)}>
