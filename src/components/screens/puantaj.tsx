@@ -9,10 +9,11 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
-import { useBugun, useDurum } from "@/lib/uygulama";
+import { AppLink, useBugun, useDurum } from "@/lib/uygulama";
 import { useDepo } from "@/lib/depo";
 import { DEMO_SEF_ID, kullaniciBul } from "@/lib/ornek-veri";
 import { GOREVLER, personelDeposu, personelEkle, puantajListesi, type Personel } from "@/lib/personel";
+import { GUNLUK_SAAT, puantajKaydet } from "@/lib/puantaj";
 import { cn } from "@/lib/utils";
 import { OrnekVeriNotu } from "./ortak";
 
@@ -47,8 +48,8 @@ export function PuantajEkrani() {
   return (
     <>
       <EkranBasligi
-        baslik="Puantaj"
-        aciklama="Bugün kim geldi, kim gelmedi"
+        baslik="Yoklama al"
+        aciklama={<>Bugün kim geldi, kim gelmedi. Kaydedince <AppLink to="puantajlistesi" className="font-semibold text-foreground underline">puantaj listesine</AppLink> işlenir.</>}
         sag={
           <div className="flex gap-2">
             <Button variant="koyu" size="lg" onClick={() => { setPencereNo((n) => n + 1); setEkleAcik(true); }}><UserPlus />İşçi ekle</Button>
@@ -111,7 +112,15 @@ export function PuantajEkrani() {
               <div className="flex justify-between"><span>Hiç gelmeyen gün sayısı</span><span className="font-semibold">11</span></div>
             </CardContent>
           </Card>
-          <Button size="xl" className="w-full" onClick={() => setKaydedildi(true)}><CheckCircle2 />{kaydedildi ? "Kaydedildi" : "Puantajı kaydet"}</Button>
+          <Button size="xl" className="w-full" onClick={() => {
+            // Yoklama, puantaj listesine bugünün kaydı olarak yazılır (aynı gün varsa üzerine)
+            puantajKaydet(ekip.map((w, i) => ({
+              personelId: w.id, santiyeId, tarih: bugun,
+              durum: durum[i] === "tam" ? "geldi" : durum[i] === "yarim" ? "yarim" : "gelmedi",
+              saat: durum[i] === "tam" ? GUNLUK_SAAT : durum[i] === "yarim" ? GUNLUK_SAAT / 2 : 0, mesai: 0,
+            })));
+            setKaydedildi(true);
+          }}><CheckCircle2 />{kaydedildi ? "Kaydedildi" : "Puantajı kaydet"}</Button>
           <div className="flex gap-2 rounded-xl border border-border bg-card p-3 text-xs text-muted-foreground">
             <Info className="size-4 shrink-0" />
             <span><b>QR ile yoklama:</b> Şantiye girişine asılan QR kodu işçi kendi telefonuyla okutur, geliş saati puantaja kendiliğinden işlenir. Şefin herkesi tek tek işaretlemesine gerek kalmaz.</span>

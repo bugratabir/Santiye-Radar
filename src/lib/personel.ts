@@ -58,7 +58,7 @@ const p = (x: Omit<Personel, "aktif" | "belgeler" | "sgkGirisi"> & Partial<Pick<
   ...x,
 });
 
-const ORNEK: Personel[] = [
+export const ORNEK_PERSONEL: Personel[] = [
   // Kartal (s1)
   p({ id: "s1-i1", ad: "Mehmet Öztürk", gorev: "Kalıpçı ustası", grup: "saha", santiyeId: "s1", telefon: "0532 118 40 22", ucretTipi: "gunluk", ucret: 3600, iseGiris: "2026-03-09", belgeler: [{ tur: "myk", bitis: "2028-05-14" }, { tur: "isg", bitis: "2027-03-09" }] }),
   p({ id: "s1-i2", ad: "Ali Çelik", gorev: "Kalıpçı", grup: "saha", santiyeId: "s1", ucretTipi: "gunluk", ucret: 2800, iseGiris: "2026-03-16", belgeler: [{ tur: "myk", bitis: "2026-12-28" }, { tur: "isg", bitis: "2027-03-16" }] }),
@@ -96,7 +96,7 @@ const ORNEK: Personel[] = [
   p({ id: "e1", ad: "Kenan Uslu", gorev: "Kalıpçı", grup: "saha", santiyeId: "s1", ucretTipi: "gunluk", ucret: 2800, iseGiris: "2026-03-16", aktif: false, cikis: "2026-11-28" }),
 ];
 
-export const personelDeposu = depoOlustur<Personel[]>(ORNEK, (l) => {
+export const personelDeposu = depoOlustur<Personel[]>(ORNEK_PERSONEL, (l) => {
   const k = gunFarki(DEMO_BUGUN, bugunISO());
   if (!k) return l;
   const kay = (t?: string) => (t ? gunEkle(t, k) : t);

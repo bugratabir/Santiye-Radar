@@ -85,7 +85,7 @@ export function PersonelEkrani() {
         sag={
           <div className="flex flex-wrap gap-2">
             <Button variant="koyu" size="lg" onClick={ekleAc}><UserPlus />Personel ekle</Button>
-            <Button asChild variant="outline" size="lg"><AppLink to="puantaj"><UserCheck />Puantaja git</AppLink></Button>
+            <Button asChild variant="outline" size="lg"><AppLink to="puantajlistesi"><UserCheck />Puantaj listesi</AppLink></Button>
             <CsvButonu className="h-12" dosyaAdi="personel"
               basliklar={finans ? ["Ad soyad", "Görev", "Grup", "Şantiye", "Telefon", "Ücret", "İşe giriş", "SGK girişi"] : ["Ad soyad", "Görev", "Grup", "Telefon", "İşe giriş"]}
               satirlar={() => sonuc.map((x) => finans
@@ -195,7 +195,7 @@ export function PersonelEkrani() {
       {detayKisi && (
         <DetayPenceresi key={detayKisi.id} x={detayKisi} bugun={bugun} finans={finans} santiyeSec={rol !== "sef"} santiyeler={santiyeler} onKapat={() => setDetay(null)} />
       )}
-      <EklePenceresi
+      <PersonelEklePenceresi
         key={ekleNo}
         acik={ekleAcik}
         rol={rol}
@@ -318,7 +318,9 @@ function Bilgi({ ad, deger }: { ad: string; deger: React.ReactNode }) {
 
 const BELGE_SECENEK: BelgeTuru[] = ["myk", "isg", "saglik", "operator", "ehliyet"];
 
-function EklePenceresi({ acik, rol, bugun, santiyeler, varsayilanSantiye, onKapat, onEkle }: {
+export function PersonelEklePenceresi({ acik, rol, bugun, santiyeler, varsayilanSantiye, sadeceSaha, onKapat, onEkle }: {
+  /** Puantaj listesinden açılınca yalnızca usta ve işçi eklenir */
+  sadeceSaha?: boolean;
   acik: boolean; rol: string; bugun: string; santiyeler: SantiyeOzeti[]; varsayilanSantiye: string; onKapat: () => void; onEkle: (x: Personel) => void;
 }) {
   const sef = rol === "sef";
@@ -333,7 +335,7 @@ function EklePenceresi({ acik, rol, bugun, santiyeler, varsayilanSantiye, onKapa
   const [sgk, setSgk] = React.useState(false);
   const [belgeler, setBelgeler] = React.useState<Partial<Record<BelgeTuru, string>>>({});
 
-  const gruplar: PersonelGrubu[] = sef ? ["saha", "taseron"] : ["saha", "kadro", "taseron"];
+  const gruplar: PersonelGrubu[] = sadeceSaha ? ["saha"] : sef ? ["saha", "taseron"] : ["saha", "kadro", "taseron"];
   const grupSec = (g: PersonelGrubu) => { setGrup(g); setGorev(GOREVLER[g][0]); if (g === "kadro" && !ucret) setUcret(""); };
   const ucretTL = sayiOku(ucret);
   const tamam = ad.trim().split(/\s+/).length >= 2 && (grup === "taseron" ? firma.trim().length > 1 : ucretTL > 0);
@@ -349,29 +351,27 @@ function EklePenceresi({ acik, rol, bugun, santiyeler, varsayilanSantiye, onKapa
           </div>
         </div>
         <div className="max-h-[65vh] space-y-4 overflow-y-auto px-5 py-4">
-          <div className={cn("grid gap-1 rounded-lg bg-secondary p-1", gruplar.length === 3 ? "grid-cols-3" : "grid-cols-2")} role="radiogroup" aria-label="Personel türü">
+          {gruplar.length > 1 && <div className={cn("grid gap-1 rounded-lg bg-secondary p-1", gruplar.length === 3 ? "grid-cols-3" : "grid-cols-2")} role="radiogroup" aria-label="Personel türü">
             {gruplar.map((g) => (
               <button key={g} type="button" role="radio" aria-checked={grup === g} onClick={() => grupSec(g)}
                 className={cn("h-11 rounded-md text-sm font-semibold text-muted-foreground", grup === g && "bg-card text-foreground shadow-sm")}>
                 {GRUP_ADI[g]}
               </button>
             ))}
+          </div>}
+          <div className="space-y-2">
+            <Label htmlFor="pe-santiye">Hangi şantiyede çalışacak?</Label>
+            <NativeSelect id="pe-santiye" value={santiyeId} onChange={(e) => setSantiyeId(e.target.value)} disabled={sef}>
+              {santiyeler.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+              {grup === "kadro" && <option value={MERKEZ}>Merkez ofis</option>}
+            </NativeSelect>
           </div>
           <div className="space-y-2"><Label htmlFor="pe-ad">Ad soyad</Label><Input id="pe-ad" value={ad} onChange={(e) => setAd(e.target.value)} placeholder="Örn: Ahmet Kara" /></div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <Label htmlFor="pe-gorev">{grup === "taseron" ? "İşi" : "Görevi"}</Label>
-              <NativeSelect id="pe-gorev" value={gorev} onChange={(e) => setGorev(e.target.value)}>
-                {GOREVLER[grup].map((m) => <option key={m}>{m}</option>)}
-              </NativeSelect>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="pe-santiye">Çalışacağı yer</Label>
-              <NativeSelect id="pe-santiye" value={santiyeId} onChange={(e) => setSantiyeId(e.target.value)} disabled={sef}>
-                {santiyeler.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
-                {grup === "kadro" && <option value={MERKEZ}>Merkez ofis</option>}
-              </NativeSelect>
-            </div>
+          <div className="space-y-2">
+            <Label htmlFor="pe-gorev">{grup === "taseron" ? "İşi" : "Görevi"}</Label>
+            <NativeSelect id="pe-gorev" value={gorev} onChange={(e) => setGorev(e.target.value)}>
+              {GOREVLER[grup].map((m) => <option key={m}>{m}</option>)}
+            </NativeSelect>
           </div>
           {grup === "taseron" ? (
             <div className="space-y-2"><Label htmlFor="pe-firma">Taşeron firma</Label><Input id="pe-firma" value={firma} onChange={(e) => setFirma(e.target.value)} placeholder="Örn: Aksu Elektrik Ltd." /></div>
