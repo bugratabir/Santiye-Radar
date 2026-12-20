@@ -27,7 +27,7 @@ import {
   ODEME_SEKLI_ADI, SATIN_ALMA_DURUM_ADI, odemeBilgisi, rolKullanici, satinAlmaDeposu, satinAlmaGuncelle, secilenTeklif, teklifOne, teklifTutari,
   teslimAl, teslimEdilen, yeniTalepOlustur, type OdemeSekli, type SatinAlma, type SatinAlmaDurumu, type Teklif,
 } from "@/lib/satin-alma";
-import { STOK_SANTIYE_ID, stokDeposu } from "@/lib/stok";
+import { STOK_SANTIYE_ID, kalemSantiyesi, stokDeposu } from "@/lib/stok";
 import { useBugun, useDurum } from "@/lib/uygulama";
 import { cn } from "@/lib/utils";
 import { damgaliFotolar } from "./gorevler";
@@ -393,7 +393,7 @@ function DetayPenceresi({ sa, onKapat, onTeslim }: { sa: SatinAlma; onKapat: () 
               {sa.teslimler.map((t) => (
                 <li key={t.id} className="py-2">
                   <div className="flex justify-between gap-2"><span className="font-medium">{tarihMetni(t.tarih)}</span><span className="font-semibold tabular">+{fmtSayi(t.miktar)} {sa.birim}</span></div>
-                  <div className="text-xs text-muted-foreground">{t.alan}{t.irsaliyeNo ? ` · İrsaliye ${t.irsaliyeNo}` : ""}{sa.stokId && sa.santiyeId === STOK_SANTIYE_ID ? " · Stoğa girdi" : ""}</div>
+                  <div className="text-xs text-muted-foreground">{t.alan}{t.irsaliyeNo ? ` · İrsaliye ${t.irsaliyeNo}` : ""}{sa.stokId && stokDeposu.al().some((k) => k.id === sa.stokId && kalemSantiyesi(k) === sa.santiyeId) ? " · Stoğa girdi" : ""}</div>
                   {!!t.fotoUrl?.length && (
                     <ul className="mt-1.5 flex gap-2 overflow-x-auto">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -498,7 +498,7 @@ function TeslimPenceresi({ sa, onKapat }: { sa: SatinAlma; onKapat: () => void }
   const [yukleniyor, setYukleniyor] = React.useState(false);
   const fotoRef = React.useRef<HTMLInputElement>(null);
   const m = sayiOku(miktar);
-  const stokKalemi = sa.santiyeId === STOK_SANTIYE_ID ? stok.find((s) => s.id === sa.stokId) : undefined;
+  const stokKalemi = stok.find((s) => s.id === sa.stokId && kalemSantiyesi(s) === sa.santiyeId);
   return (
     <Dialog open onOpenChange={(a) => !a && onKapat()}>
       <DialogContent className="max-w-md" onOpenAutoFocus={(e) => e.preventDefault()}>
@@ -568,10 +568,9 @@ function YeniTalepPenceresi({ santiyeSabit, varsayilanSantiye, onKapat }: { sant
   const [ihtiyac, setIhtiyac] = React.useState(() => gunEkle(bugunISO(), 3));
   const [acil, setAcil] = React.useState(false);
   const [not, setNot] = React.useState("");
-  const depoVar = santiyeId === STOK_SANTIYE_ID;
   const malzemeler = fiyatlar.filter((f) => f.kategori === "malzeme");
   const ad = malzeme.trim().toLocaleLowerCase("tr-TR");
-  const stokEsi = depoVar ? stok.find((s) => s.ad.toLocaleLowerCase("tr-TR") === ad) : undefined;
+  const stokEsi = stok.find((s) => kalemSantiyesi(s) === santiyeId && s.ad.toLocaleLowerCase("tr-TR") === ad);
   const kartEsi = malzemeler.find((f) => f.ad.toLocaleLowerCase("tr-TR") === ad);
   const tamam = malzeme.trim() && sayiOku(miktar) > 0;
 
@@ -608,7 +607,7 @@ function YeniTalepPenceresi({ santiyeSabit, varsayilanSantiye, onKapat }: { sant
             <Label htmlFor="y-malzeme">Malzeme</Label>
             <Input id="y-malzeme" list="y-malzemeler" value={malzeme} onChange={(e) => malzemeSec(e.target.value)} placeholder="Örn: Ø12 nervürlü demir" required />
             <datalist id="y-malzemeler">
-              {depoVar && stok.map((s) => <option key={s.id} value={s.ad} />)}
+              {stok.filter((s) => kalemSantiyesi(s) === santiyeId).map((s) => <option key={s.id} value={s.ad} />)}
               {malzemeler.filter((f) => !stok.some((s) => s.ad === f.ad)).map((f) => <option key={f.id} value={f.ad} />)}
             </datalist>
             {stokEsi && <p className="text-xs text-muted-foreground">Depoda {fmtSayi(stokEsi.miktar)} {stokEsi.birim} var. Teslim alınca stoğa eklenir.</p>}
