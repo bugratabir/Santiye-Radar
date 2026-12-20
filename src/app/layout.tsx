@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { DurumSaglayici, NextNavSaglayici } from "@/lib/uygulama";
 import { PwaKayit } from "@/components/pwa-kayit";
+import { KaliciKapi } from "@/components/kalici-kapi";
 
 export const metadata: Metadata = {
   title: "ŞantiyeRadar",
@@ -21,9 +22,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="tr">
       <body>
-        <DurumSaglayici>
-          <NextNavSaglayici>{children}</NextNavSaglayici>
-        </DurumSaglayici>
+        <KaliciKapi>
+          <DurumSaglayici>
+            <NextNavSaglayici>{children}</NextNavSaglayici>
+          </DurumSaglayici>
+        </KaliciKapi>
         <PwaKayit />
       </body>
     </html>

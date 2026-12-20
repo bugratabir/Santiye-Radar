@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
 import { AlertTriangle, ArrowDownLeft, ArrowUpRight, CheckCircle2, Plus, Repeat2, Trash2 } from "lucide-react";
+import { TUM_TARIHLER, TarihFiltresi, tarihUygun, type TarihAraligi } from "@/components/tarih-filtresi";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,9 @@ export function CeklerEkrani() {
   const [ciro, setCiro] = React.useState<Cek | null>(null);
 
   const l = cekler.filter((c) => !santiyeId || c.santiyeId === santiyeId);
+  const [vadeF, setVadeF] = React.useState<TarihAraligi>(TUM_TARIHLER);
+  const [durumF, setDurumF] = React.useState<"hepsi" | "acik" | "kapali">("hepsi");
+  const listeF = (y: Yon) => l.filter((c) => c.yon === y && tarihUygun(c.vade, vadeF, bugun) && (durumF === "hepsi" || (durumF === "acik" ? acikMi(c) : !acikMi(c))));
   const verilenAcik = l.filter((c) => c.yon === "verilen" && acikMi(c));
   const alinanAcik = l.filter((c) => c.yon === "alinan" && acikMi(c));
   const top = (x: Cek[]) => x.reduce((a, c) => a + c.tutarKurus, 0);
@@ -98,7 +102,15 @@ export function CeklerEkrani() {
                 <Button onClick={() => setYeni(y)}><Plus />{y === "verilen" ? "Çek / senet ver" : "Çek / senet al"}</Button>
               </CardHeader>
               <CardContent>
-                <CekListesi cekler={l.filter((c) => c.yon === y).sort((a, b) => b.vade.localeCompare(a.vade))} bugun={bugun} santiyeAdi={santiyeAdi} onSec={setDuzenlenen} onCiro={y === "alinan" ? setCiro : undefined} />
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+                  <NativeSelect aria-label="Durum" className="h-10 w-auto text-sm" value={durumF} onChange={(e) => setDurumF(e.target.value as typeof durumF)}>
+                    <option value="hepsi">Durum: tümü</option>
+                    <option value="acik">Açık (vadesi bekleniyor / portföyde)</option>
+                    <option value="kapali">Kapanmış (ödendi, tahsil, ciro)</option>
+                  </NativeSelect>
+                  <TarihFiltresi deger={vadeF} onDegis={setVadeF} etiket="Vade" secenekler={["hepsi", "buay", "gecenay", "30gun", "ozel"]} />
+                </div>
+                <CekListesi cekler={listeF(y).sort((a, b) => b.vade.localeCompare(a.vade))} bugun={bugun} santiyeAdi={santiyeAdi} onSec={setDuzenlenen} onCiro={y === "alinan" ? setCiro : undefined} />
               </CardContent>
             </Card>
           </TabsContent>

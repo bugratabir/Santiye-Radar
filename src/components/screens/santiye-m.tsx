@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useBugun, useDurum } from "@/lib/uygulama";
-import { HAVA_ADLARI, SIRKET, kullaniciBul, santiyeBul, tarihMetni, type GunlukRapor } from "@/lib/ornek-veri";
+import { HAVA_ADLARI, sirketBilgisi, kullaniciBul, santiyeBul, tarihMetni, type GunlukRapor } from "@/lib/ornek-veri";
 import {
   SANTIYE_M_EN_COK_FOTO, eksikGunSayisi, santiyeMDurumu, santiyeMMetni, santiyemAdresi, santiyemYolu, uyumSeridi, type SeritGunu,
 } from "@/lib/santiye-m";
@@ -245,7 +245,7 @@ export function AylikDefterPenceresi({ santiyeId, acik, onKapat }: { santiyeId: 
         <div data-yazdir className="mt-4 rounded-xl border bg-white p-5 text-[13px] text-neutral-900">
           <div className="flex flex-wrap items-start justify-between gap-2 border-b pb-3">
             <div>
-              <div className="text-base font-bold">{SIRKET.ad}</div>
+              <div className="text-base font-bold">{sirketBilgisi().ad}</div>
               <div>{s?.ad} · {s?.konum}</div>
               <div>Yapı ruhsatı: {s?.ruhsatNo ?? "—"} · Şantiye şefi: {kullaniciBul(s?.sefId)?.ad}</div>
             </div>

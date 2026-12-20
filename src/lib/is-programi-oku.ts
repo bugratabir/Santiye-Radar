@@ -177,13 +177,13 @@ function tablodanOku(satirlar: string[][]): OkunanFaaliyet[] {
     }];
   });
 }
-function csvSatirlari(metin: string) {
+export function csvSatirlari(metin: string) {
   const ayrac = (metin.split("\n")[0].match(/;/g)?.length ?? 0) >= (metin.split("\n")[0].match(/,/g)?.length ?? 0) ? ";" : ",";
   return metin.replace(/^﻿/, "").split(/\r?\n/).filter(Boolean).map((s) => s.split(ayrac).map((h) => h.replace(/^"|"$/g, "")));
 }
 
 /** Basit .xlsx okuyucu: ilk sayfanın hücre metinlerini satır satır döndürür (Excel tarih sayıları ISO'ya çevrilir). */
-function xlsxSatirlari(veri: Uint8Array): string[][] {
+export function xlsxSatirlari(veri: Uint8Array): string[][] {
   const z = unzipSync(veri);
   const paylasilan: string[] = [];
   const ss = z["xl/sharedStrings.xml"];

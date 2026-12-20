@@ -9,7 +9,9 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Progress } from "@/components/ui/progress";
 import { AppLink, useBugun, useDurum } from "@/lib/uygulama";
 import { fmtKurus, fmtSayi, fmtTL, planHesapla } from "@/lib/hesap";
-import { PLAN_AYI, PLANLAR, santiyeBul } from "@/lib/ornek-veri";
+import { santiyeBul } from "@/lib/ornek-veri";
+import { useDepo } from "@/lib/depo";
+import { planAl, planDeposu } from "@/lib/plan";
 import {
   PROGRAM_TURU_ADLARI, ayAdi, ayAnahtari, ayinGunleri, gunDurumu, gundekiIsler, kisaTarih, programlariBul, tamamlanmaOrani,
   type AylikProgram, type Faaliyet,
@@ -108,7 +110,9 @@ export function AyPlaniPenceresi({ santiyeId, acik, onKapat }: { santiyeId: stri
   const program = liste.find((p) => p.ay === ay);
   const finans = rol !== "sef";
   const programMaliyeti = program?.faaliyetler.reduce((a, f) => a + (f.maliyet ?? 0), 0) ?? 0;
-  const planOzeti = ay === PLAN_AYI && PLANLAR[santiyeId]?.length ? planHesapla(PLANLAR[santiyeId], fiyatlar) : null;
+  const planlar = useDepo(planDeposu);
+  const planSatirlari = planAl(santiyeId, ay, planlar);
+  const planOzeti = planSatirlari.length ? planHesapla(planSatirlari, fiyatlar) : null;
 
   return (
     <Dialog open={acik} onOpenChange={(a) => !a && onKapat()}>

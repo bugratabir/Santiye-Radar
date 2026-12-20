@@ -11,24 +11,37 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import { fmtSayi } from "@/lib/hesap";
-import { gunEkle, tarihMetni } from "@/lib/ornek-veri";
+import { DEMO_SEF_ID, gunEkle, kullaniciBul, tarihMetni } from "@/lib/ornek-veri";
 import { useDepo } from "@/lib/depo";
 import {
-  STOK_KAYNAK_ADI, STOK_ONERILERI, STOK_SANTIYE_ID, hareketDeposu, stokDeposu, stokHareketEkle, stokMiktarDegistir, type StokKalemi, type StokOnerisi,
+  STOK_KAYNAK_ADI, STOK_ONERILERI, STOK_SANTIYE_ID, hareketDeposu, hareketSantiyesi, kalemSantiyesi, stokDeposu, stokHareketEkle, stokMiktarDegistir, type StokKalemi, type StokOnerisi,
 } from "@/lib/stok";
 import { yeniTalepOlustur } from "@/lib/satin-alma";
 import { useBugun, useDurum, useNav } from "@/lib/uygulama";
 import { cn } from "@/lib/utils";
 import { OrnekVeriNotu } from "./ortak";
+import { TUM_TARIHLER, TarihFiltresi, tarihUygun } from "@/components/tarih-filtresi";
 
 const sayi = (v: string) => Number(v.replace(/\./g, "").replace(",", ".")) || 0;
 
 export function StokEkrani() {
-  const stok = useDepo(stokDeposu);
-  const hareketler = useDepo(hareketDeposu);
-  const { rol } = useDurum();
+  const tumStok = useDepo(stokDeposu);
+  const tumHareket = useDepo(hareketDeposu);
+  const { rol, santiyeler } = useDurum();
   const { git } = useNav();
   const bugun = useBugun();
+  // Her şantiyenin kendi deposu var; şef yalnızca kendi şantiyesini görür
+  const sefSantiye = kullaniciBul(DEMO_SEF_ID)?.santiyeId ?? STOK_SANTIYE_ID;
+  const liste = rol === "sef" ? santiyeler.filter((s) => s.id === sefSantiye) : santiyeler;
+  const [santiyeSecim, setSantiyeId] = React.useState(STOK_SANTIYE_ID);
+  const santiyeId = rol === "sef" ? sefSantiye : liste.some((s) => s.id === santiyeSecim) ? santiyeSecim : liste[0]?.id ?? STOK_SANTIYE_ID;
+  const santiyeAdi = liste.find((s) => s.id === santiyeId)?.ad ?? "";
+  const stok = tumStok.filter((k) => kalemSantiyesi(k) === santiyeId);
+  const [tarihF, setTarihF] = React.useState(TUM_TARIHLER);
+  const [yonF, setYonF] = React.useState<"hepsi" | "giris" | "cikis">("hepsi");
+  const santiyeHareketleri = tumHareket.filter((h) => hareketSantiyesi(h) === santiyeId);
+  const hareketler = santiyeHareketleri.filter((h) => (yonF === "hepsi" || h.yon === yonF) && tarihUygun(h.gun, tarihF, bugun));
+  const ornekDepo = santiyeId === STOK_SANTIYE_ID;
   const [oneriler, setOneriler] = React.useState<StokOnerisi[]>(STOK_ONERILERI);
   const [manuel, setManuel] = React.useState<"giris" | "cikis" | null>(null);
   const [pencereNo, setPencereNo] = React.useState(0);
@@ -36,12 +49,12 @@ export function StokEkrani() {
   const [tarandi, setTarandi] = React.useState<"bos" | "okunuyor" | "hazir">("bos");
   const tara = () => { setTarandi("okunuyor"); window.setTimeout(() => setTarandi("hazir"), 1400); };
 
-  const hareketEkle = stokHareketEkle;
-  const miktarDegistir = stokMiktarDegistir;
+  const hareketEkle = (h: Parameters<typeof stokHareketEkle>[0]) => stokHareketEkle({ ...h, santiyeId });
+  const miktarDegistir = (id: string, fark: number) => stokMiktarDegistir(id, fark, santiyeId);
   /** Kritik seviyenin altındaki malzeme için satın alma talebi açar (kritik seviyenin iki katına tamamlar) */
   const talepAc = (k: StokKalemi) => {
     yeniTalepOlustur({
-      santiyeId: STOK_SANTIYE_ID, malzeme: k.ad, stokId: k.id, miktar: Math.ceil(k.min * 2 - k.miktar), birim: k.birim,
+      santiyeId, malzeme: k.ad, stokId: k.id, miktar: Math.ceil(k.min * 2 - k.miktar), birim: k.birim,
       ihtiyacTarihi: gunEkle(bugun, 5), acil: false, rol, not: `Stok ${fmtSayi(k.miktar)} ${k.birim}, kritik seviye ${fmtSayi(k.min)} ${k.birim}`,
     });
     git("satinalma");
@@ -52,18 +65,27 @@ export function StokEkrani() {
     <>
       <EkranBasligi
         baslik="Malzeme ve stok"
-        aciklama="Kartal Konut Projesi B Blok deposu"
+        aciklama={`${santiyeAdi} deposu`}
         sag={
           <div className="flex flex-wrap gap-2">
             <Button size="lg" onClick={() => ac("giris")}><PackagePlus />Malzeme girişi</Button>
             <Button size="lg" variant="koyu" onClick={() => ac("cikis")}><PackageMinus />Malzeme çıkışı</Button>
-            <CsvButonu className="h-12" dosyaAdi="stok" basliklar={["Malzeme", "Miktar", "Birim", "Kritik seviye", "Durum"]} satirlar={() => stok.map((k) => [k.ad, k.miktar, k.birim, k.min, k.miktar < k.min ? "Kritik" : "Yeterli"])} />
+            <CsvButonu className="h-12" dosyaAdi={`stok-${santiyeId}`} basliklar={["Malzeme", "Miktar", "Birim", "Kritik seviye", "Durum"]} satirlar={() => stok.map((k) => [k.ad, k.miktar, k.birim, k.min, k.miktar < k.min ? "Kritik" : "Yeterli"])} />
           </div>
         }
       />
 
-      {/* Otomatik stok takip */}
-      <Card className="mb-4 border-celik/15 bg-celik-soft">
+      {liste.length > 1 && (
+        <div className="mb-4 max-w-md space-y-2">
+          <Label htmlFor="st-santiye">Şantiye deposu</Label>
+          <NativeSelect id="st-santiye" value={santiyeId} onChange={(e) => setSantiyeId(e.target.value)}>
+            {liste.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+          </NativeSelect>
+        </div>
+      )}
+
+      {/* Otomatik stok takip (örnek öneriler Kartal deposuna ait) */}
+      {ornekDepo && <Card className="mb-4 border-celik/15 bg-celik-soft">
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><Boxes className="size-5 text-celik" />Otomatik stok takip</CardTitle>
           <CardDescription>Saha raporundaki imalat metrajdan bulunur, kullanılan malzeme hesaplanır. Onaylarsanız stoktan düşer.</CardDescription>
@@ -81,7 +103,7 @@ export function StokEkrani() {
           ))}
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Sparkles className="size-3.5 text-primary" />Prototip: örnek rapordan hesaplandı. Aşama 4’te AI rapor metninden işi ve katı kendisi bulacak; miktarlar yine sabit katsayılarla hesaplanır.</p>
         </CardContent>
-      </Card>
+      </Card>}
 
       <Card className="mb-4 border-turuncu-cizgi bg-turuncu-yuzey">
         <CardContent className="flex flex-wrap items-center gap-4">
@@ -91,7 +113,7 @@ export function StokEkrani() {
             <p className="text-sm text-accent-foreground/80">Fişi varsa fotoğrafını çekin; yoksa yukarıdaki “Malzeme girişi” ile elle ekleyin.</p>
           </div>
           <Button size="lg" variant="outline" onClick={tara}>{tarandi === "okunuyor" ? <Loader2 className="animate-spin" /> : <Camera />}İrsaliye çek</Button>
-          {tarandi === "hazir" && (
+          {tarandi === "hazir" && stok.some((k) => k.id === "cimento") && (
             <div className="w-full rounded-lg border bg-card p-3 text-sm">
               <div className="font-semibold">Okunan: Çimento (50 kg torba) · 200 torba · İrsaliye no 004812</div>
               <div className="mt-2 flex gap-2">
@@ -107,6 +129,7 @@ export function StokEkrani() {
         <Card>
           <CardHeader><CardTitle>Depodaki malzeme</CardTitle></CardHeader>
           <CardContent>
+            {stok.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">Bu şantiyenin deposunda kayıtlı malzeme yok. “Malzeme girişi” ile ekleyin.</p>}
             <ul className="divide-y">
               {stok.map((s) => {
                 const az = s.miktar < s.min;
@@ -130,10 +153,18 @@ export function StokEkrani() {
           </CardContent>
         </Card>
         <Card>
-          <CardHeader><CardTitle>Son hareketler</CardTitle><CardDescription>Giriş, çıkış ve otomatik düşümler</CardDescription></CardHeader>
+          <CardHeader><CardTitle>Hareketler</CardTitle><CardDescription>Giriş, çıkış ve otomatik düşümler</CardDescription></CardHeader>
           <CardContent>
+            <div className="mb-2 flex flex-wrap items-end gap-2">
+              <TarihFiltresi deger={tarihF} onDegis={setTarihF} />
+              <NativeSelect aria-label="Hareket yönü" value={yonF} onChange={(e) => setYonF(e.target.value as typeof yonF)} className="w-40">
+                <option value="hepsi">Giriş ve çıkış</option><option value="giris">Yalnız giriş</option><option value="cikis">Yalnız çıkış</option>
+              </NativeSelect>
+              <span className="text-xs text-muted-foreground">{hareketler.length} / {santiyeHareketleri.length} hareket</span>
+            </div>
+            {hareketler.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{santiyeHareketleri.length ? "Süzgece uyan hareket yok." : "Bu depoda henüz hareket yok."}</p>}
             <ul className="divide-y text-sm">
-              {hareketler.slice(0, 10).map((r) => (
+              {hareketler.slice(0, 50).map((r) => (
                 <li key={r.id} className="flex items-start gap-3 py-3">
                   <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", r.yon === "giris" ? "bg-success/12 text-success" : "bg-accent text-primary")}>
                     {r.yon === "giris" ? <PackagePlus className="size-4" /> : <PackageMinus className="size-4" />}
@@ -159,7 +190,7 @@ export function StokEkrani() {
         onKaydet={({ id, yeni, miktar, aciklama }) => {
           let kalem = stok.find((s) => s.id === id);
           if (yeni) {
-            kalem = { id: "m" + Date.now(), ad: yeni.ad, birim: yeni.birim, miktar: 0, min: 0 };
+            kalem = { id: "m" + Date.now(), ad: yeni.ad, birim: yeni.birim, miktar: 0, min: 0, santiyeId };
             stokDeposu.ayarla((l) => [...l, { ...kalem!, miktar }]);
           } else if (kalem) {
             miktarDegistir(kalem.id, manuel === "cikis" ? -miktar : miktar);

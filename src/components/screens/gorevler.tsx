@@ -6,6 +6,7 @@
  */
 import * as React from "react";
 import { AlertTriangle, Building2, CalendarDays, Camera, CheckCircle2, Circle, Clock3, HardHat, MoreHorizontal, RefreshCw, ImagePlus, ListChecks, Loader2, MapPin, MessageCircle, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { TUM_TARIHLER, TarihFiltresi, tarihUygun, type TarihAraligi } from "@/components/tarih-filtresi";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { CsvButonu } from "@/components/csv-butonu";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,7 @@ import { useBugun, useDurum } from "@/lib/uygulama";
 import { damgaZamani, fotoSikistir } from "@/lib/foto-sikistir";
 import { konumAl, konumMetni } from "@/lib/hava-durumu";
 import {
-  DEMO_SEF_ID, GOREV_DURUM_ADLARI, SANTIYELER, SORUMLULAR, bugunISO, gunEkle, gunFarki, goreliGun, kullaniciBul, santiyeBul,
+  DEMO_SEF_ID, GOREV_DURUM_ADLARI, santiyeListesi, SORUMLULAR, bugunISO, gunEkle, gunFarki, goreliGun, kullaniciBul, santiyeBul,
   type Gorev, type GorevDurumu, type GorevTuru,
 } from "@/lib/ornek-veri";
 import { cn } from "@/lib/utils";
@@ -100,7 +101,9 @@ export function GorevlerEkrani() {
 
   const santiyeId = rol === "sef" ? sefSantiye : santiye === "hepsi" ? undefined : santiye;
   const kapsam = gorevler.filter((g) => !santiyeId || g.santiyeId === santiyeId);
-  const turKapsami = kapsam.filter((g) => tur === "hepsi" || g.tur === tur);
+  const [tarihF, setTarihF] = React.useState<TarihAraligi>(TUM_TARIHLER);
+  const [tarihAlani, setTarihAlani] = React.useState<"olusturma" | "sonTarih">("olusturma");
+  const turKapsami = kapsam.filter((g) => (tur === "hepsi" || g.tur === tur) && tarihUygun(g[tarihAlani], tarihF, bugun));
   const sekmeyeUyar = (g: Gorev, id: Sekme) =>
     SEKMELER.find((x) => x.id === id)!.durumlar.includes(g.durum) && (id !== "gecikmis" || gecikti(g, bugun));
   const liste = turKapsami
@@ -149,6 +152,13 @@ export function GorevlerEkrani() {
           <option value="eksik">Yalnızca eksik-kusur</option>
           <option value="gorev">Yalnızca görev</option>
         </NativeSelect>
+        <TarihFiltresi deger={tarihF} onDegis={setTarihF} etiket={tarihAlani === "olusturma" ? "Açılış tarihi" : "Son tarih"} />
+        {tarihF.secim !== "hepsi" && (
+          <NativeSelect value={tarihAlani} onChange={(e) => setTarihAlani(e.target.value as typeof tarihAlani)} aria-label="Hangi tarihe göre" className="h-10 w-auto text-sm">
+            <option value="olusturma">Açılış tarihine göre</option>
+            <option value="sonTarih">Son tarihe göre</option>
+          </NativeSelect>
+        )}
         {rol !== "sef" && (
           <NativeSelect value={santiye} onChange={(e) => setSantiye(e.target.value)} aria-label="Şantiye" className="h-11 w-auto">
             <option value="hepsi">Tüm şantiyeler</option>
@@ -238,7 +248,7 @@ export function GorevlerEkrani() {
       </div>
       <OrnekVeriNotu className="mt-6" />
 
-      {yeniAcik && <YeniKayitPenceresi key={pencereNo} acik={yeniAcik} onKapat={() => setYeniAcik(false)} varsayilanSantiye={santiyeId ?? sefSantiye ?? SANTIYELER[0].id} santiyeSabit={rol === "sef"} />}
+      {yeniAcik && <YeniKayitPenceresi key={pencereNo} acik={yeniAcik} onKapat={() => setYeniAcik(false)} varsayilanSantiye={santiyeId ?? sefSantiye ?? santiyeListesi()[0].id} santiyeSabit={rol === "sef"} />}
     </>
   );
 }
@@ -330,7 +340,7 @@ function YeniKayitPenceresi({ acik, onKapat, varsayilanSantiye, santiyeSabit }: 
             <div className="space-y-2">
               <Label htmlFor="g-santiye">Şantiye</Label>
               <NativeSelect id="g-santiye" value={santiyeId} onChange={(e) => setSantiyeId(e.target.value)}>
-                {SANTIYELER.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+                {santiyeListesi().map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
               </NativeSelect>
             </div>
           )}

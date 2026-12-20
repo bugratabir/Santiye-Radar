@@ -14,7 +14,7 @@ import { KATEGORI_ADI, dokumanDeposu, eskiRevizyon } from "@/lib/dokuman";
 import { fmtKurus } from "@/lib/hesap";
 import { EK_IS_DURUM_ADI, ekIsDeposu, hakedisDeposu, hakedisHesapla, donemAdi, sozlesmeBedeliKurus, sozlesmeDeposu } from "@/lib/hakedis";
 import { programlariBul, type Faaliyet } from "@/lib/is-programi";
-import { HAVA_ADLARI, KULLANICILAR, SIRKET, goreliGun, gunFarki, santiyeBul } from "@/lib/ornek-veri";
+import { HAVA_ADLARI, kullaniciListesi, sirketBilgisi, goreliGun, gunFarki, santiyeBul } from "@/lib/ornek-veri";
 import { DAIRE_ASAMALARI, DAIRE_PLANI, PORTAL_ROL_ADI, daireBilgisi, goruntulemeKaydet, katAsamasi, portalDeposu, type PortalBaglantisi } from "@/lib/portal";
 import { useBugun, useDurum } from "@/lib/uygulama";
 import { cn } from "@/lib/utils";
@@ -68,7 +68,7 @@ export function PortalGorunumu({ b, onizleme }: { b: PortalBaglantisi; onizleme?
   const { raporlar, programlar, santiyeler } = useDurum();
   const bugun = useBugun();
   const s = santiyeler.find((x) => x.id === b.santiyeId) ?? santiyeBul(b.santiyeId);
-  const patron = KULLANICILAR.find((k) => k.rol === "patron");
+  const patron = kullaniciListesi().find((k) => k.rol === "patron");
   const var_ = (x: PortalBaglantisi["bolumler"][number]) => b.bolumler.includes(x);
   if (!s) return null;
   // Fiziksel iş ilerlemesi. Harcamadan hesaplanan oran (bütçe kullanımı) maliyet bilgisi olduğu için portala çıkmaz.
@@ -80,9 +80,9 @@ export function PortalGorunumu({ b, onizleme }: { b: PortalBaglantisi; onizleme?
     <div className={cn("bg-background", !onizleme && "min-h-dvh")}>
       <header className="border-b bg-card">
         <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary font-display text-lg font-bold text-primary-foreground">{SIRKET.kisaAd.slice(0, 1)}</span>
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary font-display text-lg font-bold text-primary-foreground">{sirketBilgisi().kisaAd.slice(0, 1)}</span>
           <div className="min-w-0 flex-1 leading-tight">
-            <div className="truncate font-semibold">{SIRKET.kisaAd}</div>
+            <div className="truncate font-semibold">{sirketBilgisi().kisaAd}</div>
             <div className="truncate text-xs text-muted-foreground">Proje durumu · {b.kisi}</div>
           </div>
           <Badge variant="secondary">{PORTAL_ROL_ADI[b.rol]}</Badge>
@@ -165,14 +165,14 @@ export function PortalGorunumu({ b, onizleme }: { b: PortalBaglantisi; onizleme?
           <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="min-w-0 flex-1">
               <div className="font-semibold">Sorunuz mu var?</div>
-              <div className="text-sm text-muted-foreground">{patron?.ad} · {SIRKET.kisaAd}</div>
+              <div className="text-sm text-muted-foreground">{patron?.ad} · {sirketBilgisi().kisaAd}</div>
             </div>
             {patron && (
               <Button asChild><a href={`https://wa.me/${waNumara(patron.telefon)}?text=${encodeURIComponent(soru)}`} target="_blank" rel="noopener noreferrer"><MessageCircle />WhatsApp’tan yazın</a></Button>
             )}
           </CardContent>
         </Card>
-        <p className="pb-4 text-center text-xs text-muted-foreground">Bu sayfa {SIRKET.ad} tarafından salt okunur olarak paylaşıldı. ŞantiyeRadar</p>
+        <p className="pb-4 text-center text-xs text-muted-foreground">Bu sayfa {sirketBilgisi().ad} tarafından salt okunur olarak paylaşıldı. ŞantiyeRadar</p>
       </main>
     </div>
   );

@@ -3,6 +3,7 @@
  * sabitler veritabanı sorgularıyla değiştirilecek. Tüm kişi ve firma adları kurgudur.
  */
 import type { BirimFiyat, ParaBirimi, PlanSatiri } from "./hesap";
+import { depoOlustur } from "./depo";
 
 export type Rol = "patron" | "muhasebe" | "sef";
 
@@ -12,7 +13,7 @@ export const ROL_ADLARI: Record<Rol, string> = {
   sef: "Şantiye Şefi",
 };
 
-export const SIRKET = {
+const ORNEK_SIRKET = {
   id: "c_7f3a",
   ad: "Yıldız Yapı İnşaat Taahhüt Ltd. Şti.",
   kisaAd: "Yıldız Yapı",
@@ -48,6 +49,8 @@ export type Santiye = {
   ruhsatNo?: string;
   /** Şantiyenin yaklaşık konumu. Telefon konumu alınamazsa hava durumu buradan alınır. */
   koordinat?: { lat: number; lon: number };
+  /** Biten / bırakılan şantiye: listelerden ve tahminlerden düşer, kayıtları silinmez */
+  arsiv?: boolean;
 };
 
 export const SANTIYELER: Santiye[] = [
@@ -294,8 +297,27 @@ export const GOREVLER: Gorev[] = [
   { id: "g9", santiyeId: "s1", tur: "eksik", baslik: "Islak hacim su yalıtımı bindirme payı yetersiz", yer: "B Blok 2. kat, D5 banyo", sorumlu: "Akın Tesisat", sonTarih: "2026-12-05", durum: "kapandi", acil: false, olusturan: "Murat Kaya", olusturma: "2026-12-01", fotoOnce: 1, fotoSonra: 1 },
 ];
 
-export const santiyeBul = (id?: string) => SANTIYELER.find((s) => s.id === id);
-export const kullaniciBul = (id?: string) => KULLANICILAR.find((k) => k.id === id);
+/** Şantiyeler (eklenen ve düzenlenenlerle birlikte). Cihaza kaydedilir. */
+export const santiyeDeposu = depoOlustur<Santiye[]>(SANTIYELER, undefined, "sr-santiyeler");
+/** Güncel şantiye listesi: örnek şantiyeler + kullanıcının eklediği şantiyeler */
+export const santiyeListesi = () => aktifSantiyeler(santiyeDeposu.al());
+let sonTum: Santiye[] | undefined;
+let sonAktif: Santiye[] = [];
+/** Arşivlenmemiş şantiyeler (aynı liste için aynı dizi döner; React gereksiz yere yeniden çizmesin) */
+export function aktifSantiyeler(tum: Santiye[]) {
+  if (tum !== sonTum) { sonTum = tum; sonAktif = tum.filter((s) => !s.arsiv); }
+  return sonAktif;
+}
+export const santiyeBul = (id?: string) => santiyeDeposu.al().find((s) => s.id === id);
+/** Ekip (davet edilen ve düzenlenenlerle). Cihaza kaydedilir. */
+export const kullaniciDeposu = depoOlustur<Kullanici[]>(KULLANICILAR, undefined, "sr-kullanicilar");
+export const kullaniciListesi = () => kullaniciDeposu.al();
+export const kullaniciBul = (id?: string) => kullaniciDeposu.al().find((k) => k.id === id);
+
+export type Sirket = typeof ORNEK_SIRKET;
+/** Şirket bilgileri (Ayarlar > Şirket'ten değiştirilir) */
+export const sirketDeposu = depoOlustur<Sirket>(ORNEK_SIRKET, undefined, "sr-sirket");
+export const sirketBilgisi = () => sirketDeposu.al();
 
 /** Sunucuda ve ilk çizimde kullanılan tarih; tarayıcıda gerçek tarihle değişir. */
 export const DEMO_BUGUN = "2026-12-09";

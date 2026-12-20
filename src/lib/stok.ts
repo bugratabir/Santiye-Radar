@@ -5,8 +5,10 @@
  */
 
 import { depoOlustur } from "./depo";
+import { DEMO_BUGUN, bugunISO, gunEkle, gunFarki } from "./ornek-veri";
 
-export type StokKalemi = { id: string; ad: string; birim: string; miktar: number; min: number };
+/** `santiyeId` boşsa örnek depo (Kartal B Blok). Her şantiyenin deposu ayrı tutulur. */
+export type StokKalemi = { id: string; ad: string; birim: string; miktar: number; min: number; santiyeId?: string };
 
 export const STOK_BASLANGIC: StokKalemi[] = [
   { id: "demir12", ad: "Ø12 nervürlü demir", birim: "ton", miktar: 8.4, min: 10 },
@@ -82,26 +84,37 @@ export type StokHareketi = {
   miktar: string;
   aciklama: string;
   kaynak: "irsaliye" | "manuel" | "otomatik" | "satinalma";
+  /** YYYY-MM-DD (süzgeç için; eski kayıtlarda yok) */
+  gun?: string;
+  santiyeId?: string;
 };
 export const STOK_KAYNAK_ADI: Record<StokHareketi["kaynak"], string> = { irsaliye: "İrsaliye", manuel: "Elle", otomatik: "Otomatik", satinalma: "Satın alma" };
 
 const ORNEK_HAREKETLER: StokHareketi[] = [
-  { id: "h1", tarih: "7 Ara", yon: "giris", kalem: "C30 beton", miktar: "18 m³", aciklama: "Marmara Hazır Beton", kaynak: "irsaliye" },
-  { id: "h2", tarih: "6 Ara", yon: "giris", kalem: "C30 beton", miktar: "120 m³", aciklama: "Marmara Hazır Beton", kaynak: "irsaliye" },
-  { id: "h3", tarih: "6 Ara", yon: "cikis", kalem: "Bağ teli", miktar: "15 kg", aciklama: "5. kat döşeme demiri", kaynak: "manuel" },
-  { id: "h4", tarih: "5 Ara", yon: "giris", kalem: "Ø16 demir", miktar: "12,5 ton", aciklama: "Kardemir Bayi", kaynak: "irsaliye" },
+  { id: "h1", gun: "2026-12-07", tarih: "7 Ara", yon: "giris", kalem: "C30 beton", miktar: "18 m³", aciklama: "Marmara Hazır Beton", kaynak: "irsaliye" },
+  { id: "h2", gun: "2026-12-06", tarih: "6 Ara", yon: "giris", kalem: "C30 beton", miktar: "120 m³", aciklama: "Marmara Hazır Beton", kaynak: "irsaliye" },
+  { id: "h3", gun: "2026-12-06", tarih: "6 Ara", yon: "cikis", kalem: "Bağ teli", miktar: "15 kg", aciklama: "5. kat döşeme demiri", kaynak: "manuel" },
+  { id: "h4", gun: "2026-12-05", tarih: "5 Ara", yon: "giris", kalem: "Ø16 demir", miktar: "12,5 ton", aciklama: "Kardemir Bayi", kaynak: "irsaliye" },
 ];
 
 /** Örnek depo: Kartal Konut Projesi B Blok (s1) */
 export const STOK_SANTIYE_ID = "s1";
-export const stokDeposu = depoOlustur<StokKalemi[]>(STOK_BASLANGIC);
-export const hareketDeposu = depoOlustur<StokHareketi[]>(ORNEK_HAREKETLER);
+export const stokDeposu = depoOlustur<StokKalemi[]>(STOK_BASLANGIC, undefined, "sr-stok");
+const kisaGun = (iso: string) => { const [y, m, g] = iso.split("-").map(Number); return new Date(y, m - 1, g).toLocaleDateString("tr-TR", { day: "numeric", month: "short" }); };
+export const hareketDeposu = depoOlustur<StokHareketi[]>(ORNEK_HAREKETLER, (l) => {
+  const k = gunFarki(DEMO_BUGUN, bugunISO());
+  return k ? l.map((h) => (h.gun ? { ...h, gun: gunEkle(h.gun, k), tarih: kisaGun(gunEkle(h.gun, k)) } : h)) : l;
+}, "sr-hareket");
+export const kalemSantiyesi = (k: Pick<StokKalemi, "santiyeId">) => k.santiyeId ?? STOK_SANTIYE_ID;
+export const hareketSantiyesi = (h: Pick<StokHareketi, "santiyeId">) => h.santiyeId ?? STOK_SANTIYE_ID;
+/** Şantiyenin deposunda bu kalem var mı (satın almada teslim stoğa girsin diye) */
+export const depodaVar = (stokId: string | undefined, santiyeId: string) => !!stokId && stokDeposu.al().some((k) => k.id === stokId && kalemSantiyesi(k) === santiyeId);
 
 const bugunKisa = () => new Date().toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
 
-export function stokHareketEkle(h: Omit<StokHareketi, "id" | "tarih">) {
-  hareketDeposu.ayarla((l) => [{ ...h, id: "h" + Date.now() + Math.random().toString(36).slice(2, 6), tarih: bugunKisa() }, ...l]);
+export function stokHareketEkle(h: Omit<StokHareketi, "id" | "tarih" | "gun">) {
+  hareketDeposu.ayarla((l) => [{ ...h, id: "h" + Date.now() + Math.random().toString(36).slice(2, 6), tarih: bugunKisa(), gun: bugunISO() }, ...l]);
 }
-export function stokMiktarDegistir(id: string, fark: number) {
-  stokDeposu.ayarla((l) => l.map((s) => (s.id === id ? { ...s, miktar: Math.max(0, Number((s.miktar + fark).toFixed(2))) } : s)));
+export function stokMiktarDegistir(id: string, fark: number, santiyeId: string = STOK_SANTIYE_ID) {
+  stokDeposu.ayarla((l) => l.map((s) => (s.id === id && kalemSantiyesi(s) === santiyeId ? { ...s, miktar: Math.max(0, Number((s.miktar + fark).toFixed(2))) } : s)));
 }

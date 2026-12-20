@@ -9,12 +9,13 @@ import { Progress } from "@/components/ui/progress";
 import { AppLink, useBugun, useDurum } from "@/lib/uygulama";
 import { santiyeIlerlemesi } from "@/lib/is-programi";
 import { nakitTahmini } from "@/lib/tahmin";
+import { planDeposu } from "@/lib/plan";
 import { fmtMilyon, fmtTL } from "@/lib/hesap";
 import { AI_UYARILARI, AYLIK_HARCAMA, GELECEK_AY, TAHMIN_AYLARI, goreliGun, kullaniciBul, santiyeBul } from "@/lib/ornek-veri";
 import { DurumRozeti, HAVA_IKON, OrnekVeriNotu, santiyeRengi, SeviyeIkonu } from "./ortak";
 import { SantiyeMSeridi, useEksikGun } from "./santiye-m";
 import { useGorevOzeti } from "./gorevler";
-import { useIsgOzeti } from "./isg";
+import { useSorunOzeti } from "./kalite";
 import { useMakineOzeti } from "./makineler";
 import { useKesinOdemeler } from "@/lib/odemeler";
 import { NakitOzetKarti } from "./nakit";
@@ -30,7 +31,8 @@ const kasimToplam = (() => {
 export function PanelEkrani() {
   const { fiyatlar, raporlar, santiyeler, programlar } = useDurum();
   const bugun = useBugun();
-  const t = React.useMemo(() => nakitTahmini(fiyatlar, santiyeler), [fiyatlar, santiyeler]);
+  const planlar = useDepo(planDeposu);
+  const t = React.useMemo(() => nakitTahmini(fiyatlar, santiyeler, planlar), [fiyatlar, santiyeler, planlar]);
   const ocak = t.toplam[0];
   const fark = ((ocak - kasimToplam) / kasimToplam) * 100;
   const projeDurumlari = santiyeler.map((s) => ({ s, d: santiyeIlerlemesi(s, programlar, bugun) }));
@@ -316,7 +318,7 @@ export function PanelEkrani() {
 function SahaUyumu({ santiyeId }: { santiyeId: string }) {
   const eksikGun = useEksikGun(santiyeId);
   const g = useGorevOzeti(santiyeId);
-  const isg = useIsgOzeti(santiyeId);
+  const sorun = useSorunOzeti(santiyeId);
   const makine = useMakineOzeti(santiyeId);
   const makineRisk = makine.uyarilar.filter((u) => u.seviye === "risk");
   const makineEtiketleri = [...new Set((makineRisk.length ? makineRisk : makine.uyarilar).map((u) => u.kisa))].slice(0, 2);
@@ -341,11 +343,10 @@ function SahaUyumu({ santiyeId }: { santiyeId: string }) {
         <span className="inline-flex items-center gap-1.5 text-muted-foreground"><ListChecks className="size-4" />Görevler ve eksikler</span>
         <span className="font-semibold">{g.acikEksik} açık eksik{g.gecikmis > 0 && <span className="text-destructive"> · {g.gecikmis} gecikmiş iş</span>}</span>
       </AppLink>
-      <AppLink to="isg" className="flex items-center justify-between gap-2 text-sm">
-        <span className="inline-flex items-center gap-1.5 text-muted-foreground"><ShieldCheck className="size-4" />İSG kontrolü bugün</span>
+      <AppLink to="kalite" className="flex items-center justify-between gap-2 text-sm">
+        <span className="inline-flex items-center gap-1.5 text-muted-foreground"><ShieldCheck className="size-4" />Kalite ve güvenlik</span>
         <span className="font-semibold">
-          {isg.bugunYapildi ? <span className="text-success">Yapıldı</span> : <span className="text-warning">Yapılmadı</span>}
-          {isg.sgkBekleyen > 0 && <span className="text-destructive"> · {isg.sgkBekleyen} kaza SGK’ya bildirilmedi</span>}
+          {sorun.acik ? <span className={sorun.acil ? "text-destructive" : "text-warning"}>{sorun.acik} açık sorun{sorun.acil > 0 && ` · ${sorun.acil} acil/yüksek`}</span> : <span className="text-success">Açık sorun yok</span>}
         </span>
       </AppLink>
       <AppLink to="dokumanlar" className="flex items-center justify-between gap-2 text-sm">

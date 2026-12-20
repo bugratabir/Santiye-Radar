@@ -12,6 +12,9 @@
  *   belirlenmiş alıcılarda (kamu idareleri vb.) tutar şartı olmadan uygulanır. Kamu işini kısmen devreden yüklenici
  *   de taşeronuna tevkifat uygular.
  * - Yıllara yaygın inşaat ve onarım işlerinde hakediş ödemelerinden %5 stopaj (GVK 94/3).
+ * - Damga vergisi binde 9,48: kamu hakedişlerinde her hakedişten kesilir; özel sektörde genelde sözleşmede bir kez ödenir.
+ * - Fiyat farkı: bu dönem imalat × katsayı × (güncel endeks / temel endeks − 1). Endeks genelde TÜİK Yİ-ÜFE'dir.
+ *   KDV, stopaj, teminat ve damga, imalat + fiyat farkı toplamı (matrah) üzerinden hesaplanır.
  */
 import { depoOlustur } from "./depo";
 import { KDV_ORANI } from "./hesap";
@@ -21,6 +24,8 @@ export const TEVKIFAT_PAYDA = 10;
 export const TEVKIFAT_ESIGI_TL = 5_000_000;
 export const STOPAJ_ORANI = 5;
 export const VARSAYILAN_KDV = KDV_ORANI;
+/** Damga vergisi binde 9,48 (kamu hakedişlerinde her hakedişten kesilir) */
+export const DAMGA_ON_BINDE = 94.8;
 
 export type Taraf = "taseron" | "isveren";
 
@@ -49,6 +54,12 @@ export type Sozlesme = {
   /** Elle karar: undefined = kurala göre otomatik */
   tevkifatZorla?: boolean;
   baslangic: string;
+  /** Fiyat farkı verilecekse: sözleşme ayının endeksi (Yİ-ÜFE vb.) ve etkilenen pay (0–1, kamuda genelde 0,90) */
+  fiyatFarki?: { temelEndeks: number; katsayi: number };
+  /** Her hakedişten damga vergisi (binde 9,48) kesilsin mi */
+  damgaVergisi?: boolean;
+  /** Teminat iade edildiyse tarihi */
+  teminatIadeTarihi?: string;
   /** Uygulamaya geçmeden önce kesilmiş hakedişlerin toplamı (yarım kalmış işle başlayanlar için) */
   devir?: { hakedisSayisi: number; miktarlar: Record<string, number>; avansMahsupTL: number; teminatTL: number };
 };
@@ -77,8 +88,13 @@ export type Hakedis = {
   /** Bu dönem yapılan ek iş miktarı (ek iş id → miktar) */
   ekIsMiktarlari: Record<string, number>;
   digerKesintiler: { ad: string; tutarTL: number }[];
+  /** Fiyat farkı için bu dönemin endeksi */
+  guncelEndeks?: number;
   durum: HakedisDurumu;
 };
+
+/** Hakedişte sık kullanılan diğer kesintiler (hızlı ekleme) */
+export const HAZIR_KESINTILER = ["SGK ilişiksizlik kesintisi", "Gecikme cezası", "Verilen malzeme bedeli", "İSG cezası", "Elektrik ve su gideri"];
 
 export const HAKEDIS_DURUM_ADI: Record<Taraf, Record<HakedisDurumu, string>> = {
   taseron: { taslak: "Taslak", onay: "Ödeme onayı bekliyor", odendi: "Ödendi" },
@@ -135,12 +151,21 @@ export type IcmalSatiri = {
 export type HakedisSonucu = {
   satirlar: IcmalSatiri[];
   brut: number;
+  /** Fiyat farkı (eksi olabilir) */
+  fiyatFarki: number;
+  /** Fiyat farkı katsayısı Pn − 1 (gösterim için) */
+  endeksArtisi: number;
+  /** imalat + fiyat farkı: KDV ve kesintilerin matrahı */
+  matrah: number;
   kdv: number;
   tevkifat: number;
   stopaj: number;
   teminat: number;
   avansMahsup: number;
   diger: number;
+  damga: number;
+  /** Önceki hakedişlerde (devir dahil) yapılan imalat tutarı */
+  oncekiTutar: number;
   /** Ödenecek (taşeron) ya da tahsil edilecek (işveren) tutar */
   net: number;
   kesintiler: number;
@@ -175,24 +200,35 @@ export function hakedisHesapla(s: Sozlesme, h: Hakedis, tumHakedisler: Hakedis[]
     }),
   ];
   const brut = satirlar.reduce((a, x) => a + x.buDonemKurus, 0);
-  const kdv = yuzde(brut, s.kdvOrani);
+  const ff = s.fiyatFarki;
+  const endeksArtisi = ff && ff.temelEndeks > 0 && h.guncelEndeks ? h.guncelEndeks / ff.temelEndeks - 1 : 0;
+  const fiyatFarki = ff ? Math.round(brut * ff.katsayi * endeksArtisi) : 0;
+  const matrah = brut + fiyatFarki;
+  const kdv = yuzde(matrah, s.kdvOrani);
   const tevkifat = tevkifatUygulanir(s, ekIsler) ? Math.round((kdv * TEVKIFAT_PAY) / TEVKIFAT_PAYDA) : 0;
-  const stopaj = s.stopaj ? yuzde(brut, STOPAJ_ORANI) : 0;
-  const teminat = yuzde(brut, s.teminatOrani);
+  const stopaj = s.stopaj ? yuzde(matrah, STOPAJ_ORANI) : 0;
+  const teminat = yuzde(matrah, s.teminatOrani);
+  const damga = s.damgaVergisi ? Math.round((matrah * DAMGA_ON_BINDE) / 10000) : 0;
   // Avans mahsubu zincirlidir: her hakediş, öncekilerden kalan avansı aşmayacak kadar mahsup eder
   const oncekiMahsup = k(s.devir?.avansMahsupTL ?? 0) + once.reduce((a, p) => a + hakedisHesapla(s, p, tumHakedisler, ekIsler).avansMahsup, 0);
   const kalanOnce = Math.max(0, k(s.avansTL) - oncekiMahsup);
   const avansMahsup = Math.min(yuzde(brut, s.avansMahsupOrani), kalanOnce);
   const diger = h.digerKesintiler.reduce((a, x) => a + k(x.tutarTL), 0);
-  const kesintiler = tevkifat + stopaj + teminat + avansMahsup + diger;
+  const kesintiler = tevkifat + stopaj + teminat + damga + avansMahsup + diger;
   const bedel = sozlesmeBedeliKurus(s, ekIsler).toplam;
   const kumulatif = satirlar.reduce((a, x) => a + kalemKurus(x.onceki + x.buDonem, x.birimFiyat), 0);
+  const oncekiTutar = satirlar.reduce((a, x) => a + kalemKurus(x.onceki, x.birimFiyat), 0);
   return {
-    satirlar, brut, kdv, tevkifat, stopaj, teminat, avansMahsup, diger, kesintiler,
-    net: brut + kdv - kesintiler,
+    satirlar, brut, fiyatFarki, endeksArtisi, matrah, kdv, tevkifat, stopaj, teminat, damga, avansMahsup, diger, kesintiler, oncekiTutar,
+    net: matrah + kdv - kesintiler,
     kumulatif, bedel, gerceklesme: bedel ? (kumulatif / bedel) * 100 : 0,
     kalanAvans: kalanOnce - avansMahsup,
   };
+}
+
+/** Henüz iade edilmemiş teminat (iade edildiyse 0) */
+export function bekleyenTeminatKurus(s: Sozlesme, tum: Hakedis[], ekIsler: EkIs[]) {
+  return s.teminatIadeTarihi ? 0 : toplamTeminatKurus(s, tum, ekIsler);
 }
 
 /** Sözleşme boyunca tutulan toplam teminat (devir dahil) */
@@ -250,6 +286,7 @@ export const ORNEK_SOZLESMELER: Sozlesme[] = [
     ...ORTAK, id: "i2", santiyeId: "s4", taraf: "isveren", firma: "Kamu idaresi (okul ek binası ihalesi)", isTanimi: "Nilüfer Okul Ek Binası yapım işi",
     tur: "goturu", kalemler: [{ id: "i2k1", ad: "Okul ek binası yapımı", birim: "%", miktar: 100, birimFiyat: 382_000 }],
     teminatOrani: 0, belirlenmisAlici: true, baslangic: "2025-06-09",
+    damgaVergisi: true, fiyatFarki: { temelEndeks: 4012.38, katsayi: 0.9 },
     devir: { hakedisSayisi: 11, miktarlar: { i2k1: 85 }, avansMahsupTL: 0, teminatTL: 0 },
   },
 ];
@@ -279,13 +316,13 @@ export const ORNEK_HAKEDISLER: Hakedis[] = [
   hk("h12", "t5", 2, "2026-12", { t5k1: 25 }, "taslak"),
   hk("h13", "i1", 9, "2026-11", { i1k1: 3 }, "odendi"),
   hk("h14", "i1", 10, "2026-12", { i1k1: 3 }, "onay"),
-  hk("h15", "i2", 12, "2026-11", { i2k1: 3 }, "odendi"),
-  hk("h16", "i2", 13, "2026-12", { i2k1: 3 }, "taslak"),
+  hk("h15", "i2", 12, "2026-11", { i2k1: 3 }, "odendi", { guncelEndeks: 4905.12 }),
+  hk("h16", "i2", 13, "2026-12", { i2k1: 3 }, "taslak", { guncelEndeks: 4958.7 }),
 ];
 
-export const sozlesmeDeposu = depoOlustur<Sozlesme[]>(ORNEK_SOZLESMELER);
-export const hakedisDeposu = depoOlustur<Hakedis[]>(ORNEK_HAKEDISLER);
-export const ekIsDeposu = depoOlustur<EkIs[]>(ORNEK_EK_ISLER);
+export const sozlesmeDeposu = depoOlustur<Sozlesme[]>(ORNEK_SOZLESMELER, undefined, "sr-sozlesme");
+export const hakedisDeposu = depoOlustur<Hakedis[]>(ORNEK_HAKEDISLER, undefined, "sr-hakedis");
+export const ekIsDeposu = depoOlustur<EkIs[]>(ORNEK_EK_ISLER, undefined, "sr-ekIs");
 
 /** Kasa ve panel için: kapanmamış hakedişlerin net tutarları */
 export function acikHakedisler(sozlesmeler: Sozlesme[], hakedisler: Hakedis[], ekIsler: EkIs[]) {

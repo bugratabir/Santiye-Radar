@@ -1,11 +1,13 @@
 "use client";
 import * as React from "react";
 import {
-  Bell, ChevronDown, Menu as MenuIkon, LogOut, ShieldAlert,
+  Bell, ChevronDown, LayoutDashboard, Menu as MenuIkon, LogOut, ShieldAlert,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AppLink, EKRAN_YETKI, useDurum, useNav, type Ekran } from "@/lib/uygulama";
-import { BILDIRIMLER, DEMO_SEF_ID, ROL_ADLARI, SIRKET, kullaniciBul, santiyeBul, type Rol } from "@/lib/ornek-veri";
+import { useDepo } from "@/lib/depo";
+import { useOkunmamisSayisi } from "@/lib/bildirim";
+import { DEMO_SEF_ID, ROL_ADLARI, sirketDeposu, kullaniciBul, santiyeBul, type Rol } from "@/lib/ornek-veri";
 import { Button } from "@/components/ui/button";
 import { MENU, TUM_OGELER, type MenuKategorisi, type MenuOgesi } from "./menu";
 import { CevrimdisiSeridi, CevrimdisiYonetici } from "@/components/cevrimdisi";
@@ -101,8 +103,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { rol } = useDurum();
   const { ekran } = useNav();
   const alt: Oge[] = [...ALT_MENU[rol].map((e) => MODULLER.find((m) => m.ekran === e)!), { ekran: "menu", ad: "Menü", ikon: MenuIkon }];
-  const okunmamis = BILDIRIMLER.filter((b) => !b.okundu && b.rol.includes(rol)).length;
+  const okunmamis = useOkunmamisSayisi(rol);
   const yetkili = EKRAN_YETKI[ekran]?.includes(rol) ?? true;
+  const sirket = useDepo(sirketDeposu);
 
   return (
     <TemaCtx.Provider value={{ tema, sec: temaSec }}>
@@ -114,7 +117,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex items-center gap-2.5 px-6 pt-7 pb-4">
           <div className="leading-tight">
             <div className="font-display text-xl font-bold">ŞantiyeRadar</div>
-            <div className="text-xs text-muted-foreground">{SIRKET.kisaAd}</div>
+            <div className="text-xs text-muted-foreground">{sirket.kisaAd}</div>
           </div>
         </div>
         <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-3 pt-3">
@@ -298,15 +301,22 @@ export function Logo({ className }: { className?: string }) {
   );
 }
 
-/** Ekran başlığı */
+/** Ekran başlığı: modülün ikonu filigran olarak arkada duran, vurgu renginden türeyen koyu bant */
 export function EkranBasligi({ baslik, aciklama, sag }: { baslik: string; aciklama?: React.ReactNode; sag?: React.ReactNode }) {
+  const { ekran } = useNav();
+  const kategori = MENU.find((k) => k.ogeler.some((o) => o.ekran === ekran));
+  const Ikon = TUM_OGELER.find((o) => o.ekran === ekran)?.ikon ?? kategori?.ikon ?? LayoutDashboard;
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-[28px] leading-tight font-bold text-balance sm:text-[32px]">{baslik}</h1>
-        {aciklama && <p className="mt-1 text-[15px] text-muted-foreground">{aciklama}</p>}
+    <div className="ekran-bandi relative mb-5 overflow-hidden rounded-2xl px-5 py-5 text-white sm:px-7 sm:py-6">
+      <Ikon aria-hidden className="pointer-events-none absolute top-1/2 right-[-24px] size-36 -translate-y-1/2 -rotate-12 opacity-[.12] [stroke-width:1.4] sm:right-[-12px] sm:size-48" />
+      <div className="relative flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0">
+          {kategori && kategori.id !== "ayar" && <p className="mb-1 text-[13px] text-white/75">{kategori.ad}</p>}
+          <h1 className="text-[26px] leading-tight font-bold text-balance sm:text-[30px]">{baslik}</h1>
+          {aciklama && <p className="mt-1 max-w-[70ch] text-[15px] text-white/85">{aciklama}</p>}
+        </div>
+        {sag && <div className="ekran-bandi-sag">{sag}</div>}
       </div>
-      {sag}
     </div>
   );
 }

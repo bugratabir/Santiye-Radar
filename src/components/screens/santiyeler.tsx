@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { Building2, CalendarDays, CalendarRange, Check, ClipboardList, Info, MapPin, PlayCircle, Plus, Sparkles, Users, X } from "lucide-react";
+import { Archive, Building2, CalendarDays, Pencil, CalendarRange, Check, ClipboardList, Info, MapPin, PlayCircle, Plus, Sparkles, Users, X } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -11,14 +11,19 @@ import { NativeSelect } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import { AppLink, useBugun, useDurum, useNav } from "@/lib/uygulama";
 import { PARA_BIRIMLERI, fmtMilyon, fmtPara, fmtTL, planHesapla, type ParaBirimi } from "@/lib/hesap";
-import { DEMO_SEF_ID, KULLANICILAR, PLANLAR, kullaniciBul, tarihMetni, type Santiye } from "@/lib/ornek-veri";
+import { DEMO_SEF_ID, GELECEK_AY, kullaniciListesi, PLAN_AYI, kullaniciBul, santiyeDeposu, tarihMetni, type Santiye } from "@/lib/ornek-veri";
+import { useDepo } from "@/lib/depo";
+import { planAl, planDeposu } from "@/lib/plan";
 import { ayAnahtari, ayKisaAdi, programlariBul, santiyeIlerlemesi } from "@/lib/is-programi";
 import { cn } from "@/lib/utils";
 import { DurumRozeti } from "./ortak";
 import { AyPlaniPenceresi } from "./ay-plani";
 
 export function SantiyelerEkrani() {
-  const { rol, fiyatlar, santiyeler, programlar } = useDurum();
+  const { rol, fiyatlar, santiyeler, programlar, santiyeGuncelle } = useDurum();
+  const planlar = useDepo(planDeposu);
+  const arsiv = useDepo(santiyeDeposu).filter((s) => s.arsiv);
+  const [duzenlenen, setDuzenlenen] = React.useState<Santiye | null>(null);
   const bugun = useBugun();
   const sefSantiye = kullaniciBul(DEMO_SEF_ID)?.santiyeId;
   const liste = rol === "sef" ? santiyeler.filter((s) => s.id === sefSantiye) : santiyeler;
@@ -41,7 +46,7 @@ export function SantiyelerEkrani() {
       />
       <div className="grid gap-4 lg:grid-cols-2">
         {liste.map((s) => {
-          const ocak = planHesapla(PLANLAR[s.id] ?? [], fiyatlar).genelToplamKurus / 100;
+          const ocak = planHesapla(planAl(s.id, PLAN_AYI, planlar), fiyatlar).genelToplamKurus / 100;
           const d = santiyeIlerlemesi(s, programlar, bugun);
           const progListesi = programlariBul(programlar, s.id);
           const planAyi = progListesi.find((p) => p.ay === ayAnahtari(bugun))?.ay ?? progListesi.find((p) => p.ay > ayAnahtari(bugun))?.ay ?? ayAnahtari(bugun);
@@ -67,7 +72,7 @@ export function SantiyelerEkrani() {
                 <dl className="grid grid-cols-2 gap-3 text-sm">
                   {finansGorur && <Bilgi etiket={s.bedelTuru === "sozlesme" ? "Sözleşme bedeli" : "Keşif tutarı"} deger={fmtMilyon(s.sozlesmeBedeli, s.paraBirimi)} />}
                   {finansGorur && <Bilgi etiket={`Harcanan (${kaynakMetni})`} deger={fmtMilyon(d.harcanan)} />}
-                  {finansGorur && <Bilgi etiket="Ocak tahmini" deger={ocak ? fmtMilyon(ocak) : "—"} vurgu />}
+                  {finansGorur && <Bilgi etiket={`${GELECEK_AY.split(" ")[0]} tahmini`} deger={ocak ? fmtMilyon(ocak) : "—"} vurgu />}
                   <Bilgi etiket="Şantiye şefi" deger={kullaniciBul(s.sefId)?.ad ?? "—"} />
                   <Bilgi etiket="Bugün sahada" deger={`${s.bugunIsci} işçi`} ikon={<Users className="size-4" />} />
                   <Bilgi etiket="Teslim" deger={tarihMetni(s.bitis).split(" ").slice(0, 2).join(" ") + " " + s.bitis.slice(0, 4)} ikon={<CalendarDays className="size-4" />} />
@@ -76,13 +81,38 @@ export function SantiyelerEkrani() {
                   <Button asChild size="lg"><AppLink to="raporlar"><ClipboardList />Raporlar</AppLink></Button>
                   <Button size="lg" variant="koyu" onClick={() => setPlanSantiye(s.id)}><CalendarRange />{ayKisaAdi(planAyi)} planı</Button>
                 </div>
+                {rol === "patron" && (
+                  <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+                    <Button size="sm" variant="outline" onClick={() => { setPencereNo((n) => n + 1); setDuzenlenen(s); }}><Pencil />Düzenle</Button>
+                    <NativeSelect aria-label="Şantiye durumu" className="h-9 w-auto text-sm" value={s.durum} onChange={(e) => santiyeGuncelle(s.id, { durum: e.target.value as Santiye["durum"] })}>
+                      <option value="yolunda">Durum: Yolunda</option>
+                      <option value="dikkat">Durum: Dikkat</option>
+                      <option value="risk">Durum: Risk</option>
+                    </NativeSelect>
+                    <Button size="sm" variant="ghost" className="ml-auto" onClick={() => { if (window.confirm(`${s.ad} arşive alınsın mı? Listelerden ve tahminden düşer, kayıtları silinmez.`)) santiyeGuncelle(s.id, { arsiv: true }); }}><Archive />Bitti, arşivle</Button>
+                  </div>
+                )}
               </CardContent>
             </Card>
           );
         })}
       </div>
       {planSantiye && <AyPlaniPenceresi santiyeId={planSantiye} acik={!!planSantiye} onKapat={() => setPlanSantiye(null)} />}
+      {rol === "patron" && arsiv.length > 0 && (
+        <details className="mt-6 rounded-xl border border-border bg-card p-4">
+          <summary className="cursor-pointer font-semibold">Arşivdeki şantiyeler ({arsiv.length})</summary>
+          <ul className="mt-3 divide-y divide-border">
+            {arsiv.map((s) => (
+              <li key={s.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                <span>{s.ad} <span className="text-muted-foreground">· {s.konum}</span></span>
+                <Button size="sm" variant="outline" onClick={() => santiyeGuncelle(s.id, { arsiv: false })}>Geri al</Button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <SantiyeEklePenceresi key={pencereNo} acik={ekleAcik} onKapat={() => setEkleAcik(false)} />
+      {duzenlenen && <SantiyeEklePenceresi key={"d" + pencereNo} acik duzenle={duzenlenen} onKapat={() => setDuzenlenen(null)} />}
     </>
   );
 }
@@ -123,23 +153,24 @@ function Secim<T extends string>({ deger, setDeger, secenekler, etiket }: { dege
   );
 }
 
-function SantiyeEklePenceresi({ acik, onKapat }: { acik: boolean; onKapat: () => void }) {
-  const { santiyeEkle } = useDurum();
+function SantiyeEklePenceresi({ acik, onKapat, duzenle }: { acik: boolean; onKapat: () => void; duzenle?: Santiye }) {
+  const { santiyeEkle, santiyeGuncelle } = useDurum();
   const { git } = useNav();
-  const sefler = KULLANICILAR.filter((k) => k.rol === "sef");
-  const [ad, setAd] = React.useState("");
-  const [konum, setKonum] = React.useState("");
-  const [tip, setTip] = React.useState("");
-  const [sefId, setSefId] = React.useState(sefler[0]?.id ?? "");
-  const [baslangic, setBaslangic] = React.useState("");
-  const [bitis, setBitis] = React.useState("");
-  const [bedelTuru, setBedelTuru] = React.useState<Santiye["bedelTuru"]>("sozlesme");
-  const [paraBirimi, setParaBirimi] = React.useState<ParaBirimi>("TRY");
-  const [kur, setKur] = React.useState("");
-  const [bedel, setBedel] = React.useState("");
-  const [harcamaKaynagi, setHarcamaKaynagi] = React.useState<Santiye["harcamaKaynagi"]>("elle");
-  const [harcanan, setHarcanan] = React.useState("");
-  const [ruhsatNo, setRuhsatNo] = React.useState("");
+  const sefler = kullaniciListesi().filter((k) => k.rol === "sef");
+  const d = duzenle;
+  const [ad, setAd] = React.useState(d?.ad ?? "");
+  const [konum, setKonum] = React.useState(d && d.konum !== "—" ? d.konum : "");
+  const [tip, setTip] = React.useState(d && d.tip !== "—" ? d.tip : "");
+  const [sefId, setSefId] = React.useState(d?.sefId ?? sefler[0]?.id ?? "");
+  const [baslangic, setBaslangic] = React.useState(d?.baslangic ?? "");
+  const [bitis, setBitis] = React.useState(d?.bitis ?? "");
+  const [bedelTuru, setBedelTuru] = React.useState<Santiye["bedelTuru"]>(d?.bedelTuru ?? "sozlesme");
+  const [paraBirimi, setParaBirimi] = React.useState<ParaBirimi>(d?.paraBirimi ?? "TRY");
+  const [kur, setKur] = React.useState(d?.kur ? String(d.kur).replace(".", ",") : "");
+  const [bedel, setBedel] = React.useState(d ? binlik(String(Math.round(d.sozlesmeBedeli))) : "");
+  const [harcamaKaynagi, setHarcamaKaynagi] = React.useState<Santiye["harcamaKaynagi"]>(d?.harcamaKaynagi ?? "elle");
+  const [harcanan, setHarcanan] = React.useState(d?.harcanan ? binlik(String(Math.round(d.harcanan))) : "");
+  const [ruhsatNo, setRuhsatNo] = React.useState(d?.ruhsatNo ?? "");
 
   const para = PARA_BIRIMLERI[paraBirimi];
   const yabanci = paraBirimi !== "TRY";
@@ -159,6 +190,14 @@ function SantiyeEklePenceresi({ acik, onKapat }: { acik: boolean; onKapat: () =>
   const tamam = eksikler.length === 0 && !tarihHatasi;
 
   const kaydet = () => {
+    if (d) {
+      santiyeGuncelle(d.id, {
+        ad: ad.trim(), konum: konum.trim() || "—", tip: tip.trim() || "—", bedelTuru, sozlesmeBedeli: bedelSayi, harcamaKaynagi, paraBirimi,
+        kur: yabanci ? kurSayi : undefined, harcanan: harcananSayi, sefId, baslangic, bitis, ruhsatNo: ruhsatNo.trim() || undefined,
+      });
+      onKapat();
+      return;
+    }
     santiyeEkle({
       id: yeniSantiyeId(),
       ad: ad.trim(),
@@ -188,7 +227,7 @@ function SantiyeEklePenceresi({ acik, onKapat }: { acik: boolean; onKapat: () =>
         <div className="flex items-center gap-3 border-b border-yuzey-border bg-card px-5 py-4 pr-14">
           <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-primary"><Building2 className="size-5" /></span>
           <div className="min-w-0">
-            <DialogTitle className="pr-0 text-lg leading-tight">Yeni şantiye</DialogTitle>
+            <DialogTitle className="pr-0 text-lg leading-tight">{d ? "Şantiyeyi düzenle" : "Yeni şantiye"}</DialogTitle>
             <DialogDescription>İlerleme, harcananın bedele oranıyla hesaplanır.</DialogDescription>
           </div>
         </div>
@@ -270,7 +309,7 @@ function SantiyeEklePenceresi({ acik, onKapat }: { acik: boolean; onKapat: () =>
 
         <div className="sticky bottom-0 space-y-3 border-t border-yuzey-border bg-card px-5 py-4">
           <div className="flex items-baseline justify-between gap-3 rounded-xl bg-accent px-4 py-3 text-sm text-accent-foreground">
-            <span>Başlangıç ilerlemesi</span>
+            <span>{d ? "İlerleme" : "Başlangıç ilerlemesi"}</span>
             <span className="font-display text-xl font-bold text-primary tabular">
               {bedelTLSayi ? `%${Math.min(100, Math.round((harcananSayi / bedelTLSayi) * 100))}` : "—"}
               {harcananSayi > 0 && <span className="ml-2 text-sm font-semibold text-accent-foreground">({fmtTL(harcananSayi)})</span>}
@@ -281,7 +320,7 @@ function SantiyeEklePenceresi({ acik, onKapat }: { acik: boolean; onKapat: () =>
           )}
           <div className="grid grid-cols-2 gap-3">
             <Button type="button" variant="outline" size="xl" onClick={onKapat}><X />Vazgeç</Button>
-            <Button type="button" size="xl" disabled={!tamam} onClick={kaydet}><Check />Şantiyeyi ekle</Button>
+            <Button type="button" size="xl" disabled={!tamam} onClick={kaydet}><Check />{d ? "Kaydet" : "Şantiyeyi ekle"}</Button>
           </div>
         </div>
       </DialogContent>

@@ -68,5 +68,5 @@ const ORNEK: Teklif[] = [
 export const teklifDeposu = depoOlustur<Teklif[]>(ORNEK, (ilk) => {
   const g = gunFarki(DEMO_BUGUN, bugunISO());
   return g ? ilk.map((t) => ({ ...t, tarih: gunEkle(t.tarih, g) })) : ilk;
-});
+}, "sr-teklif");
 export const teklifGuncelle = (id: string, d: Partial<Teklif>) => teklifDeposu.ayarla((l) => l.map((t) => (t.id === id ? { ...t, ...d } : t)));

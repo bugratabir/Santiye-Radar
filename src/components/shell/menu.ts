@@ -6,7 +6,7 @@
 import {
   Banknote, Bell, Boxes, Building2, CalendarRange, ChartGantt, ClipboardList, FileSpreadsheet, FolderOpen, Handshake, HardHat, Home,
   Landmark, LayoutDashboard, ListChecks, Ruler, Settings, Share2, ShieldCheck, ShoppingCart, SquarePen, Tractor, UserCheck, Wallet, PlayCircle,
-  Coins, Package, Users,
+  ChartPie, ClipboardCheck, Coins, IdCard, Package, PenLine, Sheet, Users,
 } from "lucide-react";
 import type { Ekran } from "@/lib/uygulama";
 
@@ -20,6 +20,7 @@ export const MENU: MenuKategorisi[] = [
     ikon: LayoutDashboard,
     ogeler: [
       { ekran: "panel", ad: "Ana Panel", kisa: "Panel", ikon: LayoutDashboard },
+      { ekran: "analiz", ad: "Raporlar ve Analiz", kisa: "Analiz", ikon: ChartPie, yeni: true },
       { ekran: "santiyeler", ad: "Şantiyeler", ikon: Building2 },
       { ekran: "devameden", ad: "Devam Eden Şantiye Ekle", kisa: "Şantiye ekle", ikon: PlayCircle, yeni: true },
     ],
@@ -31,10 +32,20 @@ export const MENU: MenuKategorisi[] = [
     ogeler: [
       { ekran: "rapor", ad: "Rapor Gir", ikon: SquarePen },
       { ekran: "raporlar", ad: "Saha Raporları", kisa: "Raporlar", ikon: ClipboardList },
-      { ekran: "puantaj", ad: "Puantaj", ikon: UserCheck },
       { ekran: "gorevler", ad: "Görevler ve Eksikler", kisa: "Görevler", ikon: ListChecks },
-      { ekran: "isg", ad: "İSG ve Kalite", kisa: "İSG", ikon: ShieldCheck },
+      { ekran: "kalite", ad: "Kalite ve Güvenlik", kisa: "Sorunlar", ikon: ShieldCheck },
       { ekran: "makineler", ad: "Makine ve Araçlar", kisa: "Makineler", ikon: Tractor },
+    ],
+  },
+  {
+    id: "puantaj",
+    ad: "Puantaj",
+    ikon: UserCheck,
+    ogeler: [
+      { ekran: "puantajlistesi", ad: "Puantaj Listesi", kisa: "Puantaj", ikon: Sheet, yeni: true },
+      { ekran: "puantajkayit", ad: "Yeni Puantaj", ikon: PenLine, yeni: true },
+      { ekran: "puantaj", ad: "Yoklama Al", kisa: "Yoklama", ikon: ClipboardCheck },
+      { ekran: "personel", ad: "Personel", ikon: IdCard, yeni: true },
     ],
   },
   {

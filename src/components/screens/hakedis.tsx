@@ -6,7 +6,8 @@
  * Hesaplar lib/hakedis.ts içinde, kuruş cinsinden saf JavaScript ile yapılır.
  */
 import * as React from "react";
-import { Ban, CheckCircle2, FileText, Handshake, MessageCircle, Plus, Printer, RotateCcw, Send, Trash2, X } from "lucide-react";
+import { Ban, CheckCircle2, FileText, Handshake, MessageCircle, Plus, Printer, RotateCcw, Send, ShieldCheck, Trash2, X } from "lucide-react";
+import { TUM_TARIHLER, TarihFiltresi, tarihUygun, type TarihAraligi } from "@/components/tarih-filtresi";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { CsvButonu } from "@/components/csv-butonu";
 import { csvTL } from "@/lib/csv";
@@ -21,14 +22,15 @@ import { NativeSelect } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { sayiOku, useDepo } from "@/lib/depo";
+import { MERKEZ, cariDeposu, hareketEkle, hareketSil, kasaDeposu } from "@/lib/kasa";
 import {
-  EK_IS_DURUM_ADI, HAKEDIS_DURUM_ADI, STOPAJ_ORANI, TEVKIFAT_ESIGI_TL, VARSAYILAN_KDV,
-  acikHakedisler, devirGerceklesme, donemAdi, ekIsDeposu, hakedisDeposu, hakedisHesapla, sonrakiDonem, sozlesmeBedeliKurus,
+  DAMGA_ON_BINDE, EK_IS_DURUM_ADI, HAKEDIS_DURUM_ADI, HAZIR_KESINTILER, STOPAJ_ORANI, TEVKIFAT_ESIGI_TL, VARSAYILAN_KDV,
+  acikHakedisler, bekleyenTeminatKurus, devirGerceklesme, donemAdi, ekIsDeposu, hakedisDeposu, hakedisHesapla, sonrakiDonem, sozlesmeBedeliKurus,
   sozlesmeDeposu, tevkifatNedeni, tevkifatUygulanir, toplamTeminatKurus,
   type EkIs, type Hakedis, type HakedisDurumu, type Sozlesme, type SozlesmeKalemi, type Taraf,
 } from "@/lib/hakedis";
 import { fmtKurus, fmtMilyon, fmtSayi, fmtTL } from "@/lib/hesap";
-import { SANTIYELER, SIRKET, santiyeBul } from "@/lib/ornek-veri";
+import { bugunISO, santiyeListesi, sirketBilgisi, santiyeBul } from "@/lib/ornek-veri";
 import { useBugun, useDurum } from "@/lib/uygulama";
 import { cn } from "@/lib/utils";
 import { OrnekVeriNotu } from "./ortak";
@@ -69,9 +71,18 @@ export function HakedisEkrani() {
   const acik = acikHakedisler(sozlesmeler, hakedisler, ekIsler);
   const odenecek = acik.filter((x) => x.s.taraf === "taseron");
   const alinacak = acik.filter((x) => x.s.taraf === "isveren");
-  const teminat = sozlesmeler.filter((s) => s.taraf === "taseron").reduce((a, s) => a + toplamTeminatKurus(s, hakedisler, ekIsler), 0);
+  const teminat = sozlesmeler.filter((s) => s.taraf === "taseron").reduce((a, s) => a + bekleyenTeminatKurus(s, hakedisler, ekIsler), 0);
   const bekleyenEk = ekIsler.filter((e) => e.durum === "teklif").length;
-  const liste = sozlesmeler.filter((s) => s.taraf === sekme && (santiye === "hepsi" || s.santiyeId === santiye));
+  const [durumF, setDurumF] = React.useState<"hepsi" | "acik" | "kapali">("hepsi");
+  const [donemF, setDonemF] = React.useState<TarihAraligi>(TUM_TARIHLER);
+  const liste = sozlesmeler.filter((s) => {
+    if (s.taraf !== sekme || (santiye !== "hepsi" && s.santiyeId !== santiye)) return false;
+    const hk = hakedisler.filter((h) => h.sozlesmeId === s.id);
+    if (donemF.secim !== "hepsi" && !hk.some((h) => tarihUygun(h.donem.length === 7 ? h.donem + "-15" : h.donem, donemF, bugun))) return false;
+    if (durumF === "acik") return hk.some((h) => h.durum !== "odendi");
+    if (durumF === "kapali") return hk.length > 0 && hk.every((h) => h.durum === "odendi");
+    return true;
+  });
 
   const yeniHakedis = (s: Sozlesme) => {
     const l = hakedisler.filter((h) => h.sozlesmeId === s.id).sort((a, b) => a.no - b.no);
@@ -121,9 +132,15 @@ export function HakedisEkrani() {
             </button>
           ))}
         </div>
+        <NativeSelect value={durumF} onChange={(e) => setDurumF(e.target.value as typeof durumF)} aria-label="Hakediş durumu" className="h-11 w-auto">
+          <option value="hepsi">Tüm sözleşmeler</option>
+          <option value="acik">Açık hakedişi olan</option>
+          <option value="kapali">Hakedişlerinin tamamı kapanmış</option>
+        </NativeSelect>
+        <TarihFiltresi deger={donemF} onDegis={setDonemF} etiket="Hakediş dönemi" secenekler={["hepsi", "buay", "gecenay", "ozel"]} />
         <NativeSelect value={santiye} onChange={(e) => setSantiye(e.target.value)} aria-label="Şantiye" className="h-11 w-auto">
           <option value="hepsi">Tüm şantiyeler</option>
-          {SANTIYELER.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+          {santiyeListesi().map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
         </NativeSelect>
       </div>
 
@@ -145,7 +162,7 @@ export function HakedisEkrani() {
       <OrnekVeriNotu className="mt-6" />
 
       {acikHakedis && <HakedisPenceresi hakedisId={acikHakedis} onSec={setAcikHakedis} onKapat={() => setAcikHakedis(null)} />}
-      {yeni === "sozlesme" && <YeniSozlesmePenceresi key={pencereNo} varsayilanTaraf={sekme === "isveren" ? "isveren" : "taseron"} varsayilanSantiye={santiye === "hepsi" ? SANTIYELER[0].id : santiye} onKapat={(t) => { setYeni(null); if (t) setSekme(t); }} />}
+      {yeni === "sozlesme" && <YeniSozlesmePenceresi key={pencereNo} varsayilanTaraf={sekme === "isveren" ? "isveren" : "taseron"} varsayilanSantiye={santiye === "hepsi" ? santiyeListesi()[0].id : santiye} onKapat={(t) => { setYeni(null); if (t) setSekme(t); }} />}
       {yeni === "ekis" && <YeniEkIsPenceresi key={pencereNo} santiye={santiye} onKapat={(eklendi) => { setYeni(null); if (eklendi) setSekme("ekis"); }} />}
     </>
   );
@@ -187,6 +204,8 @@ function SozlesmeKarti({ s, hakedisler, ekIsler, santiyeGoster, onAc, onYeni }: 
           {tevkifatUygulanir(s, ekIsler) && <Badge variant="outline">Tevkifat 4/10</Badge>}
           {s.stopaj && <Badge variant="outline">Stopaj %{STOPAJ_ORANI}</Badge>}
           {s.teminatOrani > 0 && <Badge variant="outline">Teminat %{s.teminatOrani}</Badge>}
+          {s.damgaVergisi && <Badge variant="outline">Damga ‰{fmtSayi(DAMGA_ON_BINDE / 10)}</Badge>}
+          {s.fiyatFarki && <Badge variant="outline">Fiyat farkı</Badge>}
           {bekleyenEk > 0 && <Badge variant="warning">{bekleyenEk} ek iş onay bekliyor</Badge>}
         </div>
         <div className="mt-3">
@@ -211,12 +230,50 @@ function SozlesmeKarti({ s, hakedisler, ekIsler, santiyeGoster, onAc, onYeni }: 
         ) : (
           <p className="mt-3 text-sm text-muted-foreground">Henüz hakediş yok.</p>
         )}
+        <TeminatDurumu s={s} hakedisler={hakedisler} ekIsler={ekIsler} gerceklesme={ger.gerceklesme} />
         <div className="mt-3 flex flex-wrap gap-2">
           {son && <Button size="sm" onClick={() => onAc(son.id)}><FileText />İcmali aç</Button>}
           {son?.durum !== "taslak" && <Button size="sm" variant="outline" onClick={() => onYeni(s)}><Plus />{son ? "Sonraki hakediş" : "İlk hakedişi başlat"}</Button>}
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+/** Kesilen teminatın toplamı ve iadesi (iş bitip kabul yapılınca) */
+function TeminatDurumu({ s, hakedisler, ekIsler, gerceklesme }: { s: Sozlesme; hakedisler: Hakedis[]; ekIsler: EkIs[]; gerceklesme: number }) {
+  const toplam = toplamTeminatKurus(s, hakedisler, ekIsler);
+  if (toplam <= 0) return null;
+  const isveren = s.taraf === "isveren";
+  const kaynakId = "teminat-" + s.id;
+  const iadeEt = () => {
+    sozlesmeDeposu.ayarla((l) => l.map((x) => (x.id === s.id ? { ...x, teminatIadeTarihi: bugunISO() } : x)));
+    if (!kasaDeposu.al().hareketler.some((x) => x.kaynakId === kaynakId)) hareketEkle({
+      tarih: bugunISO(), yon: isveren ? "giris" : "cikis", hesap: MERKEZ, arac: "havale", kategori: isveren ? "Hakediş tahsilatı" : "Taşeron",
+      aciklama: `${s.firma} teminat iadesi`, tutarKurus: toplam, santiyeId: s.santiyeId, kaynakId,
+      cariId: cariDeposu.al().find((c) => c.ad === s.firma)?.id,
+    });
+  };
+  const geriAl = () => {
+    sozlesmeDeposu.ayarla((l) => l.map((x) => (x.id === s.id ? { ...x, teminatIadeTarihi: undefined } : x)));
+    kasaDeposu.al().hareketler.filter((x) => x.kaynakId === kaynakId).forEach((x) => hareketSil(x.id));
+  };
+  return (
+    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed p-2.5 text-sm">
+      <div className="min-w-0">
+        <div className="flex items-center gap-1.5 font-semibold"><ShieldCheck className="size-4 text-muted-foreground" />Teminat {fmtKurus(toplam)}</div>
+        <div className="text-xs text-muted-foreground">
+          {s.teminatIadeTarihi
+            ? `${isveren ? "İşverenden geri alındı" : "Taşerona iade edildi"} (${new Date(s.teminatIadeTarihi).toLocaleDateString("tr-TR")})`
+            : isveren ? "İşverende tutuluyor; kesin kabulden sonra geri alınır" : "Taşeron adına tutuluyor; kesin kabulden sonra iade edilir"}
+        </div>
+      </div>
+      {s.teminatIadeTarihi ? (
+        <Button size="sm" variant="ghost" onClick={geriAl}><RotateCcw />Geri al</Button>
+      ) : (
+        <Button size="sm" variant={gerceklesme >= 99.5 ? "default" : "outline"} onClick={iadeEt}>{isveren ? "Teminatı geri aldık" : "Teminatı iade et"}</Button>
+      )}
+    </div>
   );
 }
 
@@ -246,8 +303,11 @@ function hakedisMetni(s: Sozlesme, h: Hakedis, sonuc: ReturnType<typeof hakedisH
     `${santiyeBul(s.santiyeId)?.ad ?? ""} · ${s.firma}`,
     `Hakediş #${h.no} · ${donemAdi(h.donem)}`,
     ...sonuc.satirlar.filter((x) => x.buDonem).map((x) => `${x.ekIs ? "Ek iş: " : ""}${x.ad}: ${fmtSayi(x.buDonem)} ${x.birim} × ${fmtTL(x.birimFiyat)} = ${fmtKurus(x.buDonemKurus)}`),
-    `Bu dönem: ${fmtKurus(sonuc.brut)} + KDV ${fmtKurus(sonuc.kdv)}`,
-    sonuc.kesintiler ? `Kesintiler: −${fmtKurus(sonuc.kesintiler)} (tevkifat, stopaj, teminat, avans, diğer)` : "",
+    `Bu dönem imalat: ${fmtKurus(sonuc.brut)}`,
+    sonuc.fiyatFarki ? `Fiyat farkı: ${fmtKurus(sonuc.fiyatFarki)}` : "",
+    `KDV: +${fmtKurus(sonuc.kdv)}`,
+    sonuc.kesintiler ? `Kesintiler: −${fmtKurus(sonuc.kesintiler)} (tevkifat, stopaj, teminat, damga, avans, diğer)` : "",
+    `Kümülatif imalat: ${fmtKurus(sonuc.kumulatif)} (%${fmtSayi(Math.round(sonuc.gerceklesme))})`,
     `${s.taraf === "isveren" ? "Tahsil edilecek" : "Ödenecek"}: ${fmtKurus(sonuc.net)}`,
   ].filter(Boolean).join("\n");
 }
@@ -298,7 +358,7 @@ function HakedisPenceresi({ hakedisId, onSec, onKapat }: { hakedisId: string; on
           <div className="flex flex-wrap items-start justify-between gap-2 border-b pb-3 text-[13px]">
             <div>
               <div className="text-base font-bold">{isveren ? "Hakediş raporu (işverene)" : "Taşeron hakediş icmali"}</div>
-              <div>{isveren ? `Yüklenici: ${SIRKET.ad}` : `İşveren: ${SIRKET.ad}`}</div>
+              <div>{isveren ? `Yüklenici: ${sirketBilgisi().ad}` : `İşveren: ${sirketBilgisi().ad}`}</div>
               <div>{isveren ? `İdare / işveren: ${s.firma}` : `Taşeron: ${s.firma}`}</div>
               <div>{santiyeAdi} · {s.isTanimi}</div>
             </div>
@@ -314,7 +374,7 @@ function HakedisPenceresi({ hakedisId, onSec, onKapat }: { hakedisId: string; on
                   <div className="min-w-0">
                     <div className="font-semibold">{x.ekIs && <span className="mr-1.5 rounded bg-orange-100 px-1.5 py-0.5 text-[11px] text-orange-800">Ek iş</span>}{x.ad}</div>
                     <div className="text-[12px] text-neutral-500">
-                      Sözleşme {fmtSayi(x.sozlesmeMiktari)} {x.birim} · Önceki {fmtSayi(x.onceki)} · Kalan {fmtSayi(kalan)} · {fmtTL(x.birimFiyat)}/{x.birim}
+                      Sözleşme {fmtSayi(x.sozlesmeMiktari)} {x.birim} · Önceki {fmtSayi(x.onceki)} · Kümülatif {fmtSayi(x.onceki + x.buDonem)} · Kalan {fmtSayi(kalan)} · {fmtTL(x.birimFiyat)}/{x.birim}
                     </div>
                     {kalan < 0 && <div className="text-[12px] font-semibold text-red-700">Sözleşme miktarı {fmtSayi(-kalan)} {x.birim} aşıldı. Fazlası için ek iş açın.</div>}
                   </div>
@@ -333,11 +393,22 @@ function HakedisPenceresi({ hakedisId, onSec, onKapat }: { hakedisId: string; on
           </ul>
 
           <dl className="mt-1 border-t-2 border-neutral-900 text-[14px]">
-            <IcmalSatiri ad="Bu dönem imalat (KDV hariç)" tutar={sonuc.brut} />
+            <IcmalSatiri ad="A. Kümülatif imalat (bu hakediş dahil)" tutar={sonuc.kumulatif} />
+            <IcmalSatiri ad="B. Önceki hakedişler toplamı" not={s.devir ? `Uygulama öncesi ${s.devir.hakedisSayisi} hakediş dahil` : undefined} tutar={sonuc.oncekiTutar} />
+            <IcmalSatiri ad="C. Bu dönem imalat (A − B, KDV hariç)" tutar={sonuc.brut} kalin />
+            {s.fiyatFarki && (
+              <IcmalSatiri ad="D. Fiyat farkı"
+                not={h.guncelEndeks
+                  ? `${fmtKurus(sonuc.brut)} × ${fmtSayi(s.fiyatFarki.katsayi)} × (${fmtSayi(h.guncelEndeks)} / ${fmtSayi(s.fiyatFarki.temelEndeks)} − 1) · artış %${fmtSayi(Math.round(sonuc.endeksArtisi * 1000) / 10)}`
+                  : "Bu ayın endeksi girilmedi"}
+                tutar={sonuc.fiyatFarki} arti />
+            )}
+            {s.fiyatFarki && <IcmalSatiri ad="Toplam (C + D)" tutar={sonuc.matrah} kalin />}
             <IcmalSatiri ad={`KDV %${s.kdvOrani}`} tutar={sonuc.kdv} arti />
             {sonuc.tevkifat > 0 && <IcmalSatiri ad="KDV tevkifatı (4/10)" not={tevkifatNedeni(s, ekIsler)} tutar={-sonuc.tevkifat} />}
             {sonuc.stopaj > 0 && <IcmalSatiri ad={`Stopaj %${STOPAJ_ORANI}`} not="Yıllara yaygın inşaat (GVK 94/3)" tutar={-sonuc.stopaj} />}
             {sonuc.teminat > 0 && <IcmalSatiri ad={`Teminat kesintisi %${s.teminatOrani}`} not="İş bitip kabul yapılınca iade edilir" tutar={-sonuc.teminat} />}
+            {sonuc.damga > 0 && <IcmalSatiri ad={`Damga vergisi ‰${fmtSayi(DAMGA_ON_BINDE / 10)}`} tutar={-sonuc.damga} />}
             {s.avansTL > 0 && <IcmalSatiri ad={`Avans mahsubu %${s.avansMahsupOrani}`} not={`Bu hakedişten sonra kalan avans ${fmtKurus(sonuc.kalanAvans)}`} tutar={-sonuc.avansMahsup} />}
             {h.digerKesintiler.map((d, i) => (
               <IcmalSatiri key={i} ad={d.ad} tutar={-Math.round(d.tutarTL * 100)}
@@ -357,8 +428,31 @@ function HakedisPenceresi({ hakedisId, onSec, onKapat }: { hakedisId: string; on
                 : ""}{" "}
             Oranlar 2026 mevzuatına göredir; muhasebecinizle teyit edin.
           </p>
+          <div className="mt-6 grid grid-cols-3 gap-3 text-center text-[12px]">
+            {(isveren ? ["Düzenleyen (yüklenici)", "Kontrol (kontrol mühendisi)", "Onaylayan (idare / işveren)"] : ["Düzenleyen (şantiye şefi)", "Kontrol eden", `Kabul eden (${s.firma})`]).map((x) => (
+              <div key={x}><div className="h-12 border-b border-neutral-400" /><div className="mt-1 text-neutral-600">{x}</div></div>
+            ))}
+          </div>
         </div>
 
+        {taslak && s.fiyatFarki && (
+          <div className="mt-3 flex flex-wrap items-end gap-2">
+            <div className="w-48 space-y-1.5">
+              <Label htmlFor="h-endeks">Bu ayın endeksi (Yİ-ÜFE)</Label>
+              <Input id="h-endeks" key={h.id} inputMode="decimal" defaultValue={h.guncelEndeks ? fmtSayi(h.guncelEndeks) : ""} placeholder="Örn: 4.958,70" className="text-right"
+                onChange={(e) => guncelle({ guncelEndeks: sayiOku(e.target.value) || undefined })} />
+            </div>
+            <p className="pb-2 text-xs text-muted-foreground">Temel endeks {fmtSayi(s.fiyatFarki.temelEndeks)} · katsayı {fmtSayi(s.fiyatFarki.katsayi)}. TÜİK her ayın 3’ünde açıklar.</p>
+          </div>
+        )}
+        {taslak && (
+          <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Hazır kesintiler">
+            {HAZIR_KESINTILER.map((x) => (
+              <button key={x} type="button" onClick={() => setKesintiAd(x)}
+                className={cn("h-8 rounded-full border px-3 text-xs font-semibold text-muted-foreground", kesintiAd === x && "border-primary text-foreground")}>{x}</button>
+            ))}
+          </div>
+        )}
         {taslak && (
           <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); kesintiEkle(); }}>
             <div className="min-w-40 flex-1 space-y-1.5">
@@ -377,8 +471,19 @@ function HakedisPenceresi({ hakedisId, onSec, onKapat }: { hakedisId: string; on
           {h.durum === "taslak" && (
             <Button onClick={() => guncelle({ durum: "onay" })} disabled={sonuc.brut <= 0}><Send />{isveren ? "İşverene gönderildi" : "Ödeme onayına gönder"}</Button>
           )}
-          {h.durum === "onay" && <Button onClick={() => guncelle({ durum: "odendi" })}><CheckCircle2 />{isveren ? "Tahsil edildi" : "Ödendi olarak işaretle"}</Button>}
-          {h.durum !== "taslak" && <Button variant="outline" onClick={() => guncelle({ durum: h.durum === "odendi" ? "onay" : "taslak" })}><RotateCcw />Geri al</Button>}
+          {h.durum === "onay" && <Button onClick={() => {
+            guncelle({ durum: "odendi" });
+            // Kasaya da işlenir: taşerona ödeme merkez kasadan çıkar, işverenden tahsilat girer
+            if (!kasaDeposu.al().hareketler.some((x) => x.kaynakId === h.id)) hareketEkle({
+              tarih: bugunISO(), yon: isveren ? "giris" : "cikis", hesap: MERKEZ, arac: "havale", kategori: isveren ? "Hakediş tahsilatı" : "Taşeron",
+              aciklama: `${s.firma} hakediş #${h.no}`, tutarKurus: sonuc.net, santiyeId: s.santiyeId, kaynakId: h.id,
+              cariId: cariDeposu.al().find((c) => c.ad === s.firma)?.id,
+            });
+          }}><CheckCircle2 />{isveren ? "Tahsil edildi" : "Ödendi olarak işaretle"}</Button>}
+          {h.durum !== "taslak" && <Button variant="outline" onClick={() => {
+            if (h.durum === "odendi") kasaDeposu.al().hareketler.filter((x) => x.kaynakId === h.id).forEach((x) => hareketSil(x.id));
+            guncelle({ durum: h.durum === "odendi" ? "onay" : "taslak" });
+          }}><RotateCcw />Geri al</Button>}
           <Button variant="outline" onClick={yazdir}><Printer />Yazdır / PDF</Button>
           {!isveren && sonuc.brut > 0 && (
             <Button asChild variant="ghost">
@@ -394,9 +499,9 @@ function HakedisPenceresi({ hakedisId, onSec, onKapat }: { hakedisId: string; on
   );
 }
 
-function IcmalSatiri({ ad, not, tutar, arti, sil }: { ad: string; not?: string; tutar: number; arti?: boolean; sil?: () => void }) {
+function IcmalSatiri({ ad, not, tutar, arti, sil, kalin }: { ad: string; not?: string; tutar: number; arti?: boolean; sil?: () => void; kalin?: boolean }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 border-b border-neutral-200 py-2">
+    <div className={cn("flex items-baseline justify-between gap-3 border-b border-neutral-200 py-2", kalin && "font-bold")}>
       <dt className="min-w-0">
         {ad}
         {not && <div className="text-[12px] text-neutral-500">{not}</div>}
@@ -541,6 +646,10 @@ function YeniSozlesmePenceresi({ varsayilanTaraf, varsayilanSantiye, onKapat }: 
   const [kdv, setKdv] = React.useState(String(VARSAYILAN_KDV));
   const [stopaj, setStopaj] = React.useState(true);
   const [kamu, setKamu] = React.useState(false);
+  const [damga, setDamga] = React.useState(false);
+  const [ffAcik, setFfAcik] = React.useState(false);
+  const [temelEndeks, setTemelEndeks] = React.useState("");
+  const [ffKatsayi, setFfKatsayi] = React.useState("0,90");
 
   const idOn = "c" + bugun.replace(/-/g, "");
   const kalemListesi: SozlesmeKalemi[] =
@@ -550,7 +659,8 @@ function YeniSozlesmePenceresi({ varsayilanTaraf, varsayilanSantiye, onKapat }: 
   const taslak: Sozlesme = {
     id: idOn, santiyeId, taraf, firma: firma.trim(), isTanimi: isTanimi.trim(), tur, kalemler: kalemListesi,
     avansTL: sayiOku(avans), avansMahsupOrani: sayiOku(mahsup), teminatOrani: sayiOku(teminat), kdvOrani: sayiOku(kdv),
-    stopaj, belirlenmisAlici: kamu, baslangic: bugun,
+    stopaj, belirlenmisAlici: kamu, baslangic: bugun, damgaVergisi: damga || undefined,
+    fiyatFarki: ffAcik && sayiOku(temelEndeks) > 0 ? { temelEndeks: sayiOku(temelEndeks), katsayi: sayiOku(ffKatsayi) || 1 } : undefined,
   };
   const bedel = sozlesmeBedeliKurus(taslak, []);
   const tamam = firma.trim() && isTanimi.trim() && bedel.ana > 0;
@@ -584,7 +694,7 @@ function YeniSozlesmePenceresi({ varsayilanTaraf, varsayilanSantiye, onKapat }: 
             <div className="space-y-2">
               <Label htmlFor="s-santiye">Şantiye</Label>
               <NativeSelect id="s-santiye" value={santiyeId} onChange={(e) => setSantiyeId(e.target.value)}>
-                {SANTIYELER.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+                {santiyeListesi().map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
               </NativeSelect>
             </div>
           </div>
@@ -651,8 +761,30 @@ function YeniSozlesmePenceresi({ varsayilanTaraf, varsayilanSantiye, onKapat }: 
               <span className="font-semibold">{taraf === "isveren" ? "İşveren kamu idaresi" : "Ana iş kamu işi"}</span>
               <span className="block text-xs text-muted-foreground">Tevkifat tutar şartı olmadan uygulanır</span>
             </span>
-            <Switch checked={kamu} onCheckedChange={setKamu} aria-label="Kamu işi" />
+            <Switch checked={kamu} onCheckedChange={(v) => { setKamu(v); if (v) setDamga(true); }} aria-label="Kamu işi" />
           </label>
+          <label className="flex items-center justify-between gap-3 rounded-xl border bg-card p-3 text-sm">
+            <span>
+              <span className="font-semibold">Damga vergisi ‰{fmtSayi(DAMGA_ON_BINDE / 10)}</span>
+              <span className="block text-xs text-muted-foreground">Kamu işlerinde her hakedişten kesilir</span>
+            </span>
+            <Switch checked={damga} onCheckedChange={setDamga} aria-label="Damga vergisi" />
+          </label>
+          <div className="rounded-xl border bg-card p-3 text-sm">
+            <label className="flex items-center justify-between gap-3">
+              <span>
+                <span className="font-semibold">Fiyat farkı verilecek</span>
+                <span className="block text-xs text-muted-foreground">Enflasyona karşı endeks (Yİ-ÜFE) farkı her hakedişe eklenir</span>
+              </span>
+              <Switch checked={ffAcik} onCheckedChange={setFfAcik} aria-label="Fiyat farkı" />
+            </label>
+            {ffAcik && (
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <div className="space-y-1.5"><Label htmlFor="s-endeks">Temel endeks (sözleşme ayı)</Label><Input id="s-endeks" inputMode="decimal" value={temelEndeks} onChange={(e) => setTemelEndeks(e.target.value)} placeholder="Örn: 4.012,38" /></div>
+                <div className="space-y-1.5"><Label htmlFor="s-katsayi">Katsayı</Label><Input id="s-katsayi" inputMode="decimal" value={ffKatsayi} onChange={(e) => setFfKatsayi(e.target.value)} /></div>
+              </div>
+            )}
+          </div>
 
           <div className="rounded-xl bg-muted p-3 text-sm">
             <div className="flex justify-between font-semibold"><span>Sözleşme bedeli (KDV hariç)</span><span className="tabular">{fmtKurus(bedel.ana)}</span></div>

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { kaliciHazir, kaliciOku, kaliciYaz } from "./kalici";
 
 /**
  * Modül başına küçük veri deposu (Aşama 2'de Supabase tablolarına taşınacak).
@@ -15,18 +16,40 @@ export type Depo<T> = {
   abone: (dinleyici: () => void) => () => void;
 };
 
-export function depoOlustur<T>(ilk: T, istemcide?: (ilk: T) => T): Depo<T> {
+/** Kalıcı depoların listesi (veri sıfırlanınca bellekteki değerler de bırakılsın diye) */
+const kaliciDepolar: { sifirla: () => void }[] = [];
+export function depolariSifirla() {
+  kaliciDepolar.forEach((d) => d.sifirla());
+}
+
+/**
+ * `anahtar` verilirse depo cihaza kaydedilir (lib/kalici.ts): sayfa yenilenince kaybolmaz.
+ * İlk açılışta (kayıt yoksa) örnek veri yazılır; tarihler o gün bir kez bugüne kaydırılıp öyle saklanır.
+ */
+export function depoOlustur<T>(ilk: T, istemcide?: (ilk: T) => T, anahtar?: string): Depo<T> {
   let deger: T | undefined;
+  let gecici: T | undefined;
   const dinleyiciler = new Set<() => void>();
   const al = () => {
-    if (deger === undefined) deger = istemcide ? istemcide(ilk) : ilk;
-    return deger;
+    if (deger !== undefined) return deger;
+    if (anahtar && typeof window !== "undefined") {
+      const kayitli = kaliciOku<T>(anahtar);
+      if (kayitli !== undefined) return (deger = kayitli);
+      // Kayıtlar henüz okunmadıysa geçici değer döner (KaliciKapi bunu önler)
+      if (!kaliciHazir()) return (gecici ??= istemcide ? istemcide(ilk) : ilk);
+      const yeni = gecici ?? (istemcide ? istemcide(ilk) : ilk);
+      kaliciYaz(anahtar, yeni);
+      return (deger = yeni);
+    }
+    return (deger = istemcide ? istemcide(ilk) : ilk);
   };
+  if (anahtar) kaliciDepolar.push({ sifirla: () => { deger = undefined; dinleyiciler.forEach((d) => d()); } });
   return {
     al,
     sunucu: () => ilk,
     ayarla: (f) => {
       deger = f(al());
+      if (anahtar) kaliciYaz(anahtar, deger);
       dinleyiciler.forEach((d) => d());
     },
     abone: (d) => {

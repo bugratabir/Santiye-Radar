@@ -15,7 +15,7 @@ import { NativeSelect } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import { cekEkle } from "@/lib/cek";
 import { elleKalemEkle } from "@/lib/nakit";
-import { KULLANICILAR, gunEkle } from "@/lib/ornek-veri";
+import { kullaniciListesi, gunEkle } from "@/lib/ornek-veri";
 import { ayAdi, ayAnahtari, sonrakiAy } from "@/lib/is-programi";
 import { useBugun, useDurum, useNav } from "@/lib/uygulama";
 import { cn } from "@/lib/utils";
@@ -130,7 +130,7 @@ export function DevamEdenEkrani() {
               <Alan id="de-bi" etiket="Planlanan bitiş"><Input id="de-bi" type="date" value={bitis} onChange={(e) => setBitis(e.target.value)} /></Alan>
               <Alan id="de-il" etiket={`Fiziki ilerleme: %${ilerleme}`}><input id="de-il" type="range" min={0} max={100} step={5} value={ilerleme} onChange={(e) => setIlerleme(Number(e.target.value))} className="h-12 w-full accent-[var(--primary)]" /></Alan>
               <Alan id="de-s" etiket="Şantiye şefi">
-                <NativeSelect id="de-s" value={sefId} onChange={(e) => setSefId(e.target.value)}><option value="">Sonra atanacak</option>{KULLANICILAR.filter((k) => k.rol === "sef").map((k) => <option key={k.id} value={k.id}>{k.ad}</option>)}</NativeSelect>
+                <NativeSelect id="de-s" value={sefId} onChange={(e) => setSefId(e.target.value)}><option value="">Sonra atanacak</option>{kullaniciListesi().filter((k) => k.rol === "sef").map((k) => <option key={k.id} value={k.id}>{k.ad}</option>)}</NativeSelect>
               </Alan>
             </CardContent>
           </>

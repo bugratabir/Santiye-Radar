@@ -6,7 +6,7 @@
 import { depoOlustur } from "./depo";
 import { KDV_ORANI } from "./hesap";
 import { DEMO_BUGUN, DEMO_SEF_ID, bugunISO, gunEkle, gunFarki, kullaniciBul, type Rol } from "./ornek-veri";
-import { STOK_SANTIYE_ID, stokHareketEkle, stokMiktarDegistir } from "./stok";
+import { depodaVar, stokHareketEkle, stokMiktarDegistir } from "./stok";
 import { kaydiGonder, urldenBlob } from "./cevrimdisi";
 
 export type OdemeSekli = "havale" | "cek" | "senet" | "kart" | "nakit";
@@ -150,7 +150,7 @@ export const satinAlmaDeposu = depoOlustur<SatinAlma[]>(ORNEK_SATIN_ALMALAR, (il
     });
     return y;
   });
-});
+}, "sr-satinAlma");
 
 export const satinAlmaGuncelle = (id: string, degisen: Partial<SatinAlma>) =>
   satinAlmaDeposu.ayarla((l) => l.map((x) => (x.id === id ? { ...x, ...degisen } : x)));
@@ -178,8 +178,8 @@ export function teslimAl(sa: SatinAlma, t: Omit<Teslim, "id">) {
   urldenBlob(t.fotoUrl).then((fotolar) => kaydiGonder({ tur: "teslim", ozet: `${sa.no} · ${fmtMiktar(t.miktar)} ${sa.birim} ${sa.malzeme}`, veri: { satinAlmaId: sa.id, teslim: { ...yeni, fotoUrl: [] } }, fotolar }));
   const toplam = teslimler.reduce((a, x) => a + x.miktar, 0);
   satinAlmaGuncelle(sa.id, { teslimler, durum: toplam >= sa.miktar ? "teslim" : "siparis" });
-  if (sa.stokId && sa.santiyeId === STOK_SANTIYE_ID) {
-    stokMiktarDegistir(sa.stokId, t.miktar);
-    stokHareketEkle({ yon: "giris", kalem: sa.malzeme, miktar: `${t.miktar.toLocaleString("tr-TR")} ${sa.birim}`, aciklama: `${secilenTeklif(sa)?.tedarikci ?? ""} · ${sa.no}${t.irsaliyeNo ? ` · İrsaliye ${t.irsaliyeNo}` : ""}`, kaynak: "satinalma" });
+  if (sa.stokId && depodaVar(sa.stokId, sa.santiyeId)) {
+    stokMiktarDegistir(sa.stokId, t.miktar, sa.santiyeId);
+    stokHareketEkle({ santiyeId: sa.santiyeId, yon: "giris", kalem: sa.malzeme, miktar: `${t.miktar.toLocaleString("tr-TR")} ${sa.birim}`, aciklama: `${secilenTeklif(sa)?.tedarikci ?? ""} · ${sa.no}${t.irsaliyeNo ? ` · İrsaliye ${t.irsaliyeNo}` : ""}`, kaynak: "satinalma" });
   }
 }

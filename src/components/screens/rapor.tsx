@@ -12,17 +12,41 @@ import { AppLink, useBugun, useDurum } from "@/lib/uygulama";
 import { boyutMetni, damgaZamani, fotoSikistir } from "@/lib/foto-sikistir";
 import { anlikHava, konumAl, konumIzniVar, konumMetni, type Konum } from "@/lib/hava-durumu";
 import { SANTIYE_M_EN_COK_FOTO, SANTIYE_M_GERI_GUN } from "@/lib/santiye-m";
-import { DEMO_SEF_ID, HAVA_ADLARI, SANTIYELER, bugunISO, gunFarki, kullaniciBul, santiyeBul, tarihMetni, type GunlukRapor, type Hava } from "@/lib/ornek-veri";
+import { DEMO_SEF_ID, HAVA_ADLARI, santiyeListesi, bugunISO, gunFarki, kullaniciBul, santiyeBul, tarihMetni, type GunlukRapor, type Hava } from "@/lib/ornek-veri";
 import { cn } from "@/lib/utils";
 import { HAVA_IKON } from "./ortak";
 import { SantiyeMAktarPenceresi } from "./santiye-m";
 import { useDepo } from "@/lib/depo";
 import { baglantiDeposu, cevrimiciMi, kaydiGonder } from "@/lib/cevrimdisi";
+import { gunSahada, puantajDeposu } from "@/lib/puantaj";
 
 type Foto = { id: string; url: string; blob: Blob; once: number; sonra: number };
 
-// Sesli giriş simülasyonu: Aşama 4'te gerçek ses → yazı (AI) servisine bağlanacak.
-const ORNEK_SESLI_NOT = "Bugün B blokta 45 işçi çalıştı, 5. kat döşemeye 120 metreküp beton döküldü. Yarın demirciler 6. kata başlıyor. Pompa 1 saat gecikti.";
+// Sesli giriş: tarayıcının konuşma tanıma özelliği (Chrome, Edge, Safari; Türkçe). Sunucu / AI anahtarı gerekmez.
+type TanimaSonucu = { isFinal: boolean; 0: { transcript: string } };
+type Tanima = {
+  lang: string; continuous: boolean; interimResults: boolean;
+  onresult: ((e: { resultIndex: number; results: ArrayLike<TanimaSonucu> }) => void) | null;
+  onerror: ((e: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void; stop: () => void;
+};
+function tanimaOlustur(): Tanima | null {
+  if (typeof window === "undefined") return null;
+  const w = window as unknown as { SpeechRecognition?: new () => Tanima; webkitSpeechRecognition?: new () => Tanima };
+  const C = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+  return C ? new C() : null;
+}
+/** Konuşmadan işçi sayısını yakalar: "45 işçi", "kırk beş kişi çalıştı" gibi (rakam veya sayı adı) */
+const SAYI_ADLARI: Record<string, number> = { bir: 1, iki: 2, üç: 3, dört: 4, beş: 5, altı: 6, yedi: 7, sekiz: 8, dokuz: 9, on: 10, yirmi: 20, otuz: 30, kırk: 40, elli: 50, altmış: 60, yetmiş: 70, seksen: 80, doksan: 90, yüz: 100 };
+export function konusmadanIsci(metin: string): number | undefined {
+  const m = metin.toLocaleLowerCase("tr").match(/(\d+)\s*(?:işçi|kişi|adam|personel)/);
+  if (m) return Number(m[1]);
+  const k = metin.toLocaleLowerCase("tr").match(/((?:(?:bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|yirmi|otuz|kırk|elli|altmış|yetmiş|seksen|doksan|yüz)\s*)+)(?:işçi|kişi|adam|personel)/);
+  if (!k) return undefined;
+  const t = k[1].trim().split(/\s+/).reduce((a, w) => (w === "yüz" ? (a || 1) * 100 : a + (SAYI_ADLARI[w] ?? 0)), 0);
+  return t || undefined;
+}
 
 /** Yarım kalan rapor telefona yazılır: uygulama kapansa ya da şarj bitse de kaybolmaz */
 const TASLAK = "sr-rapor-taslak";
@@ -54,6 +78,8 @@ export function RaporEkrani() {
   const bugun = useBugun();
   const baglanti = useDepo(baglantiDeposu);
   const [kuyrukta, setKuyrukta] = React.useState(false);
+  const yoklamalar = useDepo(puantajDeposu);
+  const puantajSayisi = gunSahada(santiyeId, tarih || bugun, yoklamalar);
   const [taslakGeldi, setTaslakGeldi] = React.useState(false);
 
   // Konum: fotoğraf damgası ve hava durumu için. "otomatik" = hava ve sıcaklık servisten geldi.
@@ -131,23 +157,41 @@ export function RaporEkrani() {
     setIsleniyor(false);
   };
 
+  const tanimaRef = React.useRef<Tanima | null>(null);
+  const [sesHata, setSesHata] = React.useState<string | null>(null);
+  const [araMetin, setAraMetin] = React.useState("");
   const sesliGiris = () => {
-    if (ses !== "bos") return setSes("bos");
-    setSes("dinliyor");
-    window.setTimeout(() => {
+    if (ses !== "bos") { tanimaRef.current?.stop(); return; }
+    const t = tanimaOlustur();
+    if (!t) { setSesHata("Bu tarayıcı sesli girişi desteklemiyor. Telefonda Chrome veya Safari kullanın; klavyedeki mikrofon tuşu da işe yarar."); return; }
+    setSesHata(null);
+    t.lang = "tr-TR";
+    t.continuous = true;
+    t.interimResults = true;
+    t.onresult = (e) => {
+      let kesin = "";
+      let ara = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) kesin += r[0].transcript; else ara += r[0].transcript;
+      }
+      setAraMetin(ara);
+      if (kesin.trim()) {
+        const cumle = kesin.trim().replace(/^./, (h) => h.toLocaleUpperCase("tr"));
+        setNot((n) => (n.trim() ? `${n.trim().replace(/[.]?$/, ".")} ${cumle}` : cumle));
+        const sayi = konusmadanIsci(kesin);
+        if (sayi) setIsci(sayi);
+      }
       setSes("yaziyor");
-      let i = 0;
-      const t = window.setInterval(() => {
-        i += 4;
-        setNot(ORNEK_SESLI_NOT.slice(0, i));
-        if (i >= ORNEK_SESLI_NOT.length) {
-          window.clearInterval(t);
-          setIsci(45);
-          setSes("bos");
-        }
-      }, 30);
-    }, 1600);
+    };
+    t.onerror = (e) => {
+      setSesHata(e.error === "not-allowed" || e.error === "service-not-allowed" ? "Mikrofon izni verilmedi. Tarayıcı ayarlarından bu siteye mikrofon izni verin." : e.error === "network" ? "Sesli giriş için internet gerekiyor." : e.error === "no-speech" ? "Ses duyulmadı, tekrar deneyin." : "Sesli giriş durdu, tekrar deneyin.");
+    };
+    t.onend = () => { setSes("bos"); setAraMetin(""); tanimaRef.current = null; };
+    tanimaRef.current = t;
+    try { t.start(); setSes("dinliyor"); } catch { setSesHata("Sesli giriş başlatılamadı."); }
   };
+  React.useEffect(() => () => tanimaRef.current?.stop(), []);
 
   const gonder = (e: React.FormEvent) => {
     e.preventDefault();
@@ -268,9 +312,9 @@ export function RaporEkrani() {
               {ses === "yaziyor" ? <Loader2 className="size-7 animate-spin" /> : <Mic className="size-7" />}
             </button>
             <div>
-              <div className="font-semibold text-accent-foreground">{ses === "dinliyor" ? "Dinliyorum…" : ses === "yaziyor" ? "Yazıya çevriliyor…" : "Konuşarak doldur"}</div>
-              <p className="text-sm text-accent-foreground/80">Mikrofona basıp gününüzü anlatın; işçi sayısı ve imalat notu otomatik dolsun.</p>
-              <p className="mt-1 text-xs text-accent-foreground/70">Prototipte örnek bir sesli not yazılır.</p>
+              <div className="font-semibold text-accent-foreground">{ses === "dinliyor" ? "Dinliyorum… bitince tekrar basın" : ses === "yaziyor" ? "Yazıya çevriliyor… bitince tekrar basın" : "Konuşarak doldur"}</div>
+              <p className="text-sm text-accent-foreground/80">{araMetin || "Mikrofona basıp gününüzü anlatın; imalat notu yazılır, \"45 işçi\" derseniz işçi sayısı da dolar."}</p>
+              {sesHata && <p role="alert" className="mt-1 text-xs font-medium text-destructive">{sesHata}</p>}
             </div>
           </CardContent>
         </Card>
@@ -279,7 +323,7 @@ export function RaporEkrani() {
           <div className="space-y-2">
             <Label htmlFor="santiye">Şantiye</Label>
             <NativeSelect id="santiye" value={santiyeId} onChange={(e) => setSantiyeId(e.target.value)} disabled={rol === "sef"}>
-              {SANTIYELER.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+              {santiyeListesi().map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
             </NativeSelect>
           </div>
           <div className="space-y-2">
@@ -294,7 +338,12 @@ export function RaporEkrani() {
         )}
 
         <div className="flex items-center justify-between gap-3 rounded-xl border bg-card px-4 py-2.5">
-          <Label htmlFor="isci" className="text-sm">Bugün çalışan işçi</Label>
+          <div>
+            <Label htmlFor="isci" className="text-sm">Bugün çalışan işçi</Label>
+            {puantajSayisi !== undefined && puantajSayisi !== isci && (
+              <button type="button" className="mt-0.5 block text-xs font-semibold text-primary underline-offset-2 hover:underline" onClick={() => setIsci(puantajSayisi)}>Puantajdan al: {puantajSayisi}</button>
+            )}
+          </div>
           <div className="flex items-center gap-1.5">
             <Button type="button" variant="outline" size="icon" className="size-10" onClick={() => setIsci(Math.max(0, isci - 1))} aria-label="Azalt"><Minus /></Button>
             <Input id="isci" inputMode="numeric" value={isci} onChange={(e) => setIsci(Number(e.target.value.replace(/\D/g, "")) || 0)} className="h-10 w-16 px-1 text-center font-semibold tabular" />
