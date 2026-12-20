@@ -26,7 +26,7 @@ import {
   eskiRevizyon, metrajaGonder, sureDurumu, takipListesi, type Dokuman, type DokumanKategori,
 } from "@/lib/dokuman";
 import { fotoSikistir } from "@/lib/foto-sikistir";
-import { DEMO_SEF_ID, SANTIYELER, bugunISO, gunEkle, kullaniciBul, santiyeBul, type Gorev } from "@/lib/ornek-veri";
+import { DEMO_SEF_ID, santiyeListesi, bugunISO, gunEkle, kullaniciBul, santiyeBul, type Gorev } from "@/lib/ornek-veri";
 import { rolKullanici } from "@/lib/satin-alma";
 import { EKRAN_YETKI, useBugun, useDurum, useNav } from "@/lib/uygulama";
 import { cn } from "@/lib/utils";
@@ -187,7 +187,7 @@ export function DokumanlarEkrani() {
         {rol !== "sef" && (
           <NativeSelect value={santiye} onChange={(e) => setSantiye(e.target.value)} aria-label="Şantiye" className="h-11 w-auto">
             <option value="hepsi">Tüm şantiyeler</option>
-            {SANTIYELER.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+            {santiyeListesi().map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
           </NativeSelect>
         )}
         {eskiSayisi > 0 && (kategori === "hepsi" || kategori === "proje") && (
@@ -559,7 +559,7 @@ function YuklePenceresi({ ayar, izinli, santiyeSabit, varsayilanSantiye, onKapat
               <div className="space-y-2">
                 <Label htmlFor="d-santiye">Şantiye</Label>
                 <NativeSelect id="d-santiye" value={santiyeId} disabled={kilitli} onChange={(e) => { setSantiyeId(e.target.value); setGrup("yeni"); setRevizyon("0"); }}>
-                  {SANTIYELER.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+                  {santiyeListesi().map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
                 </NativeSelect>
               </div>
             )}

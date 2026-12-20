@@ -97,7 +97,7 @@ export const portalDeposu = depoOlustur<PortalBaglantisi[]>(ORNEK, (ilk) => {
     ...(b.notTarihi ? { notTarihi: gunEkle(b.notTarihi, k) } : {}),
     goruntulemeler: b.goruntulemeler.map((g) => gunEkle(g.slice(0, 10), k) + g.slice(10)),
   }));
-});
+}, "sr-portal");
 
 /** Tahmin edilemeyen 12 karakterlik kod */
 export function yeniKod() {

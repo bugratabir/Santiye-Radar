@@ -249,10 +249,10 @@ export const makineDeposu = depoOlustur<Makine[]>(ORNEK.makineler, (l) => {
     ...(m.sonBakimTarih ? { sonBakimTarih: gunEkle(m.sonBakimTarih, k) } : {}),
     ...(m.ariza ? { ariza: { ...m.ariza, tarih: gunEkle(m.ariza.tarih, k) } } : {}),
   }));
-});
-export const calismaDeposu = depoOlustur<Calisma[]>(ORNEK.calismalar, (l) => kaydir(l, ["tarih"]));
-export const yakitDeposu = depoOlustur<YakitKaydi[]>(ORNEK.yakitlar, (l) => kaydir(l, ["tarih"]));
-export const bakimDeposu = depoOlustur<BakimKaydi[]>(ORNEK.bakimlar, (l) => kaydir(l, ["tarih"]));
+}, "sr-makine");
+export const calismaDeposu = depoOlustur<Calisma[]>(ORNEK.calismalar, (l) => kaydir(l, ["tarih"]), "sr-calisma");
+export const yakitDeposu = depoOlustur<YakitKaydi[]>(ORNEK.yakitlar, (l) => kaydir(l, ["tarih"]), "sr-yakit");
+export const bakimDeposu = depoOlustur<BakimKaydi[]>(ORNEK.bakimlar, (l) => kaydir(l, ["tarih"]), "sr-bakim");
 
 // ---------------- Hesaplar ----------------
 export function guncelSayac(m: Makine, calismalar: Calisma[], yakitlar: YakitKaydi[]) {

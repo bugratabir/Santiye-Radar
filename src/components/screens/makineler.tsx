@@ -27,7 +27,7 @@ import {
   bugununKaydi, calismaDeposu, calismaKaydet, dolumOnizleme, girisBekleyenler, guncelSayac, kiraTahakkuku, makineDeposu, makineUyarilari, sonFiyat,
   tuketimAraliklari, tuketimBirimi, tuketimDurumu, yakitDeposu, type Calisma, type CalismaDurumu, type Makine, type MakineTuru, type MakineUyarisi, type YakitKaydi,
 } from "@/lib/makine";
-import { DEMO_SEF_ID, SANTIYELER, bugunISO, gunEkle, kullaniciBul, santiyeBul, type Gorev } from "@/lib/ornek-veri";
+import { DEMO_SEF_ID, santiyeListesi, bugunISO, gunEkle, kullaniciBul, santiyeBul, type Gorev } from "@/lib/ornek-veri";
 import { rolKullanici } from "@/lib/satin-alma";
 import { useBugun, useDurum } from "@/lib/uygulama";
 import { cn } from "@/lib/utils";
@@ -142,7 +142,7 @@ export function MakinelerEkrani() {
         {rol !== "sef" && (
           <NativeSelect value={santiye} onChange={(e) => setSantiye(e.target.value)} aria-label="Şantiye" className="h-11 w-auto">
             <option value="hepsi">Tüm şantiyeler</option>
-            {SANTIYELER.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+            {santiyeListesi().map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
           </NativeSelect>
         )}
       </div>
@@ -419,7 +419,7 @@ function MakinePenceresi({ m, onKapat, onCalisma, onYakit }: { m: Makine; onKapa
   const [form, setForm] = React.useState<"bakim" | "ariza" | "tasi" | null>(null);
   const [aciklama, setAciklama] = React.useState("");
   const [tutar, setTutar] = React.useState("");
-  const [hedef, setHedef] = React.useState(SANTIYELER.find((s) => s.id !== m.santiyeId)?.id ?? "");
+  const [hedef, setHedef] = React.useState(santiyeListesi().find((s) => s.id !== m.santiyeId)?.id ?? "");
   const [belgeDuzenle, setBelgeDuzenle] = React.useState<string | null>(null);
   const [belgeTarih, setBelgeTarih] = React.useState("");
 
@@ -435,7 +435,7 @@ function MakinePenceresi({ m, onKapat, onCalisma, onYakit }: { m: Makine; onKapa
   const gunler = Array.from({ length: 14 }, (_, i) => gunEkle(bugun, i - 13));
   const kayitlar = new Map(calismalar.filter((c) => c.makineId === m.id).map((c) => [c.tarih, c]));
   const enCok = Math.max(1, ...gunler.map((g) => fark(kayitlar.get(g) ?? ({} as Calisma))));
-  const sefAdi = kullaniciBul(SANTIYELER.find((s) => s.id === m.santiyeId)?.sefId)?.ad ?? "Şantiye şefi";
+  const sefAdi = kullaniciBul(santiyeListesi().find((s) => s.id === m.santiyeId)?.sefId)?.ad ?? "Şantiye şefi";
 
   const guncelle = (y: Partial<Makine>) => makineDeposu.ayarla((l) => l.map((x) => (x.id === m.id ? { ...x, ...y } : x)));
   const bakimKaydet = () => {
@@ -600,7 +600,7 @@ function MakinePenceresi({ m, onKapat, onCalisma, onYakit }: { m: Makine; onKapa
           <div className="mt-4 space-y-2 rounded-xl border p-3">
             <Label htmlFor="t-hedef">Hangi şantiyeye gidiyor?</Label>
             <NativeSelect id="t-hedef" value={hedef} onChange={(e) => setHedef(e.target.value)}>
-              {SANTIYELER.filter((s) => s.id !== m.santiyeId).map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+              {santiyeListesi().filter((s) => s.id !== m.santiyeId).map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
             </NativeSelect>
             <div className="flex gap-2"><Button size="sm" onClick={() => { guncelle({ santiyeId: hedef }); setForm(null); }}><Send />Gönder</Button><Button size="sm" variant="ghost" onClick={() => setForm(null)}>Vazgeç</Button></div>
           </div>
@@ -713,7 +713,7 @@ function CalismaPenceresi({ makineId, varsayilanSantiye, santiyeSabit, onKapat }
                 <div className="space-y-2">
                   <Label htmlFor="c-santiye">Şantiye</Label>
                   <NativeSelect id="c-santiye" value={santiyeId} onChange={(e) => yenile(tarih, e.target.value)}>
-                    {SANTIYELER.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+                    {santiyeListesi().map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
                   </NativeSelect>
                 </div>
               )}

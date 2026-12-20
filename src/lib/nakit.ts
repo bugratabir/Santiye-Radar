@@ -14,7 +14,8 @@
  */
 import { depoOlustur, useDepo } from "./depo";
 import { satirHesapla, type BirimFiyat } from "./hesap";
-import { DEMO_BUGUN, PLANLAR, PLAN_AYI, bugunISO, gunEkle, gunFarki } from "./ornek-veri";
+import { DEMO_BUGUN, bugunISO, gunEkle, gunFarki } from "./ornek-veri";
+import { planDeposu } from "./plan";
 import { acikHakedisler, ekIsDeposu, hakedisDeposu, sonrakiDonem, sozlesmeDeposu } from "./hakedis";
 import { ODEME_SEKLI_ADI, odemeBilgisi, satinAlmaDeposu } from "./satin-alma";
 import { cekDeposu, DURUM_ADI } from "./cek";
@@ -108,7 +109,7 @@ export const nakitDeposu = depoOlustur<NakitVerisi>({
 }, (ilk) => {
   const k = gunFarki(DEMO_BUGUN, bugunISO());
   return k ? { ...ilk, elle: ilk.elle.map((x) => ({ ...x, tarih: gunEkle(x.tarih, k) })) } : ilk;
-});
+}, "sr-nakit");
 
 export const duzelt = (id: string, d: Duzeltme) =>
   nakitDeposu.ayarla((v) => ({ ...v, duzeltmeler: { ...v.duzeltmeler, [id]: { ...v.duzeltmeler[id], ...d } } }));
@@ -161,16 +162,17 @@ export function nakitKalemleriUret(girdi: {
 
   // 1) Gelecek Ay Planı (tahmin)
   const planliAylar = new Set<string>();
-  for (const santiyeId of girdi.santiyeIdleri) {
-    const satirlar = PLANLAR[santiyeId];
-    if (!satirlar?.length) continue;
-    planliAylar.add(`${santiyeId}|${PLAN_AYI}`);
+  const planlar = planDeposu.al();
+  for (const [anahtar, satirlar] of Object.entries(planlar)) {
+    const [santiyeId, planAyi] = anahtar.split("|");
+    if (!satirlar?.length || !girdi.santiyeIdleri.includes(santiyeId) || planAyi < buAy) continue;
+    planliAylar.add(`${santiyeId}|${planAyi}`);
     for (const s of satirlar) {
       const r = satirHesapla(s, fiyatlar);
       if (!r.toplamKurus) continue;
       const kalemId = s.tip === "metraj" ? s.kalemId : s.yevmiyeKalemId;
       const grup = s.tip === "iscilik" ? "iscilik" : kalemGrubu(kalemId, fiyatlar);
-      l.push(vadeli({ id: `plan-${santiyeId}-${s.id}`, santiyeId, ad: `${r.aciklama} (${r.miktarMetni})`, yon: "cikis", grup, kaynak: "plan", durum: "tahmin", isTarihi: `${PLAN_AYI}-15`, tutarKurus: r.toplamKurus }));
+      l.push(vadeli({ santiyeId, ad: `${r.aciklama} (${r.miktarMetni})`, yon: "cikis", grup, kaynak: "plan", durum: "tahmin", id: `plan-${santiyeId}-${planAyi}-${s.id}`, isTarihi: `${planAyi}-15`, tutarKurus: r.toplamKurus }));
     }
   }
 
@@ -264,6 +266,7 @@ export function useNakitKalemleri() {
   const cekler = useDepo(cekDeposu);
   const satislar = useDepo(satisDeposu);
   const talepler = useDepo(talepDeposu);
+  useDepo(planDeposu); // plan değişince yeniden hesaplansın
   const santiyeIdleri = santiyeler.map((s) => s.id);
   const kalemler = nakitKalemleriUret({ bugun, fiyatlar, programlar, santiyeIdleri, veri, sozlesmeler, hakedisler, ekIsler, satinAlmalar, cekler, satislar, talepler });
   return { kalemler, veri, bugun };

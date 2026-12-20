@@ -9,8 +9,9 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { BirimFiyat } from "./hesap";
-import { BIRIM_FIYATLAR, DEMO_BUGUN, GOREVLER, RAPORLAR, SANTIYELER, bugunISO, gunEkle, gunFarki, type Gorev, type GunlukRapor, type Rol, type Santiye } from "./ornek-veri";
+import { BIRIM_FIYATLAR, DEMO_BUGUN, GOREVLER, RAPORLAR, aktifSantiyeler, santiyeDeposu, bugunISO, gunEkle, gunFarki, type Gorev, type GunlukRapor, type Rol, type Santiye } from "./ornek-veri";
 import { IS_PROGRAMLARI, type AylikProgram } from "./is-programi";
+import { depoOlustur, useDepo } from "./depo";
 
 // ---------- Gezinme ----------
 export type Ekran =
@@ -98,6 +99,7 @@ type Durum = {
   gorevGuncelle: (id: string, degisen: Partial<Gorev>) => void;
   santiyeler: Santiye[];
   santiyeEkle: (s: Santiye) => void;
+  santiyeGuncelle: (id: string, degisen: Partial<Santiye>) => void;
   programlar: AylikProgram[];
   programEkle: (p: AylikProgram) => void;
 };
@@ -119,23 +121,24 @@ function yaz(anahtar: string, deger: unknown) {
   }
 }
 
+// Kalıcı depolar: sayfa yenilense de girilen raporlar, görevler, şantiyeler kaybolmaz (lib/kalici.ts).
+// Örnek rapor ve görev tarihleri DEMO_BUGUN'e göre yazıldı; ilk açılışta bir kez bugüne kaydırılıp öyle saklanır.
+const kayma = () => gunFarki(DEMO_BUGUN, bugunISO());
+const raporDeposu = depoOlustur<GunlukRapor[]>(RAPORLAR, (l) => { const k = kayma(); return k ? l.map((r) => ({ ...r, tarih: gunEkle(r.tarih, k) })) : l; }, "sr-raporlar");
+const gorevDeposu = depoOlustur<Gorev[]>(GOREVLER, (l) => { const k = kayma(); return k ? l.map((g) => ({ ...g, sonTarih: gunEkle(g.sonTarih, k), olusturma: gunEkle(g.olusturma, k) })) : l; }, "sr-gorevler");
+const programDeposu = depoOlustur<AylikProgram[]>(IS_PROGRAMLARI, undefined, "sr-programlar");
+const calisilmayanDeposu = depoOlustur<Record<string, string[]>>({}, undefined, "sr-calisilmayan");
+
 export function DurumSaglayici({ children }: { children: React.ReactNode }) {
   const [rol, setRolS] = React.useState<Rol>("patron");
   const [fiyatlar, setFiyatlarS] = React.useState<BirimFiyat[]>(BIRIM_FIYATLAR);
-  const [raporlar, setRaporlar] = React.useState<GunlukRapor[]>(RAPORLAR);
-  const [santiyeler, setSantiyeler] = React.useState<Santiye[]>(SANTIYELER);
-  const [programlar, setProgramlar] = React.useState<AylikProgram[]>(IS_PROGRAMLARI);
-  const [calisilmayan, setCalisilmayan] = React.useState<Record<string, string[]>>({});
-  const [gorevler, setGorevler] = React.useState<Gorev[]>(GOREVLER);
+  const raporlar = useDepo(raporDeposu);
+  const santiyeler = aktifSantiyeler(useDepo(santiyeDeposu));
+  const programlar = useDepo(programDeposu);
+  const calisilmayan = useDepo(calisilmayanDeposu);
+  const gorevler = useDepo(gorevDeposu);
 
   React.useEffect(() => {
-    // Örnek rapor ve görev tarihleri DEMO_BUGUN'e göre yazıldı; prototip hangi gün açılırsa açılsın
-    // "dünkü rapor", "yarın son gün" gibi durumlar aynı kalsın diye bugüne kaydırılır.
-    const kayma = gunFarki(DEMO_BUGUN, bugunISO());
-    if (kayma) {
-      setRaporlar((eski) => eski.map((r) => (RAPORLAR.includes(r) ? { ...r, tarih: gunEkle(r.tarih, kayma) } : r)));
-      setGorevler((eski) => eski.map((g) => (GOREVLER.includes(g) ? { ...g, sonTarih: gunEkle(g.sonTarih, kayma), olusturma: gunEkle(g.olusturma, kayma) } : g)));
-    }
     setRolS(oku<Rol>("sr-rol", "patron"));
     // Kayıtlı kart eskiyse, sonradan eklenen örnek kalemler (boya, seramik, kazı…) eksik kalmasın
     const kayitli = oku<BirimFiyat[]>("sr-fiyatlar", BIRIM_FIYATLAR);
@@ -149,22 +152,23 @@ export function DurumSaglayici({ children }: { children: React.ReactNode }) {
       fiyatlar,
       setFiyatlar: (f) => { setFiyatlarS(f); yaz("sr-fiyatlar", f); },
       raporlar,
-      raporEkle: (r) => setRaporlar((eski) => [r, ...eski]),
-      raporGuncelle: (id, degisen) => setRaporlar((eski) => eski.map((r) => (r.id === id ? { ...r, ...degisen } : r))),
+      raporEkle: (r) => raporDeposu.ayarla((eski) => [r, ...eski]),
+      raporGuncelle: (id, degisen) => raporDeposu.ayarla((eski) => eski.map((r) => (r.id === id ? { ...r, ...degisen } : r))),
       calisilmayan,
       calisilmayanDegistir: (santiyeId, tarih) =>
-        setCalisilmayan((eski) => {
+        calisilmayanDeposu.ayarla((eski) => {
           const l = eski[santiyeId] ?? [];
           return { ...eski, [santiyeId]: l.includes(tarih) ? l.filter((t) => t !== tarih) : [...l, tarih] };
         }),
       gorevler,
-      gorevEkle: (g) => setGorevler((eski) => [g, ...eski]),
-      gorevGuncelle: (id, degisen) => setGorevler((eski) => eski.map((g) => (g.id === id ? { ...g, ...degisen } : g))),
+      gorevEkle: (g) => gorevDeposu.ayarla((eski) => [g, ...eski]),
+      gorevGuncelle: (id, degisen) => gorevDeposu.ayarla((eski) => eski.map((g) => (g.id === id ? { ...g, ...degisen } : g))),
       santiyeler,
-      santiyeEkle: (yeni) => setSantiyeler((eski) => [...eski, yeni]),
+      santiyeEkle: (yeni) => santiyeDeposu.ayarla((eski) => [...eski, yeni]),
+      santiyeGuncelle: (id, degisen) => santiyeDeposu.ayarla((eski) => eski.map((s) => (s.id === id ? { ...s, ...degisen } : s))),
       programlar,
       // Aynı şantiye + ay için yeni dosya eskisinin yerine geçer
-      programEkle: (p) => setProgramlar((eski) => [...eski.filter((x) => !(x.santiyeId === p.santiyeId && x.ay === p.ay)), p]),
+      programEkle: (p) => programDeposu.ayarla((eski) => [...eski.filter((x) => !(x.santiyeId === p.santiyeId && x.ay === p.ay)), p]),
     }),
     [rol, fiyatlar, raporlar, santiyeler, programlar, calisilmayan, gorevler]
   );

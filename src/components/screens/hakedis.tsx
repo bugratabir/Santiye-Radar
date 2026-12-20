@@ -21,6 +21,7 @@ import { NativeSelect } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { sayiOku, useDepo } from "@/lib/depo";
+import { MERKEZ, cariDeposu, hareketEkle, hareketSil, kasaDeposu } from "@/lib/kasa";
 import {
   EK_IS_DURUM_ADI, HAKEDIS_DURUM_ADI, STOPAJ_ORANI, TEVKIFAT_ESIGI_TL, VARSAYILAN_KDV,
   acikHakedisler, devirGerceklesme, donemAdi, ekIsDeposu, hakedisDeposu, hakedisHesapla, sonrakiDonem, sozlesmeBedeliKurus,
@@ -28,7 +29,7 @@ import {
   type EkIs, type Hakedis, type HakedisDurumu, type Sozlesme, type SozlesmeKalemi, type Taraf,
 } from "@/lib/hakedis";
 import { fmtKurus, fmtMilyon, fmtSayi, fmtTL } from "@/lib/hesap";
-import { SANTIYELER, SIRKET, santiyeBul } from "@/lib/ornek-veri";
+import { bugunISO, santiyeListesi, sirketBilgisi, santiyeBul } from "@/lib/ornek-veri";
 import { useBugun, useDurum } from "@/lib/uygulama";
 import { cn } from "@/lib/utils";
 import { OrnekVeriNotu } from "./ortak";
@@ -123,7 +124,7 @@ export function HakedisEkrani() {
         </div>
         <NativeSelect value={santiye} onChange={(e) => setSantiye(e.target.value)} aria-label="Şantiye" className="h-11 w-auto">
           <option value="hepsi">Tüm şantiyeler</option>
-          {SANTIYELER.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+          {santiyeListesi().map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
         </NativeSelect>
       </div>
 
@@ -145,7 +146,7 @@ export function HakedisEkrani() {
       <OrnekVeriNotu className="mt-6" />
 
       {acikHakedis && <HakedisPenceresi hakedisId={acikHakedis} onSec={setAcikHakedis} onKapat={() => setAcikHakedis(null)} />}
-      {yeni === "sozlesme" && <YeniSozlesmePenceresi key={pencereNo} varsayilanTaraf={sekme === "isveren" ? "isveren" : "taseron"} varsayilanSantiye={santiye === "hepsi" ? SANTIYELER[0].id : santiye} onKapat={(t) => { setYeni(null); if (t) setSekme(t); }} />}
+      {yeni === "sozlesme" && <YeniSozlesmePenceresi key={pencereNo} varsayilanTaraf={sekme === "isveren" ? "isveren" : "taseron"} varsayilanSantiye={santiye === "hepsi" ? santiyeListesi()[0].id : santiye} onKapat={(t) => { setYeni(null); if (t) setSekme(t); }} />}
       {yeni === "ekis" && <YeniEkIsPenceresi key={pencereNo} santiye={santiye} onKapat={(eklendi) => { setYeni(null); if (eklendi) setSekme("ekis"); }} />}
     </>
   );
@@ -298,7 +299,7 @@ function HakedisPenceresi({ hakedisId, onSec, onKapat }: { hakedisId: string; on
           <div className="flex flex-wrap items-start justify-between gap-2 border-b pb-3 text-[13px]">
             <div>
               <div className="text-base font-bold">{isveren ? "Hakediş raporu (işverene)" : "Taşeron hakediş icmali"}</div>
-              <div>{isveren ? `Yüklenici: ${SIRKET.ad}` : `İşveren: ${SIRKET.ad}`}</div>
+              <div>{isveren ? `Yüklenici: ${sirketBilgisi().ad}` : `İşveren: ${sirketBilgisi().ad}`}</div>
               <div>{isveren ? `İdare / işveren: ${s.firma}` : `Taşeron: ${s.firma}`}</div>
               <div>{santiyeAdi} · {s.isTanimi}</div>
             </div>
@@ -377,8 +378,19 @@ function HakedisPenceresi({ hakedisId, onSec, onKapat }: { hakedisId: string; on
           {h.durum === "taslak" && (
             <Button onClick={() => guncelle({ durum: "onay" })} disabled={sonuc.brut <= 0}><Send />{isveren ? "İşverene gönderildi" : "Ödeme onayına gönder"}</Button>
           )}
-          {h.durum === "onay" && <Button onClick={() => guncelle({ durum: "odendi" })}><CheckCircle2 />{isveren ? "Tahsil edildi" : "Ödendi olarak işaretle"}</Button>}
-          {h.durum !== "taslak" && <Button variant="outline" onClick={() => guncelle({ durum: h.durum === "odendi" ? "onay" : "taslak" })}><RotateCcw />Geri al</Button>}
+          {h.durum === "onay" && <Button onClick={() => {
+            guncelle({ durum: "odendi" });
+            // Kasaya da işlenir: taşerona ödeme merkez kasadan çıkar, işverenden tahsilat girer
+            if (!kasaDeposu.al().hareketler.some((x) => x.kaynakId === h.id)) hareketEkle({
+              tarih: bugunISO(), yon: isveren ? "giris" : "cikis", hesap: MERKEZ, arac: "havale", kategori: isveren ? "Hakediş tahsilatı" : "Taşeron",
+              aciklama: `${s.firma} hakediş #${h.no}`, tutarKurus: sonuc.net, santiyeId: s.santiyeId, kaynakId: h.id,
+              cariId: cariDeposu.al().find((c) => c.ad === s.firma)?.id,
+            });
+          }}><CheckCircle2 />{isveren ? "Tahsil edildi" : "Ödendi olarak işaretle"}</Button>}
+          {h.durum !== "taslak" && <Button variant="outline" onClick={() => {
+            if (h.durum === "odendi") kasaDeposu.al().hareketler.filter((x) => x.kaynakId === h.id).forEach((x) => hareketSil(x.id));
+            guncelle({ durum: h.durum === "odendi" ? "onay" : "taslak" });
+          }}><RotateCcw />Geri al</Button>}
           <Button variant="outline" onClick={yazdir}><Printer />Yazdır / PDF</Button>
           {!isveren && sonuc.brut > 0 && (
             <Button asChild variant="ghost">
@@ -584,7 +596,7 @@ function YeniSozlesmePenceresi({ varsayilanTaraf, varsayilanSantiye, onKapat }: 
             <div className="space-y-2">
               <Label htmlFor="s-santiye">Şantiye</Label>
               <NativeSelect id="s-santiye" value={santiyeId} onChange={(e) => setSantiyeId(e.target.value)}>
-                {SANTIYELER.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+                {santiyeListesi().map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
               </NativeSelect>
             </div>
           </div>

@@ -164,6 +164,6 @@ export const satisDeposu = depoOlustur<Satis[]>(ORNEK_SATISLAR, (ilk) => {
   const k = gunFarki(DEMO_BUGUN, bugunISO());
   if (!k) return ilk;
   return ilk.map((s) => ({ ...s, tarih: gunEkle(s.tarih, k), taksitler: s.taksitler.map((t) => ({ ...t, tarih: gunEkle(t.tarih, k), odendi: t.odendi ? gunEkle(t.odendi, k) : undefined })) }));
-});
-export const secimDeposu = depoOlustur<Secim[]>(ORNEK_SECIMLER, (ilk) => kaydir(ilk, ["sonTarih"]));
-export const talepDeposu = depoOlustur<DegisiklikTalebi[]>(ORNEK_TALEPLER, (ilk) => kaydir(ilk, ["tarih"]));
+}, "sr-satis");
+export const secimDeposu = depoOlustur<Secim[]>(ORNEK_SECIMLER, (ilk) => kaydir(ilk, ["sonTarih"]), "sr-secim");
+export const talepDeposu = depoOlustur<DegisiklikTalebi[]>(ORNEK_TALEPLER, (ilk) => kaydir(ilk, ["tarih"]), "sr-talep");

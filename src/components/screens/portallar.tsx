@@ -19,7 +19,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useDepo } from "@/lib/depo";
 import { KATEGORI_ADI, type DokumanKategori } from "@/lib/dokuman";
-import { SANTIYELER, bugunISO, goreliGun, santiyeBul } from "@/lib/ornek-veri";
+import { santiyeListesi, bugunISO, goreliGun, santiyeBul } from "@/lib/ornek-veri";
 import {
   BOLUMLER, DAIRE_PLANI, PAYLASILABILIR_KATEGORILER, PORTAL_ROL_ADI, baglantiGuncelle, daireBilgisi, portalAdresi, portalDeposu, yeniBaglanti,
   type PortalBaglantisi, type PortalBolum, type PortalRol,
@@ -69,7 +69,7 @@ export function PortallarEkrani() {
       <div className="mt-4">
         <NativeSelect value={santiye} onChange={(e) => setSantiye(e.target.value)} aria-label="Şantiye" className="h-11 w-auto">
           <option value="hepsi">Tüm şantiyeler</option>
-          {SANTIYELER.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+          {santiyeListesi().map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
         </NativeSelect>
       </div>
 
@@ -262,7 +262,7 @@ function BaglantiPenceresi({ b, varsayilanSantiye, onKapat }: { b?: PortalBaglan
           <div className="space-y-2">
             <Label htmlFor="p-santiye">Şantiye</Label>
             <NativeSelect id="p-santiye" value={santiyeId} disabled={!!b} onChange={(e) => { setSantiyeId(e.target.value); setDaireler([]); }}>
-              {SANTIYELER.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+              {santiyeListesi().map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
             </NativeSelect>
           </div>
           <div className="grid grid-cols-2 gap-3">

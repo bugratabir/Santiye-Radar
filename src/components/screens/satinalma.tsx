@@ -21,7 +21,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { sayiOku, useDepo } from "@/lib/depo";
 import { fmtKurus, fmtMilyon, fmtSayi, fmtTL, KDV_ORANI } from "@/lib/hesap";
 import { useKesinOdemeler } from "@/lib/odemeler";
-import { DEMO_SEF_ID, SANTIYELER, bugunISO, gunEkle, gunFarki, kullaniciBul, santiyeBul, tarihMetni } from "@/lib/ornek-veri";
+import { DEMO_SEF_ID, santiyeListesi, bugunISO, gunEkle, gunFarki, kullaniciBul, santiyeBul, tarihMetni } from "@/lib/ornek-veri";
 import {
   ODEME_SEKLI_ADI, SATIN_ALMA_DURUM_ADI, odemeBilgisi, rolKullanici, satinAlmaDeposu, satinAlmaGuncelle, secilenTeklif, teklifOne, teklifTutari,
   teslimAl, teslimEdilen, yeniTalepOlustur, type OdemeSekli, type SatinAlma, type SatinAlmaDurumu, type Teklif,
@@ -150,7 +150,7 @@ export function SatinAlmaEkrani() {
         {rol !== "sef" && (
           <NativeSelect value={santiye} onChange={(e) => setSantiye(e.target.value)} aria-label="Şantiye" className="h-11 w-auto">
             <option value="hepsi">Tüm şantiyeler</option>
-            {SANTIYELER.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+            {santiyeListesi().map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
           </NativeSelect>
         )}
       </div>
@@ -597,7 +597,7 @@ function YeniTalepPenceresi({ santiyeSabit, varsayilanSantiye, onKapat }: { sant
             <div className="space-y-2">
               <Label htmlFor="y-santiye">Şantiye</Label>
               <NativeSelect id="y-santiye" value={santiyeId} onChange={(e) => setSantiyeId(e.target.value)}>
-                {SANTIYELER.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+                {santiyeListesi().map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
               </NativeSelect>
             </div>
           )}

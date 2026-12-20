@@ -73,7 +73,7 @@ export const cekDeposu = depoOlustur<Cek[]>(ORNEK, (ilk) => {
   const kayma = gunFarki(DEMO_BUGUN, bugunISO());
   if (!kayma) return ilk;
   return ilk.map((c) => ({ ...c, duzenleme: gunEkle(c.duzenleme, kayma), vade: gunEkle(c.vade, kayma), ciroTarihi: c.ciroTarihi ? gunEkle(c.ciroTarihi, kayma) : undefined }));
-});
+}, "sr-cek");
 
 export const cekEkle = (c: Cek) => cekDeposu.ayarla((l) => [c, ...l]);
 export const cekGuncelle = (id: string, d: Partial<Cek>) => cekDeposu.ayarla((l) => l.map((c) => (c.id === id ? { ...c, ...d } : c)));

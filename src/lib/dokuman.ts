@@ -87,7 +87,7 @@ export const dokumanDeposu = depoOlustur<Dokuman[]>(ORNEK, (ilk) => {
     });
     return y;
   });
-});
+}, "sr-dokuman");
 
 /** Aynı pafta grubunda daha yeni revizyon varsa eski sayılır */
 export function eskiRevizyon(d: Dokuman, tum: Dokuman[]) {

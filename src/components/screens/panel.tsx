@@ -9,6 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { AppLink, useBugun, useDurum } from "@/lib/uygulama";
 import { santiyeIlerlemesi } from "@/lib/is-programi";
 import { nakitTahmini } from "@/lib/tahmin";
+import { planDeposu } from "@/lib/plan";
 import { fmtMilyon, fmtTL } from "@/lib/hesap";
 import { AI_UYARILARI, AYLIK_HARCAMA, GELECEK_AY, TAHMIN_AYLARI, goreliGun, kullaniciBul, santiyeBul } from "@/lib/ornek-veri";
 import { DurumRozeti, HAVA_IKON, OrnekVeriNotu, santiyeRengi, SeviyeIkonu } from "./ortak";
@@ -30,7 +31,8 @@ const kasimToplam = (() => {
 export function PanelEkrani() {
   const { fiyatlar, raporlar, santiyeler, programlar } = useDurum();
   const bugun = useBugun();
-  const t = React.useMemo(() => nakitTahmini(fiyatlar, santiyeler), [fiyatlar, santiyeler]);
+  const planlar = useDepo(planDeposu);
+  const t = React.useMemo(() => nakitTahmini(fiyatlar, santiyeler, planlar), [fiyatlar, santiyeler, planlar]);
   const ocak = t.toplam[0];
   const fark = ((ocak - kasimToplam) / kasimToplam) * 100;
   const projeDurumlari = santiyeler.map((s) => ({ s, d: santiyeIlerlemesi(s, programlar, bugun) }));

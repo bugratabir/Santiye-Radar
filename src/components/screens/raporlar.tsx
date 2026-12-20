@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { NativeSelect } from "@/components/ui/select";
 import { AppLink, useBugun, useDurum } from "@/lib/uygulama";
-import { DEMO_SEF_ID, HAVA_ADLARI, SANTIYELER, kullaniciBul, santiyeBul, tarihMetni, type GunlukRapor } from "@/lib/ornek-veri";
+import { DEMO_SEF_ID, HAVA_ADLARI, santiyeListesi, kullaniciBul, santiyeBul, tarihMetni, type GunlukRapor } from "@/lib/ornek-veri";
 import { acilEksik, eksikGunSayisi, santiyeMDurumu, uyumSeridi } from "@/lib/santiye-m";
 import { HAVA_IKON, OrnekVeriNotu } from "./ortak";
 import { AylikDefterPenceresi, SantiyeMAktarPenceresi, SantiyeMRozeti, SantiyeMSeridi, SeritAciklamasi } from "./santiye-m";
@@ -20,8 +20,8 @@ export function RaporlarEkrani() {
   const [aktar, setAktar] = React.useState<GunlukRapor | null>(null);
   const [defter, setDefter] = React.useState<string | null>(null);
   const liste = raporlar.filter((r) => (rol === "sef" ? r.santiyeId === sefSantiye : filtre === "hepsi" || r.santiyeId === filtre));
-  const uyumSantiyeleri = rol === "sef" ? SANTIYELER.filter((s) => s.id === sefSantiye) : SANTIYELER.filter((s) => filtre === "hepsi" || s.id === filtre);
-  const defterSantiye = rol === "sef" ? sefSantiye : filtre === "hepsi" ? SANTIYELER[0].id : filtre;
+  const uyumSantiyeleri = rol === "sef" ? santiyeListesi().filter((s) => s.id === sefSantiye) : santiyeListesi().filter((s) => filtre === "hepsi" || s.id === filtre);
+  const defterSantiye = rol === "sef" ? sefSantiye : filtre === "hepsi" ? santiyeListesi()[0].id : filtre;
 
   return (
     <>
@@ -39,7 +39,7 @@ export function RaporlarEkrani() {
         <div className="mb-4 max-w-xs">
           <NativeSelect value={filtre} onChange={(e) => setFiltre(e.target.value)} aria-label="Şantiye filtresi">
             <option value="hepsi">Tüm şantiyeler</option>
-            {SANTIYELER.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+            {santiyeListesi().map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
           </NativeSelect>
         </div>
       )}

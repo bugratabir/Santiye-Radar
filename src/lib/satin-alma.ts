@@ -150,7 +150,7 @@ export const satinAlmaDeposu = depoOlustur<SatinAlma[]>(ORNEK_SATIN_ALMALAR, (il
     });
     return y;
   });
-});
+}, "sr-satinAlma");
 
 export const satinAlmaGuncelle = (id: string, degisen: Partial<SatinAlma>) =>
   satinAlmaDeposu.ayarla((l) => l.map((x) => (x.id === id ? { ...x, ...degisen } : x)));

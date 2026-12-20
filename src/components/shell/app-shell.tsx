@@ -5,7 +5,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AppLink, EKRAN_YETKI, useDurum, useNav, type Ekran } from "@/lib/uygulama";
-import { BILDIRIMLER, DEMO_SEF_ID, ROL_ADLARI, SIRKET, kullaniciBul, santiyeBul, type Rol } from "@/lib/ornek-veri";
+import { useDepo } from "@/lib/depo";
+import { BILDIRIMLER, DEMO_SEF_ID, ROL_ADLARI, sirketDeposu, kullaniciBul, santiyeBul, type Rol } from "@/lib/ornek-veri";
 import { Button } from "@/components/ui/button";
 import { MENU, TUM_OGELER, type MenuKategorisi, type MenuOgesi } from "./menu";
 import { CevrimdisiSeridi, CevrimdisiYonetici } from "@/components/cevrimdisi";
@@ -103,6 +104,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const alt: Oge[] = [...ALT_MENU[rol].map((e) => MODULLER.find((m) => m.ekran === e)!), { ekran: "menu", ad: "Menü", ikon: MenuIkon }];
   const okunmamis = BILDIRIMLER.filter((b) => !b.okundu && b.rol.includes(rol)).length;
   const yetkili = EKRAN_YETKI[ekran]?.includes(rol) ?? true;
+  const sirket = useDepo(sirketDeposu);
 
   return (
     <TemaCtx.Provider value={{ tema, sec: temaSec }}>
@@ -114,7 +116,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex items-center gap-2.5 px-6 pt-7 pb-4">
           <div className="leading-tight">
             <div className="font-display text-xl font-bold">ŞantiyeRadar</div>
-            <div className="text-xs text-muted-foreground">{SIRKET.kisaAd}</div>
+            <div className="text-xs text-muted-foreground">{sirket.kisaAd}</div>
           </div>
         </div>
         <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-3 pt-3">

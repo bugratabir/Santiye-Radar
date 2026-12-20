@@ -19,7 +19,7 @@ import { useBugun, useDurum } from "@/lib/uygulama";
 import { damgaZamani, fotoSikistir } from "@/lib/foto-sikistir";
 import { konumAl, konumMetni } from "@/lib/hava-durumu";
 import {
-  DEMO_SEF_ID, GOREV_DURUM_ADLARI, SANTIYELER, SORUMLULAR, bugunISO, gunEkle, gunFarki, goreliGun, kullaniciBul, santiyeBul,
+  DEMO_SEF_ID, GOREV_DURUM_ADLARI, santiyeListesi, SORUMLULAR, bugunISO, gunEkle, gunFarki, goreliGun, kullaniciBul, santiyeBul,
   type Gorev, type GorevDurumu, type GorevTuru,
 } from "@/lib/ornek-veri";
 import { cn } from "@/lib/utils";
@@ -238,7 +238,7 @@ export function GorevlerEkrani() {
       </div>
       <OrnekVeriNotu className="mt-6" />
 
-      {yeniAcik && <YeniKayitPenceresi key={pencereNo} acik={yeniAcik} onKapat={() => setYeniAcik(false)} varsayilanSantiye={santiyeId ?? sefSantiye ?? SANTIYELER[0].id} santiyeSabit={rol === "sef"} />}
+      {yeniAcik && <YeniKayitPenceresi key={pencereNo} acik={yeniAcik} onKapat={() => setYeniAcik(false)} varsayilanSantiye={santiyeId ?? sefSantiye ?? santiyeListesi()[0].id} santiyeSabit={rol === "sef"} />}
     </>
   );
 }
@@ -330,7 +330,7 @@ function YeniKayitPenceresi({ acik, onKapat, varsayilanSantiye, santiyeSabit }: 
             <div className="space-y-2">
               <Label htmlFor="g-santiye">Şantiye</Label>
               <NativeSelect id="g-santiye" value={santiyeId} onChange={(e) => setSantiyeId(e.target.value)}>
-                {SANTIYELER.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+                {santiyeListesi().map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
               </NativeSelect>
             </div>
           )}

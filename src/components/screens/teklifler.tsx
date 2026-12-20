@@ -11,7 +11,7 @@ import { NativeSelect } from "@/components/ui/select";
 import { CsvButonu } from "@/components/csv-butonu";
 import { csvTL } from "@/lib/csv";
 import { useDepo, sayiOku } from "@/lib/depo";
-import { SIRKET } from "@/lib/ornek-veri";
+import { sirketBilgisi } from "@/lib/ornek-veri";
 import { TEKLIF_DURUM_ADI, teklifDeposu, teklifGuncelle, teklifHesapla, type Teklif, type TeklifDurumu, type TeklifSatiri } from "@/lib/teklif";
 import { useBugun, useDurum, useNav } from "@/lib/uygulama";
 import { cn } from "@/lib/utils";
@@ -95,7 +95,7 @@ function TeklifDuzenle({ t }: { t: Teklif }) {
     if (!w) return;
     const tl = (k: number) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(k / 100);
     w.document.write(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>${t.no}</title><style>body{font-family:system-ui,sans-serif;margin:32px;color:#222}table{width:100%;border-collapse:collapse;margin-top:16px}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left;font-size:13px}td.s{text-align:right}h1{font-size:20px;margin:0}.alt{color:#666;font-size:13px}.top td{border:none;padding:3px 6px}</style></head><body>
-      <h1>${SIRKET.ad}</h1><div class="alt">Teklif ${t.no} · ${t.tarih} · ${t.gecerlilikGun} gün geçerlidir</div>
+      <h1>${sirketBilgisi().ad}</h1><div class="alt">Teklif ${t.no} · ${t.tarih} · ${t.gecerlilikGun} gün geçerlidir</div>
       <p><b>Sayın ${t.musteri || "—"}</b><br>${t.isAdi}${t.konum ? " · " + t.konum : ""}</p>
       <table><tr><th>#</th><th>İş kalemi</th><th>Miktar</th><th>Birim</th><th>Birim fiyat</th><th>Tutar</th></tr>
       ${h.satirlar.map((s, i) => { const oran = h.maliyet ? h.kdvHaric / h.maliyet : 1; return `<tr><td>${i + 1}</td><td>${s.aciklama}</td><td class="s">${s.miktar.toLocaleString("tr-TR")}</td><td>${s.birim}</td><td class="s">${tl(Math.round(s.birimFiyat * 100 * oran))}</td><td class="s">${tl(Math.round(s.tutar * oran))}</td></tr>`; }).join("")}

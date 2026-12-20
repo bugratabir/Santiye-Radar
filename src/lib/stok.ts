@@ -94,8 +94,8 @@ const ORNEK_HAREKETLER: StokHareketi[] = [
 
 /** Örnek depo: Kartal Konut Projesi B Blok (s1) */
 export const STOK_SANTIYE_ID = "s1";
-export const stokDeposu = depoOlustur<StokKalemi[]>(STOK_BASLANGIC);
-export const hareketDeposu = depoOlustur<StokHareketi[]>(ORNEK_HAREKETLER);
+export const stokDeposu = depoOlustur<StokKalemi[]>(STOK_BASLANGIC, undefined, "sr-stok");
+export const hareketDeposu = depoOlustur<StokHareketi[]>(ORNEK_HAREKETLER, undefined, "sr-hareket");
 
 const bugunKisa = () => new Date().toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
 

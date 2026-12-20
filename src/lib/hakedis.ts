@@ -283,9 +283,9 @@ export const ORNEK_HAKEDISLER: Hakedis[] = [
   hk("h16", "i2", 13, "2026-12", { i2k1: 3 }, "taslak"),
 ];
 
-export const sozlesmeDeposu = depoOlustur<Sozlesme[]>(ORNEK_SOZLESMELER);
-export const hakedisDeposu = depoOlustur<Hakedis[]>(ORNEK_HAKEDISLER);
-export const ekIsDeposu = depoOlustur<EkIs[]>(ORNEK_EK_ISLER);
+export const sozlesmeDeposu = depoOlustur<Sozlesme[]>(ORNEK_SOZLESMELER, undefined, "sr-sozlesme");
+export const hakedisDeposu = depoOlustur<Hakedis[]>(ORNEK_HAKEDISLER, undefined, "sr-hakedis");
+export const ekIsDeposu = depoOlustur<EkIs[]>(ORNEK_EK_ISLER, undefined, "sr-ekIs");
 
 /** Kasa ve panel için: kapanmamış hakedişlerin net tutarları */
 export function acikHakedisler(sozlesmeler: Sozlesme[], hakedisler: Hakedis[], ekIsler: EkIs[]) {

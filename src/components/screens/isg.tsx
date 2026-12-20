@@ -23,7 +23,7 @@ import {
   dokumDeposu, isgKontrolDeposu, kirimDegerlendir, kontrolOzeti, olayDeposu, onerilenNumune, sgkSonGun, zimmetDeposu,
   type Dokum, type IsgCevap, type IsgKontrol, type IsgMaddeId, type KkdZimmet, type Olay, type Yaralanma,
 } from "@/lib/isg";
-import { DEMO_SEF_ID, SANTIYELER, SIRKET, type Gorev, bugunISO, gunEkle, gunFarki, kullaniciBul, santiyeBul, tarihMetni } from "@/lib/ornek-veri";
+import { DEMO_SEF_ID, santiyeListesi, sirketBilgisi, type Gorev, bugunISO, gunEkle, gunFarki, kullaniciBul, santiyeBul, tarihMetni } from "@/lib/ornek-veri";
 import { rolKullanici } from "@/lib/satin-alma";
 import { useBugun, useDurum } from "@/lib/uygulama";
 import { cn } from "@/lib/utils";
@@ -76,7 +76,7 @@ export function IsgEkrani() {
   const olaylar = useDepo(olayDeposu);
   const dokumler = useDepo(dokumDeposu);
   const kapsam = <T extends { santiyeId: string }>(l: T[]) => l.filter((x) => !santiyeId || x.santiyeId === santiyeId);
-  const santiyeler = SANTIYELER.filter((s) => !santiyeId || s.id === santiyeId);
+  const santiyeler = santiyeListesi().filter((s) => !santiyeId || s.id === santiyeId);
   const bugunYapilmayan = santiyeler.filter((s) => !kontroller.some((k) => k.santiyeId === s.id && k.tarih === bugun)).length;
   const sgkBekleyen = kapsam(olaylar).filter((o) => o.tur === "kaza" && !o.sgkBildirildi).length;
   const son30 = kapsam(olaylar).filter((o) => gunFarki(o.tarih, bugun) <= 30);
@@ -104,7 +104,7 @@ export function IsgEkrani() {
         {rol !== "sef" && (
           <NativeSelect value={santiye} onChange={(e) => setSantiye(e.target.value)} aria-label="Şantiye" className="h-11 w-auto">
             <option value="hepsi">Tüm şantiyeler</option>
-            {SANTIYELER.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+            {santiyeListesi().map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
           </NativeSelect>
         )}
       </div>
@@ -163,7 +163,7 @@ function KontrolBolumu({ santiyeId }: { santiyeId?: string }) {
   const bugun = useBugun();
   const kontroller = useDepo(isgKontrolDeposu);
   const [acik, setAcik] = React.useState<string | null>(null);
-  const santiyeler = SANTIYELER.filter((s) => !santiyeId || s.id === santiyeId);
+  const santiyeler = santiyeListesi().filter((s) => !santiyeId || s.id === santiyeId);
   const gecmis = kontroller.filter((k) => !santiyeId || k.santiyeId === santiyeId).sort((a, b) => b.tarih.localeCompare(a.tarih) || b.saat.localeCompare(a.saat));
 
   return (
@@ -357,7 +357,7 @@ function OlayBolumu({ santiyeId }: { santiyeId?: string }) {
           </Card>
         );
       })}
-      {yeni && <OlayPenceresi varsayilanSantiye={santiyeId ?? SANTIYELER[0].id} santiyeSabit={rol === "sef"} onKapat={() => setYeni(false)} />}
+      {yeni && <OlayPenceresi varsayilanSantiye={santiyeId ?? santiyeListesi()[0].id} santiyeSabit={rol === "sef"} onKapat={() => setYeni(false)} />}
       {tutanak && <TutanakPenceresi olay={tutanak} onKapat={() => setTutanak(null)} />}
     </div>
   );
@@ -403,7 +403,7 @@ function OlayPenceresi({ varsayilanSantiye, santiyeSabit, onKapat }: { varsayila
           </div>
           {!santiyeSabit && (
             <NativeSelect aria-label="Şantiye" value={santiyeId} onChange={(e) => setSantiyeId(e.target.value)}>
-              {SANTIYELER.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+              {santiyeListesi().map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
             </NativeSelect>
           )}
           <div className="grid grid-cols-2 gap-3">
@@ -443,7 +443,7 @@ function TutanakPenceresi({ olay: o, onKapat }: { olay: Olay; onKapat: () => voi
         <div data-yazdir className="mt-4 rounded-xl border bg-white p-5 text-[13px] text-neutral-900">
           <div className="border-b pb-3">
             <div className="text-base font-bold">{o.tur === "kaza" ? "İŞ KAZASI TESPİT TUTANAĞI" : "RAMAK KALA OLAY BİLDİRİMİ"}</div>
-            <div>{SIRKET.ad}</div>
+            <div>{sirketBilgisi().ad}</div>
             <div>{s?.ad} · {s?.konum}</div>
           </div>
           <dl className="mt-3 grid grid-cols-[9rem_minmax(0,1fr)] gap-x-3 gap-y-1.5">
@@ -479,7 +479,7 @@ function KkdBolumu({ santiyeId }: { santiyeId?: string }) {
   const eksik = Object.entries(ISG_CALISANLARI)
     .filter(([s]) => !santiyeId || s === santiyeId)
     .flatMap(([s, l]) => l.filter((c) => !zimmetler.some((z) => z.santiyeId === s && z.calisan === c.ad)).map((c) => ({ ...c, santiyeId: s })));
-  const varsayilan = santiyeId ?? SANTIYELER[0].id;
+  const varsayilan = santiyeId ?? santiyeListesi()[0].id;
 
   return (
     <div className="space-y-3">
@@ -532,7 +532,7 @@ function KkdBolumu({ santiyeId }: { santiyeId?: string }) {
             <div data-yazdir className="mt-4 rounded-xl border bg-white p-5 text-[13px] text-neutral-900">
               <div className="border-b pb-3">
                 <div className="text-base font-bold">KİŞİSEL KORUYUCU DONANIM ZİMMET TUTANAĞI</div>
-                <div>{SIRKET.ad} · {santiyeBul(tutanak.santiyeId)?.ad}</div>
+                <div>{sirketBilgisi().ad} · {santiyeBul(tutanak.santiyeId)?.ad}</div>
               </div>
               <p className="mt-3">Aşağıda listelenen kişisel koruyucu donanımları sağlam ve eksiksiz teslim aldım. Kullanımı konusunda bilgilendirildim; çalışırken kullanacağımı, kaybolur veya hasar görürse bildireceğimi kabul ederim.</p>
               <dl className="mt-3 grid grid-cols-[8rem_minmax(0,1fr)] gap-x-3 gap-y-1">
@@ -582,7 +582,7 @@ function ZimmetPenceresi({ bilgi, santiyeSabit, onKapat }: { bilgi: { santiyeId:
         }}>
           {!santiyeSabit && (
             <NativeSelect aria-label="Şantiye" value={santiyeId} onChange={(e) => setSantiyeId(e.target.value)}>
-              {SANTIYELER.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+              {santiyeListesi().map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
             </NativeSelect>
           )}
           <div className="grid gap-3 sm:grid-cols-2">
@@ -762,7 +762,7 @@ function DokumBolumu({ santiyeId }: { santiyeId?: string }) {
         </CardContent>
       </Card>
 
-      {yeni && <DokumPenceresi varsayilanSantiye={santiyeId ?? SANTIYELER[0].id} santiyeSabit={rol === "sef"} onKapat={() => setYeni(false)} />}
+      {yeni && <DokumPenceresi varsayilanSantiye={santiyeId ?? santiyeListesi()[0].id} santiyeSabit={rol === "sef"} onKapat={() => setYeni(false)} />}
       {sonuc && <SonucPenceresi dokum={sonuc.d} gun={sonuc.gun} onKapat={() => setSonuc(null)} onKaydet={(l) => { guncelle(sonuc.d.id, sonuc.gun === 7 ? { kirim7: l } : { kirim28: l }); setSonuc(null); }} />}
     </div>
   );
@@ -790,7 +790,7 @@ function DokumPenceresi({ varsayilanSantiye, santiyeSabit, onKapat }: { varsayil
         }}>
           {!santiyeSabit && (
             <NativeSelect aria-label="Şantiye" value={santiyeId} onChange={(e) => setSantiyeId(e.target.value)}>
-              {SANTIYELER.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+              {santiyeListesi().map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
             </NativeSelect>
           )}
           <div className="space-y-2"><Label htmlFor="d-mahal">Ne dökülecek?</Label><Input id="d-mahal" value={mahal} onChange={(e) => setMahal(e.target.value)} placeholder="Örn: 7. kat döşeme ve kirişler" /></div>

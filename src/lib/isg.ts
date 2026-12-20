@@ -171,10 +171,10 @@ const kaydir = <T extends { tarih: string }>(l: T[], ek?: (x: T, k: number) => P
   return k ? l.map((x) => ({ ...x, tarih: gunEkle(x.tarih, k), ...(ek?.(x, k) ?? {}) })) : l;
 };
 
-export const isgKontrolDeposu = depoOlustur<IsgKontrol[]>(ORNEK_KONTROLLER, (l) => kaydir(l));
-export const olayDeposu = depoOlustur<Olay[]>(ORNEK_OLAYLAR, (l) => kaydir(l, (x, k) => (x.sgkBildirildi ? { sgkBildirildi: gunEkle(x.sgkBildirildi, k) } : {})));
-export const zimmetDeposu = depoOlustur<KkdZimmet[]>(ORNEK_ZIMMETLER, (l) => kaydir(l));
-export const dokumDeposu = depoOlustur<Dokum[]>(ORNEK_DOKUMLER, (l) => kaydir(l));
+export const isgKontrolDeposu = depoOlustur<IsgKontrol[]>(ORNEK_KONTROLLER, (l) => kaydir(l), "sr-isgKontrol");
+export const olayDeposu = depoOlustur<Olay[]>(ORNEK_OLAYLAR, (l) => kaydir(l, (x, k) => (x.sgkBildirildi ? { sgkBildirildi: gunEkle(x.sgkBildirildi, k) } : {})), "sr-olay");
+export const zimmetDeposu = depoOlustur<KkdZimmet[]>(ORNEK_ZIMMETLER, (l) => kaydir(l), "sr-zimmet");
+export const dokumDeposu = depoOlustur<Dokum[]>(ORNEK_DOKUMLER, (l) => kaydir(l), "sr-dokum");
 
 export const ISG_CALISANLARI: Record<string, { ad: string; gorevi: string }[]> = {
   s1: [
