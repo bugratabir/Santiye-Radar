@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { NativeSelect } from "@/components/ui/select";
+import { TarihFiltresi, TUM_TARIHLER, tarihUyar, type TarihFiltresiDegeri } from "@/components/tarih-filtresi";
 import { AppLink, useBugun, useDurum } from "@/lib/uygulama";
 import { DEMO_SEF_ID, HAVA_ADLARI, SANTIYELER, kullaniciBul, santiyeBul, tarihMetni, type GunlukRapor } from "@/lib/ornek-veri";
 import { acilEksik, eksikGunSayisi, santiyeMDurumu, uyumSeridi } from "@/lib/santiye-m";
@@ -17,9 +18,10 @@ export function RaporlarEkrani() {
   const bugun = useBugun();
   const sefSantiye = kullaniciBul(DEMO_SEF_ID)?.santiyeId;
   const [filtre, setFiltre] = React.useState("hepsi");
+  const [tarih, setTarih] = React.useState<TarihFiltresiDegeri>(TUM_TARIHLER);
   const [aktar, setAktar] = React.useState<GunlukRapor | null>(null);
   const [defter, setDefter] = React.useState<string | null>(null);
-  const liste = raporlar.filter((r) => (rol === "sef" ? r.santiyeId === sefSantiye : filtre === "hepsi" || r.santiyeId === filtre));
+  const liste = raporlar.filter((r) => (rol === "sef" ? r.santiyeId === sefSantiye : filtre === "hepsi" || r.santiyeId === filtre) && tarihUyar(r.tarih, tarih, bugun));
   const uyumSantiyeleri = rol === "sef" ? SANTIYELER.filter((s) => s.id === sefSantiye) : SANTIYELER.filter((s) => filtre === "hepsi" || s.id === filtre);
   const defterSantiye = rol === "sef" ? sefSantiye : filtre === "hepsi" ? SANTIYELER[0].id : filtre;
 
@@ -35,14 +37,15 @@ export function RaporlarEkrani() {
           </div>
         }
       />
-      {rol !== "sef" && (
-        <div className="mb-4 max-w-xs">
-          <NativeSelect value={filtre} onChange={(e) => setFiltre(e.target.value)} aria-label="Şantiye filtresi">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        {rol !== "sef" && (
+          <NativeSelect value={filtre} onChange={(e) => setFiltre(e.target.value)} aria-label="Şantiye filtresi" className="h-11 w-auto">
             <option value="hepsi">Tüm şantiyeler</option>
             {SANTIYELER.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
           </NativeSelect>
-        </div>
-      )}
+        )}
+        <TarihFiltresi deger={tarih} onChange={setTarih} />
+      </div>
 
       {/* Şantiye-M uyumu: son 7 gün */}
       <Card className="mb-5">
@@ -75,7 +78,7 @@ export function RaporlarEkrani() {
       </Card>
 
       <div className="space-y-3">
-        {liste.length === 0 && <p className="rounded-lg bg-muted p-4 text-sm text-muted-foreground">Bu şantiye için rapor yok.</p>}
+        {liste.length === 0 && <p className="rounded-lg bg-muted p-4 text-sm text-muted-foreground">Bu filtrelere uyan rapor yok.</p>}
         {liste.map((r) => {
           const H = HAVA_IKON[r.hava];
           const bekliyor = santiyeMDurumu(r, bugun).tur === "bekliyor";

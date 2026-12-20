@@ -8,6 +8,7 @@ import * as React from "react";
 import { AlertTriangle, Building2, CalendarDays, Camera, CheckCircle2, Circle, Clock3, HardHat, MoreHorizontal, RefreshCw, ImagePlus, ListChecks, Loader2, MapPin, MessageCircle, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { CsvButonu } from "@/components/csv-butonu";
+import { TarihFiltresi, TUM_TARIHLER, tarihUyar, type TarihFiltresiDegeri } from "@/components/tarih-filtresi";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -91,6 +92,7 @@ export function GorevlerEkrani() {
   const sefSantiye = kullaniciBul(DEMO_SEF_ID)?.santiyeId;
   const [sekme, setSekme] = React.useState<Sekme>("hepsi");
   const [tur, setTur] = React.useState<GorevTuru | "hepsi">("hepsi");
+  const [tarih, setTarih] = React.useState<TarihFiltresiDegeri>(TUM_TARIHLER);
   const [santiye, setSantiye] = React.useState(rol === "sef" ? sefSantiye ?? "hepsi" : "hepsi");
   const [yeniAcik, setYeniAcik] = React.useState(false);
   const [pencereNo, setPencereNo] = React.useState(0);
@@ -100,7 +102,7 @@ export function GorevlerEkrani() {
 
   const santiyeId = rol === "sef" ? sefSantiye : santiye === "hepsi" ? undefined : santiye;
   const kapsam = gorevler.filter((g) => !santiyeId || g.santiyeId === santiyeId);
-  const turKapsami = kapsam.filter((g) => tur === "hepsi" || g.tur === tur);
+  const turKapsami = kapsam.filter((g) => (tur === "hepsi" || g.tur === tur) && tarihUyar(g.olusturma, tarih, bugun));
   const sekmeyeUyar = (g: Gorev, id: Sekme) =>
     SEKMELER.find((x) => x.id === id)!.durumlar.includes(g.durum) && (id !== "gecikmis" || gecikti(g, bugun));
   const liste = turKapsami
@@ -149,6 +151,7 @@ export function GorevlerEkrani() {
           <option value="eksik">Yalnızca eksik-kusur</option>
           <option value="gorev">Yalnızca görev</option>
         </NativeSelect>
+        <TarihFiltresi deger={tarih} onChange={setTarih} />
         {rol !== "sef" && (
           <NativeSelect value={santiye} onChange={(e) => setSantiye(e.target.value)} aria-label="Şantiye" className="h-11 w-auto">
             <option value="hepsi">Tüm şantiyeler</option>

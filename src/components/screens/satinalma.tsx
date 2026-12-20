@@ -8,6 +8,7 @@ import * as React from "react";
 import { AlertTriangle, Ban, Check, CheckCircle2, ImagePlus, Loader2, MessageCircle, PackageCheck, Plus, RotateCcw, Send, ShoppingCart, Siren, Trash2, Truck, X } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { CsvButonu } from "@/components/csv-butonu";
+import { TarihFiltresi, TUM_TARIHLER, tarihUyar, type TarihFiltresiDegeri } from "@/components/tarih-filtresi";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -99,13 +100,14 @@ export function SatinAlmaEkrani() {
   const finans = rol !== "sef";
   const [sekme, setSekme] = React.useState<Sekme>("acik");
   const [santiye, setSantiye] = React.useState("hepsi");
+  const [tarih, setTarih] = React.useState<TarihFiltresiDegeri>(TUM_TARIHLER);
   const [detay, setDetay] = React.useState<string | null>(null);
   const [teslim, setTeslim] = React.useState<string | null>(null);
   const [yeni, setYeni] = React.useState(false);
   const [pencereNo, setPencereNo] = React.useState(0);
 
   const santiyeId = rol === "sef" ? sefSantiye : santiye === "hepsi" ? undefined : santiye;
-  const kapsam = tum.filter((x) => !santiyeId || x.santiyeId === santiyeId);
+  const kapsam = tum.filter((x) => (!santiyeId || x.santiyeId === santiyeId) && tarihUyar(x.talepTarihi, tarih, bugun));
   const sekmeTanimi = SEKMELER.find((x) => x.id === sekme)!;
   const liste = kapsam
     .filter((x) => sekmeTanimi.durumlar.includes(x.durum))
@@ -153,6 +155,7 @@ export function SatinAlmaEkrani() {
             {SANTIYELER.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
           </NativeSelect>
         )}
+        <TarihFiltresi deger={tarih} onChange={setTarih} />
       </div>
 
       <div className="mt-4 grid gap-3 lg:grid-cols-2">

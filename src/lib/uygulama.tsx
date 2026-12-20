@@ -35,7 +35,7 @@ export type Ekran =
   | "metraj"
   | "gorevler"
   | "satinalma"
-  | "isg"
+  | "kalite"
   | "dokumanlar"
   | "makineler"
   | "portallar"
@@ -210,7 +210,7 @@ export const EKRAN_YETKI: Record<Ekran, Rol[]> = {
   metraj: ["patron", "sef"],
   gorevler: ["patron", "sef"],
   satinalma: ["patron", "muhasebe", "sef"],
-  isg: ["patron", "sef"],
+  kalite: ["patron", "sef"],
   dokumanlar: ["patron", "muhasebe", "sef"],
   makineler: ["patron", "muhasebe", "sef"],
   portallar: ["patron"],

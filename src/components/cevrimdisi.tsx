@@ -14,7 +14,7 @@ import {
 } from "@/lib/cevrimdisi";
 import { dokumanGeriKoy, type Dokuman } from "@/lib/dokuman";
 import { calismaDeposu, yakitDeposu, type Calisma, type YakitKaydi } from "@/lib/makine";
-import { isgKontrolDeposu, olayDeposu, zimmetDeposu, type IsgKontrol, type KkdZimmet, type Olay } from "@/lib/isg";
+import { sorunDeposu, type Sorun } from "@/lib/sorun";
 import type { Gorev, GunlukRapor } from "@/lib/ornek-veri";
 import { satinAlmaDeposu, type SatinAlma } from "@/lib/satin-alma";
 import { useDurum } from "@/lib/uygulama";
@@ -66,24 +66,14 @@ function geriKoy(k: GidenKayit, d: DurumRef) {
       if (!varMi(d.gorevler, g.id)) d.gorevEkle({ ...g, fotoUrl });
       break;
     }
-    case "isg": {
-      const x = k.veri as IsgKontrol;
-      isgKontrolDeposu.ayarla((l) => (varMi(l, x.id) ? l : [x, ...l]));
-      break;
-    }
-    case "olay": {
-      const x = k.veri as Olay;
-      olayDeposu.ayarla((l) => (varMi(l, x.id) ? l : [{ ...x, fotoUrl }, ...l]));
+    case "sorun": {
+      const x = k.veri as Sorun;
+      sorunDeposu.ayarla((l) => (varMi(l, x.id) ? l : [{ ...x, fotoUrl }, ...l]));
       break;
     }
     case "talep": {
       const x = k.veri as SatinAlma;
       satinAlmaDeposu.ayarla((l) => (varMi(l, x.id) ? l : [x, ...l]));
-      break;
-    }
-    case "zimmet": {
-      const x = k.veri as KkdZimmet;
-      zimmetDeposu.ayarla((l) => (varMi(l, x.id) ? l : [x, ...l]));
       break;
     }
     case "dokuman": {
@@ -155,7 +145,7 @@ export function CevrimdisiKarti() {
     <Card className="mt-2">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">{b.cevrimici ? <CloudUpload className="size-5 text-success" /> : <CloudOff className="size-5 text-warning" />}Çevrimdışı çalışma</CardTitle>
-        <CardDescription>Sinyal yokken uygulama açılır; rapor, görev, İSG ve teslim kayıtları fotoğraflarıyla telefonda saklanır, bağlantı gelince kendiliğinden gönderilir.</CardDescription>
+        <CardDescription>Sinyal yokken uygulama açılır; rapor, görev, sorun bildirimi ve teslim kayıtları fotoğraflarıyla telefonda saklanır, bağlantı gelince kendiliğinden gönderilir.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex items-center justify-between gap-3 text-sm">
