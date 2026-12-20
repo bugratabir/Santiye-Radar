@@ -7,6 +7,7 @@ import { PanelEkrani } from "./screens/panel";
 import { SantiyelerEkrani } from "./screens/santiyeler";
 import { RaporlarEkrani } from "./screens/raporlar";
 import { RaporEkrani } from "./screens/rapor";
+import { AnalizEkrani } from "./screens/analiz";
 import { PlanEkrani } from "./screens/plan";
 import { IsProgramiEkrani } from "./screens/is-programi";
 import { TercihlerEkrani } from "./screens/tercihler";
@@ -34,6 +35,7 @@ const UYGULAMA: Partial<Record<Ekran, () => React.ReactElement>> = {
   santiyeler: SantiyelerEkrani,
   raporlar: RaporlarEkrani,
   rapor: RaporEkrani,
+  analiz: AnalizEkrani,
   plan: PlanEkrani,
   isprogrami: IsProgramiEkrani,
   ayarlar: AyarlarEkrani,

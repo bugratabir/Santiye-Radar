@@ -6,7 +6,7 @@
 import {
   Banknote, Bell, Boxes, Building2, CalendarRange, ChartGantt, ClipboardList, FileSpreadsheet, FolderOpen, Handshake, HardHat, Home,
   Landmark, LayoutDashboard, ListChecks, Ruler, Settings, Share2, ShieldCheck, ShoppingCart, SquarePen, Tractor, UserCheck, Wallet, PlayCircle,
-  ClipboardCheck, Coins, IdCard, Package, PenLine, Sheet, Users,
+  ChartPie, ClipboardCheck, Coins, IdCard, Package, PenLine, Sheet, Users,
 } from "lucide-react";
 import type { Ekran } from "@/lib/uygulama";
 
@@ -20,6 +20,7 @@ export const MENU: MenuKategorisi[] = [
     ikon: LayoutDashboard,
     ogeler: [
       { ekran: "panel", ad: "Ana Panel", kisa: "Panel", ikon: LayoutDashboard },
+      { ekran: "analiz", ad: "Raporlar ve Analiz", kisa: "Analiz", ikon: ChartPie, yeni: true },
       { ekran: "santiyeler", ad: "Şantiyeler", ikon: Building2 },
       { ekran: "devameden", ad: "Devam Eden Şantiye Ekle", kisa: "Şantiye ekle", ikon: PlayCircle, yeni: true },
     ],
