@@ -156,7 +156,7 @@ export function PersonelEkrani() {
             <ul className="divide-y divide-turuncu-cizgi">
               {sonuc.map((x) => {
                 const kisiUyari = uyarilar.filter((u) => u.personelId === x.id);
-                const gizli = !finans && x.grup === "kadro";
+                const gizli = !finans;
                 return (
                   <li key={x.id}>
                     <button className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-secondary/60 sm:px-5" onClick={() => setDetay(x.id)}>
@@ -227,7 +227,7 @@ function DetayPenceresi({ x, bugun, finans, santiyeSec, santiyeler, onKapat }: {
   x: Personel; bugun: string; finans: boolean; santiyeSec: boolean; santiyeler: SantiyeOzeti[]; onKapat: () => void;
 }) {
   const [cikisSor, setCikisSor] = React.useState(false);
-  const gizli = !finans && x.grup === "kadro";
+  const gizli = !finans;
   const santiyeAdi = x.santiyeId ? santiyeler.find((s) => s.id === x.santiyeId)?.ad ?? "Şantiye" : "Merkez ofis";
   return (
     <Dialog open onOpenChange={(a) => !a && onKapat()}>
@@ -324,6 +324,9 @@ export function PersonelEklePenceresi({ acik, rol, bugun, santiyeler, varsayilan
   acik: boolean; rol: string; bugun: string; santiyeler: SantiyeOzeti[]; varsayilanSantiye: string; onKapat: () => void; onEkle: (x: Personel) => void;
 }) {
   const sef = rol === "sef";
+  // Şef ücret girmez ve görmez: usta/işçinin yevmiyesi birim fiyat kartındaki ortalamayla açılır, patron Personel ekranından düzeltir.
+  const { fiyatlar } = useDurum();
+  const varsayilanYevmiye = fiyatlar.find((f) => f.id === "yevmiye")?.fiyat ?? 2400;
   const [grup, setGrup] = React.useState<PersonelGrubu>("saha");
   const [ad, setAd] = React.useState("");
   const [gorev, setGorev] = React.useState(GOREVLER.saha[0]);
@@ -338,7 +341,7 @@ export function PersonelEklePenceresi({ acik, rol, bugun, santiyeler, varsayilan
   const gruplar: PersonelGrubu[] = sadeceSaha ? ["saha"] : sef ? ["saha", "taseron"] : ["saha", "kadro", "taseron"];
   const grupSec = (g: PersonelGrubu) => { setGrup(g); setGorev(GOREVLER[g][0]); if (g === "kadro" && !ucret) setUcret(""); };
   const ucretTL = sayiOku(ucret);
-  const tamam = ad.trim().split(/\s+/).length >= 2 && (grup === "taseron" ? firma.trim().length > 1 : ucretTL > 0);
+  const tamam = ad.trim().split(/\s+/).length >= 2 && (grup === "taseron" ? firma.trim().length > 1 : sef || ucretTL > 0);
 
   return (
     <Dialog open={acik} onOpenChange={(a) => !a && onKapat()}>
@@ -375,7 +378,7 @@ export function PersonelEklePenceresi({ acik, rol, bugun, santiyeler, varsayilan
           </div>
           {grup === "taseron" ? (
             <div className="space-y-2"><Label htmlFor="pe-firma">Taşeron firma</Label><Input id="pe-firma" value={firma} onChange={(e) => setFirma(e.target.value)} placeholder="Örn: Aksu Elektrik Ltd." /></div>
-          ) : (
+          ) : sef ? null : (
             <div className="space-y-2">
               <Label htmlFor="pe-ucret">{grup === "kadro" ? "Aylık net maaş (TL)" : "Günlük yevmiye (TL)"}</Label>
               <Input id="pe-ucret" inputMode="decimal" value={ucret} onChange={(e) => setUcret(e.target.value)} placeholder={grup === "kadro" ? "Örn: 65.000" : "Örn: 2.400"} />
@@ -411,7 +414,7 @@ export function PersonelEklePenceresi({ acik, rol, bugun, santiyeler, varsayilan
             santiyeId: santiyeId === MERKEZ ? undefined : santiyeId,
             telefon: telefon.trim() || undefined,
             ucretTipi: grup === "kadro" ? "aylik" : "gunluk",
-            ucret: grup === "taseron" ? 0 : ucretTL,
+            ucret: grup === "taseron" ? 0 : sef ? varsayilanYevmiye : ucretTL,
             taseronFirma: grup === "taseron" ? firma.trim() : undefined,
             iseGiris: iseGiris || bugun,
             sgkGirisi: grup === "taseron" ? true : sgk,

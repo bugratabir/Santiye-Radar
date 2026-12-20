@@ -148,16 +148,17 @@
   --chart-last-top: #AC89CC; --chart-last-mid: #C09FDC; --chart-last-bottom: #D0B6E6;
 }
 
-/* Almost-white card surfaces: tint only, never saturated fills. Inputs remain neutral. */
+/* Kart yüzeyleri: kırık beyaz. Tema rengi yalnızca belli belirsiz bir ton olarak girer;
+   sayfa zemininden (--background) net ayrışsın diye neredeyse beyaz tutulur. Girdiler nötr kalır. */
 :root:not([data-theme="dark"]):not(.dark) {
-  --card: #FFFBF8;
+  --card: #FFFEFC;
   --yuzey: var(--card);
 }
-:root[data-accent="blue"]:not([data-theme="dark"]):not(.dark) { --card: #FCFDFF; }
-:root[data-accent="red"]:not([data-theme="dark"]):not(.dark) { --card: #FFFAFA; }
-:root[data-accent="yellow"]:not([data-theme="dark"]):not(.dark) { --card: #FFFDF7; }
-:root[data-accent="green"]:not([data-theme="dark"]):not(.dark) { --card: #FAFDFB; }
-:root[data-accent="purple"]:not([data-theme="dark"]):not(.dark) { --card: #FCFAFE; }
+:root[data-accent="blue"]:not([data-theme="dark"]):not(.dark) { --card: #FEFEFF; }
+:root[data-accent="red"]:not([data-theme="dark"]):not(.dark) { --card: #FFFEFD; }
+:root[data-accent="yellow"]:not([data-theme="dark"]):not(.dark) { --card: #FFFEFB; }
+:root[data-accent="green"]:not([data-theme="dark"]):not(.dark) { --card: #FDFEFD; }
+:root[data-accent="purple"]:not([data-theme="dark"]):not(.dark) { --card: #FEFDFF; }
 
 @theme inline {
   --color-info-text: var(--info-text);
@@ -274,20 +275,19 @@
   body:has([data-yazdir]) [data-yazdir] input { border: 0; box-shadow: none; padding: 0; }
 }
 
-/* Modül başlık bandı: vurgu renginden türeyen koyu geçiş, içindeki düğmeler banda uyar */
+/* Modül başlık bandı: vurgu renginin açık tonunda yumuşak geçiş, içindeki düğmeler banda uyar */
 .ekran-bandi {
   background: linear-gradient(120deg,
-    color-mix(in srgb, var(--primary) 92%, #fff),
-    color-mix(in srgb, var(--primary) 62%, #000) 60%,
-    color-mix(in srgb, var(--primary) 28%, #000));
-  box-shadow: 0 10px 30px -14px color-mix(in srgb, var(--primary) 60%, transparent);
+    color-mix(in srgb, var(--primary) 72%, #fff),
+    color-mix(in srgb, var(--primary) 88%, #fff));
+  box-shadow: 0 8px 24px -16px color-mix(in srgb, var(--primary) 50%, transparent);
 }
 .ekran-bandi-sag [data-slot="button"] {
-  border-color: rgb(255 255 255 / .3);
-  background: rgb(255 255 255 / .12);
+  border-color: rgb(255 255 255 / .4);
+  background: rgb(255 255 255 / .15);
   color: #fff;
 }
-.ekran-bandi-sag [data-slot="button"]:hover { background: rgb(255 255 255 / .2); }
+.ekran-bandi-sag [data-slot="button"]:hover { background: rgb(255 255 255 / .25); }
 .ekran-bandi-sag [data-slot="button"].bg-accent {
   border-color: transparent;
   background: #fff;

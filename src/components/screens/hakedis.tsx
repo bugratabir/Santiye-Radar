@@ -6,7 +6,7 @@
  * Hesaplar lib/hakedis.ts içinde, kuruş cinsinden saf JavaScript ile yapılır.
  */
 import * as React from "react";
-import { Ban, CheckCircle2, FileText, Handshake, MessageCircle, Plus, Printer, RotateCcw, Send, ShieldCheck, Trash2, X } from "lucide-react";
+import { Ban, CheckCircle2, ChevronDown, FileText, Handshake, MessageCircle, Plus, Printer, RotateCcw, Send, ShieldCheck, Trash2, X } from "lucide-react";
 import { TUM_TARIHLER, TarihFiltresi, tarihUygun, type TarihAraligi } from "@/components/tarih-filtresi";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { CsvButonu } from "@/components/csv-butonu";
@@ -147,7 +147,7 @@ export function HakedisEkrani() {
       {sekme === "ekis" ? (
         <EkIsListesi santiye={santiye} />
       ) : (
-        <div className="mt-4 grid gap-3 lg:grid-cols-2">
+        <div className="mt-4 grid items-start gap-3 lg:grid-cols-2">
           {liste.length === 0 && (
             <div className="rounded-xl border border-dashed p-6 text-center text-muted-foreground lg:col-span-2">
               <Handshake className="mx-auto size-8" />
@@ -181,6 +181,7 @@ function Ozet({ etiket, deger, alt, vurgu, secili, onClick }: { etiket: string; 
 function SozlesmeKarti({ s, hakedisler, ekIsler, santiyeGoster, onAc, onYeni }: {
   s: Sozlesme; hakedisler: Hakedis[]; ekIsler: EkIs[]; santiyeGoster: boolean; onAc: (id: string) => void; onYeni: (s: Sozlesme) => void;
 }) {
+  const [detay, setDetay] = React.useState(false);
   const l = hakedisler.filter((h) => h.sozlesmeId === s.id).sort((a, b) => a.no - b.no);
   const son = l.at(-1);
   const sonuc = son ? hakedisHesapla(s, son, hakedisler, ekIsler) : null;
@@ -188,53 +189,81 @@ function SozlesmeKarti({ s, hakedisler, ekIsler, santiyeGoster, onAc, onYeni }: 
   const bedel = sozlesmeBedeliKurus(s, ekIsler);
   const isveren = s.taraf === "isveren";
   const bekleyenEk = ekIsler.filter((e) => e.sozlesmeId === s.id && e.durum === "teklif").length;
+  const teminatIadesiBekliyor = ger.gerceklesme >= 99.5 && !s.teminatIadeTarihi && toplamTeminatKurus(s, hakedisler, ekIsler) > 0;
+  // Ödenmiş/tahsil edilmiş hakedişte sıradaki iş yeni dönemi açmak; diğer durumlarda mevcut icmal
+  const anaEylemYeni = !son || son.durum === "odendi";
+  const detayId = "detay-" + s.id;
   return (
     <Card>
       <CardContent>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <h2 className="text-lg leading-snug font-semibold">{s.firma}</h2>
-            <div className="text-sm text-muted-foreground">{s.isTanimi}{santiyeGoster && ` · ${santiyeBul(s.santiyeId)?.ad}`}</div>
+            <div className="truncate text-sm text-muted-foreground">{santiyeGoster ? santiyeBul(s.santiyeId)?.ad : s.isTanimi}</div>
           </div>
           {son && <Badge variant={DURUM_ROZETI[son.durum]} className="shrink-0">{HAKEDIS_DURUM_ADI[s.taraf][son.durum]}</Badge>}
         </div>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          <Badge variant="secondary">{s.tur === "goturu" ? "Götürü bedel" : "Birim fiyat"}</Badge>
-          {isveren && s.belirlenmisAlici && <Badge variant="accent">Kamu</Badge>}
-          {tevkifatUygulanir(s, ekIsler) && <Badge variant="outline">Tevkifat 4/10</Badge>}
-          {s.stopaj && <Badge variant="outline">Stopaj %{STOPAJ_ORANI}</Badge>}
-          {s.teminatOrani > 0 && <Badge variant="outline">Teminat %{s.teminatOrani}</Badge>}
-          {s.damgaVergisi && <Badge variant="outline">Damga ‰{fmtSayi(DAMGA_ON_BINDE / 10)}</Badge>}
-          {s.fiyatFarki && <Badge variant="outline">Fiyat farkı</Badge>}
-          {bekleyenEk > 0 && <Badge variant="warning">{bekleyenEk} ek iş onay bekliyor</Badge>}
-        </div>
         <div className="mt-3">
-          <div className="flex flex-wrap justify-between gap-x-3 text-sm">
-            <span className="text-muted-foreground">Gerçekleşme</span>
-            <span className="font-semibold tabular">%{fmtSayi(Math.round(ger.gerceklesme))} · {fmtMilyon(ger.kumulatif / 100)} / {fmtMilyon(bedel.toplam / 100)}</span>
+          <div className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="font-semibold tabular">%{fmtSayi(Math.round(ger.gerceklesme))} tamamlandı</span>
+            <span className="text-muted-foreground tabular">{fmtMilyon(ger.kumulatif / 100)} / {fmtMilyon(bedel.toplam / 100)}</span>
           </div>
           <Progress value={ger.gerceklesme} className="mt-1.5" />
-          {bedel.ek > 0 && <div className="mt-1 text-xs text-muted-foreground">Sözleşme bedeline onaylı ek işler dahil (+{fmtMilyon(bedel.ek / 100)})</div>}
         </div>
         {son && sonuc ? (
-          <div className="mt-3 rounded-xl bg-muted/60 p-3">
-            <div className="text-sm font-semibold">Hakediş #{son.no} · {donemAdi(son.donem)}</div>
-            <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
-              <Tutar etiket="Bu dönem imalat" deger={fmtKurus(sonuc.brut)} />
-              <Tutar etiket={`KDV %${s.kdvOrani}`} deger={`+${fmtKurus(sonuc.kdv)}`} />
-              <Tutar etiket="Kesintiler" deger={`−${fmtKurus(sonuc.kesintiler)}`} />
-              <Tutar etiket={isveren ? "Tahsil edilecek" : "Ödenecek"} deger={fmtKurus(sonuc.net)} vurgu />
-            </dl>
-            {s.avansTL > 0 && <div className="mt-2 text-xs text-muted-foreground">Kalan avans {fmtKurus(sonuc.kalanAvans)} (toplam {fmtTL(s.avansTL)})</div>}
+          <div className="mt-3 flex items-end justify-between gap-3 rounded-xl bg-muted/60 p-3">
+            <div className="min-w-0">
+              <div className="text-xs text-muted-foreground">Hakediş #{son.no} · {donemAdi(son.donem)}</div>
+              <div className="text-sm font-medium">{son.durum === "odendi" ? (isveren ? "Tahsil edildi" : "Ödendi") : isveren ? "Tahsil edilecek" : "Ödenecek"}</div>
+            </div>
+            <div className="text-xl font-bold text-primary tabular">{fmtKurus(sonuc.net)}</div>
           </div>
         ) : (
           <p className="mt-3 text-sm text-muted-foreground">Henüz hakediş yok.</p>
         )}
-        <TeminatDurumu s={s} hakedisler={hakedisler} ekIsler={ekIsler} gerceklesme={ger.gerceklesme} />
-        <div className="mt-3 flex flex-wrap gap-2">
-          {son && <Button size="sm" onClick={() => onAc(son.id)}><FileText />İcmali aç</Button>}
-          {son?.durum !== "taslak" && <Button size="sm" variant="outline" onClick={() => onYeni(s)}><Plus />{son ? "Sonraki hakediş" : "İlk hakedişi başlat"}</Button>}
+        {(bekleyenEk > 0 || teminatIadesiBekliyor) && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {bekleyenEk > 0 && <Badge variant="warning">{bekleyenEk} ek iş onay bekliyor</Badge>}
+            {teminatIadesiBekliyor && <Badge variant="warning">Teminat iadesi bekliyor</Badge>}
+          </div>
+        )}
+        <div className="mt-3 flex items-center gap-2">
+          {anaEylemYeni
+            ? <Button size="sm" onClick={() => onYeni(s)}><Plus />{son ? "Sonraki hakediş" : "İlk hakedişi başlat"}</Button>
+            : <Button size="sm" onClick={() => onAc(son.id)}><FileText />İcmali aç</Button>}
+          <Button size="sm" variant="ghost" className="ml-auto text-muted-foreground" aria-expanded={detay} aria-controls={detayId} onClick={() => setDetay((d) => !d)}>
+            Detaylar<ChevronDown className={cn("transition-transform", detay && "rotate-180")} />
+          </Button>
         </div>
+        {detay && (
+          <div id={detayId} className="mt-3 space-y-3 border-t pt-3 text-sm">
+            <div>
+              <div className="text-muted-foreground">{s.isTanimi}{santiyeGoster ? "" : ` · ${santiyeBul(s.santiyeId)?.ad}`}</div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <Badge variant="secondary">{s.tur === "goturu" ? "Götürü bedel" : "Birim fiyat"}</Badge>
+                {isveren && s.belirlenmisAlici && <Badge variant="accent">Kamu</Badge>}
+                {tevkifatUygulanir(s, ekIsler) && <Badge variant="outline">Tevkifat 4/10</Badge>}
+                {s.stopaj && <Badge variant="outline">Stopaj %{STOPAJ_ORANI}</Badge>}
+                {s.teminatOrani > 0 && <Badge variant="outline">Teminat %{s.teminatOrani}</Badge>}
+                {s.damgaVergisi && <Badge variant="outline">Damga ‰{fmtSayi(DAMGA_ON_BINDE / 10)}</Badge>}
+                {s.fiyatFarki && <Badge variant="outline">Fiyat farkı</Badge>}
+              </div>
+              {bedel.ek > 0 && <div className="mt-1.5 text-xs text-muted-foreground">Sözleşme bedeline onaylı ek işler dahil (+{fmtMilyon(bedel.ek / 100)})</div>}
+            </div>
+            {son && sonuc && (
+              <dl className="grid grid-cols-3 gap-x-3">
+                <Tutar etiket="Bu dönem imalat" deger={fmtKurus(sonuc.brut)} />
+                <Tutar etiket={`KDV %${s.kdvOrani}`} deger={`+${fmtKurus(sonuc.kdv)}`} />
+                <Tutar etiket="Kesintiler" deger={`−${fmtKurus(sonuc.kesintiler)}`} />
+              </dl>
+            )}
+            {sonuc && s.avansTL > 0 && <div className="text-xs text-muted-foreground">Kalan avans {fmtKurus(sonuc.kalanAvans)} (toplam {fmtTL(s.avansTL)})</div>}
+            <TeminatDurumu s={s} hakedisler={hakedisler} ekIsler={ekIsler} gerceklesme={ger.gerceklesme} />
+            {son && (anaEylemYeni
+              ? <Button size="sm" variant="outline" onClick={() => onAc(son.id)}><FileText />Son icmali aç</Button>
+              : son.durum !== "taslak" && <Button size="sm" variant="outline" onClick={() => onYeni(s)}><Plus />Sonraki hakediş</Button>)}
+          </div>
+        )}
       </CardContent>
     </Card>
   );
@@ -259,7 +288,7 @@ function TeminatDurumu({ s, hakedisler, ekIsler, gerceklesme }: { s: Sozlesme; h
     kasaDeposu.al().hareketler.filter((x) => x.kaynakId === kaynakId).forEach((x) => hareketSil(x.id));
   };
   return (
-    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed p-2.5 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed p-2.5 text-sm">
       <div className="min-w-0">
         <div className="flex items-center gap-1.5 font-semibold"><ShieldCheck className="size-4 text-muted-foreground" />Teminat {fmtKurus(toplam)}</div>
         <div className="text-xs text-muted-foreground">
