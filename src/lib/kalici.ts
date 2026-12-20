@@ -111,6 +111,7 @@ export function kaliciYukle(): Promise<void> {
     } catch {
       /* IndexedDB yok (eski tarayıcı, bazı gizli sekmeler): bu oturumda yalnızca bellekte çalışır */
     }
+    gunluguUygula();
     hazir = true;
   })();
   return yukleniyor;
@@ -159,9 +160,47 @@ function bosalt() {
   });
 }
 
+/**
+ * IndexedDB'ye yazım eşzamansızdır; sayfa hemen yenilenir/kapanırsa yarıda kalabilir.
+ * Bu yüzden kapanırken bekleyen kayıtlar eşzamanlı olarak localStorage'a da (günlük) yazılır,
+ * açılışta IndexedDB'den sonra uygulanır ve IndexedDB'ye aktarılır. Dosya (blob:) içerenler günlüğe girmez.
+ */
+const GUNLUK = "sr-kalici-gunluk";
+
+function gunlugeYaz() {
+  try {
+    const eski = JSON.parse(localStorage.getItem(GUNLUK) || "{}") as Record<string, unknown>;
+    for (const [k, v] of bekleyen) {
+      const metin = JSON.stringify(v);
+      if (!metin.includes('"blob:')) eski[k] = v;
+    }
+    localStorage.setItem(GUNLUK, JSON.stringify(eski));
+  } catch {
+    /* localStorage dolu veya kapalı: IndexedDB yazımına güvenilir */
+  }
+}
+
+function gunluguUygula() {
+  try {
+    const metin = localStorage.getItem(GUNLUK);
+    if (!metin) return;
+    const g = JSON.parse(metin) as Record<string, unknown>;
+    for (const [k, v] of Object.entries(g)) {
+      onbellek.set(k, v);
+      if (typeof indexedDB !== "undefined") bekleyen.set(k, v);
+    }
+    if (bekleyen.size) bosalt();
+    // Günlük, IndexedDB yazımı bitince silinir
+    yazim = yazim.then(() => { localStorage.removeItem(GUNLUK); });
+  } catch {
+    /* bozuk günlük: yok say */
+  }
+}
+
 /** Sayfa kapanmadan bekleyen yazımı hemen başlatır */
 export function kaliciBosalt() {
   if (!bekleyen.size) return yazim;
+  gunlugeYaz();
   clearTimeout(zamanlayici);
   bosalt();
   return yazim;
@@ -222,7 +261,7 @@ export async function kaliciYedekAl(): Promise<string> {
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k?.startsWith(YEREL_ONEK)) yerel[k] = localStorage.getItem(k) ?? "";
+      if (k?.startsWith(YEREL_ONEK) && k !== GUNLUK) yerel[k] = localStorage.getItem(k) ?? "";
     }
   } catch { /* depolama yok */ }
   return JSON.stringify({ uygulama: "ŞantiyeRadar", surum: 1, tarih: new Date().toISOString(), veri, yerel });

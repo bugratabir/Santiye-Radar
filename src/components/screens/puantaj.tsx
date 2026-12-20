@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { Check, CheckCircle2, Info, QrCode, ScanLine, Smartphone, UserPlus, WifiOff, X } from "lucide-react";
+import { CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight, Info, QrCode, ScanLine, Smartphone, UserPlus, WifiOff, X } from "lucide-react";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { CsvButonu } from "@/components/csv-butonu";
 import { Button } from "@/components/ui/button";
@@ -11,9 +11,9 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
 import { AppLink, useBugun, useDurum } from "@/lib/uygulama";
 import { useDepo } from "@/lib/depo";
-import { DEMO_SEF_ID, kullaniciBul } from "@/lib/ornek-veri";
+import { DEMO_SEF_ID, gunEkle, kullaniciBul } from "@/lib/ornek-veri";
 import { GOREVLER, personelDeposu, personelEkle, puantajListesi, type Personel } from "@/lib/personel";
-import { GUNLUK_SAAT, puantajKaydet } from "@/lib/puantaj";
+import { DURUM_ADI, GUNLUK_SAAT, eksikPuantajGunleri, gunDegeri, puantajDeposu, puantajKaydet, type PuantajDurumu } from "@/lib/puantaj";
 import { cn } from "@/lib/utils";
 import { OrnekVeriNotu } from "./ortak";
 
@@ -33,37 +33,84 @@ export function PuantajEkrani() {
 
   // İşçiler Personel modülünden gelir; burada eklenen de oraya yazılır
   const personel = useDepo(personelDeposu);
-  const [yoklama, setYoklama] = React.useState<Record<string, Yoklama>>(ILK_YOKLAMA);
+  const kayitlar = useDepo(puantajDeposu);
+  // Seçili gün: boşsa bugün. Geçmiş günler açılıp düzeltilebilir, ileri tarih seçilemez.
+  const [tarihSecim, setTarihSecim] = React.useState<string | null>(null);
+  const tarih = tarihSecim && tarihSecim <= bugun ? tarihSecim : bugun;
+  const bugunMu = tarih === bugun;
+  // Bu oturumda değiştirilen işaretler (gün + şantiye başına); kaydedince depoya yazılır
+  const [degisen, setDegisen] = React.useState<Record<string, Yoklama>>({});
   const [ekleAcik, setEkleAcik] = React.useState(false);
   const [pencereNo, setPencereNo] = React.useState(0);
   const [qrAcik, setQrAcik] = React.useState(false);
   const [kaydedildi, setKaydedildi] = React.useState(false);
 
   const ekip = puantajListesi(personel, santiyeId);
-  const durum = ekip.map((w) => yoklama[w.id] ?? "tam");
+  const gunKayitlari = new Map(kayitlar.filter((k) => k.santiyeId === santiyeId && k.tarih === tarih).map((k) => [k.personelId, k]));
+  const kayitliGun = gunKayitlari.size > 0;
+  const kayittan = (d: PuantajDurumu): Yoklama => (d === "geldi" ? "tam" : d === "yarim" ? "yarim" : "yok");
+  // Öncelik: bu oturumdaki değişiklik > kayıtlı durum > (bugün, kayıt yoksa) örnek ilk durum > geldi
+  const durum = ekip.map((w) => degisen[w.id] ?? (gunKayitlari.has(w.id) ? kayittan(gunKayitlari.get(w.id)!.durum) : !kayitliGun && bugunMu ? ILK_YOKLAMA[w.id] : undefined) ?? "tam");
+  const kaydedilmemis = Object.keys(degisen).length > 0 || (!kayitliGun && ekip.length > 0);
+  const gunDegistir = (t: string) => {
+    if (Object.keys(degisen).length && !window.confirm("Kaydedilmemiş değişiklikler var. Kaydetmeden başka güne geçilsin mi?")) return;
+    setDegisen({}); setKaydedildi(false); setTarihSecim(t > bugun ? bugun : t);
+  };
+  const tarihYazi = new Date(tarih + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric", weekday: "long" });
+  // Ay özeti gerçek kayıtlardan: seçili günün ayı
+  const ay = tarih.slice(0, 7);
+  const ayKayit = kayitlar.filter((k) => k.santiyeId === santiyeId && k.tarih.startsWith(ay));
+  const ayAdamGun = ayKayit.reduce((a, k) => a + gunDegeri(k.durum), 0);
+  const ayGunSayisi = new Set(ayKayit.filter((k) => k.durum !== "tatil").map((k) => k.tarih)).size;
+  const ayGelmedi = ayKayit.filter((k) => k.durum === "gelmedi").length;
+  const ilkGiris = ekip.reduce<string | undefined>((m, p) => (!m || p.iseGiris < m ? p.iseGiris : m), undefined);
+  const eksikGunler = ekip.length ? eksikPuantajGunleri(santiyeId, bugun, kayitlar, ilkGiris).filter((t) => t.startsWith(ay)) : [];
+  const ayAdi = new Date(tarih + "T12:00:00").toLocaleDateString("tr-TR", { month: "long" });
   const gelen = durum.filter((d) => d !== "yok").length;
   const adamGun = durum.reduce((a, d) => a + (d === "tam" ? 1 : d === "yarim" ? 0.5 : 0), 0);
-  const isaretle = (i: number, d: Yoklama) => { setKaydedildi(false); setYoklama({ ...yoklama, [ekip[i].id]: d }); };
+  const isaretle = (i: number, d: Yoklama) => { setKaydedildi(false); setDegisen({ ...degisen, [ekip[i].id]: d }); };
 
   return (
     <>
       <EkranBasligi
         baslik="Yoklama al"
-        aciklama={<>Bugün kim geldi, kim gelmedi. Kaydedince <AppLink to="puantajlistesi" className="font-semibold underline">puantaj listesine</AppLink> işlenir.</>}
+        aciklama={<>Seçili gün kim geldi, kim gelmedi. Geçmiş bir günü açıp düzeltebilirsiniz. Kaydedince <AppLink to="puantajlistesi" className="font-semibold underline">puantaj listesine</AppLink> işlenir.</>}
         sag={
           <div className="flex gap-2">
             <Button variant="koyu" size="lg" onClick={() => { setPencereNo((n) => n + 1); setEkleAcik(true); }}><UserPlus />İşçi ekle</Button>
             <Button variant="outline" size="lg" onClick={() => setQrAcik(true)}><QrCode />QR ile yoklama</Button>
-            <CsvButonu className="h-12" dosyaAdi={`puantaj-${santiyeId}`} basliklar={["İşçi", "Meslek", "Bugün"]} satirlar={() => ekip.map((x, i) => [x.ad, x.gorev, durum[i] === "tam" ? "Tam gün" : durum[i] === "yarim" ? "Yarım gün" : "Gelmedi"])} />
+            <CsvButonu className="h-12" dosyaAdi={`puantaj-${santiyeId}-${tarih}`} basliklar={["İşçi", "Meslek", tarih]} satirlar={() => ekip.map((x, i) => [x.ad, x.gorev, durum[i] === "tam" ? "Tam gün" : durum[i] === "yarim" ? "Yarım gün" : "Gelmedi"])} />
           </div>
         }
       />
 
-      <div className="mb-4 max-w-md space-y-2">
-        <Label htmlFor="pt-santiye">Şantiye</Label>
-        <NativeSelect id="pt-santiye" value={santiyeId} onChange={(e) => setSantiyeId(e.target.value)} disabled={rol === "sef"}>
-          {liste.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
-        </NativeSelect>
+      <div className="mb-4 flex flex-wrap items-end gap-4">
+        <div className="w-full max-w-md space-y-2">
+          <Label htmlFor="pt-santiye">Şantiye</Label>
+          <NativeSelect id="pt-santiye" value={santiyeId} onChange={(e) => { if (Object.keys(degisen).length && !window.confirm("Kaydedilmemiş değişiklikler var. Başka şantiyeye geçilsin mi?")) return; setDegisen({}); setKaydedildi(false); setSantiyeId(e.target.value); }} disabled={rol === "sef"}>
+            {liste.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
+          </NativeSelect>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="pt-tarih">Gün</Label>
+          <div className="flex items-center gap-1">
+            <Button variant="outline" size="icon" className="size-11" aria-label="Önceki gün" onClick={() => gunDegistir(gunEkle(tarih, -1))}><ChevronLeft /></Button>
+            <Input id="pt-tarih" type="date" max={bugun} value={tarih} onChange={(e) => e.target.value && gunDegistir(e.target.value)} className="h-11 w-44" />
+            <Button variant="outline" size="icon" className="size-11" aria-label="Sonraki gün" disabled={bugunMu} onClick={() => gunDegistir(gunEkle(tarih, 1))}><ChevronRight /></Button>
+            {!bugunMu && <Button variant="ghost" className="h-11" onClick={() => gunDegistir(bugun)}>Bugün</Button>}
+          </div>
+        </div>
+      </div>
+
+      <div className={cn("mb-4 flex flex-wrap items-center gap-2 rounded-xl border p-3 text-sm",
+        kayitliGun && !Object.keys(degisen).length ? "border-success/30 bg-success-surface text-success" : "border-warning/30 bg-warning-surface text-warning")}>
+        <CalendarDays className="size-4 shrink-0" />
+        <span className="font-semibold">{tarihYazi}{bugunMu ? " (bugün)" : ""}</span>
+        <span>
+          {Object.keys(degisen).length ? `· ${Object.keys(degisen).length} kişide değişiklik var, kaydetmeyi unutmayın`
+            : kayitliGun ? `· Bu günün puantajı kayıtlı${bugunMu ? "" : ", değiştirip yeniden kaydederek düzeltebilirsiniz"}`
+            : "· Bu gün için henüz puantaj girilmedi"}
+        </span>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
@@ -80,7 +127,11 @@ export function PuantajEkrani() {
                   <li key={w.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
                     <div className="min-w-0 flex-1">
                       <div className="font-medium">{w.ad}</div>
-                      <div className="text-xs text-muted-foreground">{w.gorev}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {w.gorev}
+                        {(() => { const k = gunKayitlari.get(w.id); return k && !degisen[w.id] && !["geldi", "yarim", "gelmedi"].includes(k.durum) ? <span className="ml-2 rounded bg-celik-soft px-1.5 py-0.5 font-semibold text-info-text">{DURUM_ADI[k.durum]}</span> : null; })()}
+                        {(() => { const k = gunKayitlari.get(w.id); return k && k.mesai > 0 && !degisen[w.id] ? <span className="ml-2">+{k.mesai} sa mesai</span> : null; })()}
+                      </div>
                     </div>
                     <div className="grid grid-cols-3 gap-1 rounded-lg bg-card p-1">
                       {(["tam", "yarim", "yok"] as Yoklama[]).map((d) => (
@@ -101,26 +152,44 @@ export function PuantajEkrani() {
           <Card className="border-border bg-card">
             <CardContent className="grid grid-cols-2 gap-4">
               <div><div className="text-sm text-muted-foreground">Sahada</div><div className="font-display text-3xl font-bold">{gelen} / {ekip.length}</div></div>
-              <div><div className="text-sm text-muted-foreground">Bugün adam-gün</div><div className="font-display text-3xl font-bold tabular">{adamGun.toLocaleString("tr-TR")}</div></div>
+              <div><div className="text-sm text-muted-foreground">{bugunMu ? "Bugün" : "O gün"} adam-gün</div><div className="font-display text-3xl font-bold tabular">{adamGun.toLocaleString("tr-TR")}</div></div>
             </CardContent>
           </Card>
           <Card className="border-border bg-card">
-            <CardHeader><CardTitle>Aralık özeti</CardTitle><CardDescription>Ay sonunda kişi kişi gün listesi çıkar</CardDescription></CardHeader>
+            <CardHeader><CardTitle className="capitalize">{ayAdi} özeti</CardTitle><CardDescription>Kayıtlı puantajdan hesaplanır. Kişi kişi döküm <AppLink to="puantajlistesi" className="underline">puantaj listesinde</AppLink>.</CardDescription></CardHeader>
             <CardContent className="space-y-2 text-sm">
-              <div className="flex justify-between"><span>Toplam adam-gün</span><span className="font-semibold">214</span></div>
-              <div className="flex justify-between"><span>Ortalama günlük işçi</span><span className="font-semibold">38</span></div>
-              <div className="flex justify-between"><span>Hiç gelmeyen gün sayısı</span><span className="font-semibold">11</span></div>
+              <div className="flex justify-between"><span>Toplam adam-gün</span><span className="font-semibold tabular">{ayAdamGun.toLocaleString("tr-TR")}</span></div>
+              <div className="flex justify-between"><span>Ortalama günlük işçi</span><span className="font-semibold tabular">{ayGunSayisi ? (ayAdamGun / ayGunSayisi).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) : "–"}</span></div>
+              <div className="flex justify-between"><span>Gelmedi işaretli kişi-gün</span><span className="font-semibold tabular">{ayGelmedi}</span></div>
+              {eksikGunler.length > 0 && (
+                <div className="border-t border-border pt-2">
+                  <div className="mb-1.5 font-semibold text-warning">Puantajı girilmemiş {eksikGunler.length} gün</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {eksikGunler.map((t) => (
+                      <button key={t} onClick={() => gunDegistir(t)} className={cn("h-9 min-w-9 rounded-md border border-warning/40 px-2 text-xs font-semibold", t === tarih ? "bg-warning text-white" : "bg-warning-surface text-warning")}>
+                        {Number(t.slice(8))}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
           <Button size="xl" className="w-full" onClick={() => {
-            // Yoklama, puantaj listesine bugünün kaydı olarak yazılır (aynı gün varsa üzerine)
-            puantajKaydet(ekip.map((w, i) => ({
-              personelId: w.id, santiyeId, tarih: bugun,
-              durum: durum[i] === "tam" ? "geldi" : durum[i] === "yarim" ? "yarim" : "gelmedi",
-              saat: durum[i] === "tam" ? GUNLUK_SAAT : durum[i] === "yarim" ? GUNLUK_SAAT / 2 : 0, mesai: 0,
-            })));
+            // Yoklama seçili günün kaydı olarak yazılır. Kayıtlı olup değiştirilmeyen kişiler (izin, mesai, not) olduğu gibi kalır.
+            puantajKaydet(ekip.flatMap((w, i) => {
+              const eski = gunKayitlari.get(w.id);
+              if (eski && !degisen[w.id]) return [];
+              return [{
+                personelId: w.id, santiyeId, tarih,
+                durum: durum[i] === "tam" ? "geldi" as const : durum[i] === "yarim" ? "yarim" as const : "gelmedi" as const,
+                saat: durum[i] === "tam" ? GUNLUK_SAAT : durum[i] === "yarim" ? GUNLUK_SAAT / 2 : 0,
+                mesai: durum[i] === "tam" && eski?.durum === "geldi" ? eski.mesai : 0,
+              }];
+            }));
+            setDegisen({});
             setKaydedildi(true);
-          }}><CheckCircle2 />{kaydedildi ? "Kaydedildi" : "Puantajı kaydet"}</Button>
+          }} disabled={!ekip.length || (!kaydedilmemis && !kaydedildi)}><CheckCircle2 />{kaydedildi && !kaydedilmemis ? "Kaydedildi" : kayitliGun ? "Düzeltmeyi kaydet" : "Puantajı kaydet"}</Button>
           <div className="flex gap-2 rounded-xl border border-border bg-card p-3 text-xs text-muted-foreground">
             <Info className="size-4 shrink-0" />
             <span><b>QR ile yoklama:</b> Şantiye girişine asılan QR kodu işçi kendi telefonuyla okutur, geliş saati puantaja kendiliğinden işlenir. Şefin herkesi tek tek işaretlemesine gerek kalmaz.</span>
