@@ -6,6 +6,7 @@
  */
 import * as React from "react";
 import { AlertTriangle, Ban, Check, CheckCircle2, ImagePlus, Loader2, MessageCircle, PackageCheck, Plus, RotateCcw, Send, ShoppingCart, Siren, Trash2, Truck, X } from "lucide-react";
+import { TUM_TARIHLER, TarihFiltresi, tarihUygun, type TarihAraligi } from "@/components/tarih-filtresi";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { CsvButonu } from "@/components/csv-butonu";
 import { Badge } from "@/components/ui/badge";
@@ -107,8 +108,9 @@ export function SatinAlmaEkrani() {
   const santiyeId = rol === "sef" ? sefSantiye : santiye === "hepsi" ? undefined : santiye;
   const kapsam = tum.filter((x) => !santiyeId || x.santiyeId === santiyeId);
   const sekmeTanimi = SEKMELER.find((x) => x.id === sekme)!;
+  const [tarihF, setTarihF] = React.useState<TarihAraligi>(TUM_TARIHLER);
   const liste = kapsam
-    .filter((x) => sekmeTanimi.durumlar.includes(x.durum))
+    .filter((x) => sekmeTanimi.durumlar.includes(x.durum) && tarihUygun(x.talepTarihi, tarihF, bugun))
     .sort((a, b) => SIRA[a.durum] - SIRA[b.durum] || Number(b.acil) - Number(a.acil) || a.ihtiyacTarihi.localeCompare(b.ihtiyacTarihi));
   const say = (d: SatinAlmaDurumu) => kapsam.filter((x) => x.durum === d).length;
   const otuzGun = odemeler.filter((o) => o.kaynak === "satinalma" && (!santiyeId || o.santiyeId === santiyeId) && gunFarki(bugun, o.tarih) <= 30).reduce((a, o) => a + o.tutarKurus, 0);
@@ -147,6 +149,7 @@ export function SatinAlmaEkrani() {
             </button>
           ))}
         </div>
+        <TarihFiltresi deger={tarihF} onDegis={setTarihF} etiket="Talep tarihi" />
         {rol !== "sef" && (
           <NativeSelect value={santiye} onChange={(e) => setSantiye(e.target.value)} aria-label="Şantiye" className="h-11 w-auto">
             <option value="hepsi">Tüm şantiyeler</option>

@@ -12,7 +12,7 @@ import { NativeSelect } from "@/components/ui/select";
 import { useBugun, useDurum } from "@/lib/uygulama";
 import { sayiOku, useDepo } from "@/lib/depo";
 import { fmtKurus, fmtMilyon } from "@/lib/hesap";
-import { santiyeBul } from "@/lib/ornek-veri";
+import { bugunISO, santiyeBul } from "@/lib/ornek-veri";
 import { useKesinOdemeler } from "@/lib/odemeler";
 import { acikHakedisler, ekIsDeposu, hakedisDeposu, sozlesmeDeposu } from "@/lib/hakedis";
 import {
@@ -188,7 +188,7 @@ export function KasaEkrani() {
 function HareketPenceresi({ taslak, cariler, hesaplar, onKapat }: { taslak: Taslak; cariler: Cari[]; hesaplar: string[]; onKapat: () => void }) {
   const bugun = useBugun();
   const [yon, setYon] = React.useState<KasaYon>(taslak.yon);
-  const [tarih, setTarih] = React.useState(taslak.tarih ?? bugun);
+  const [tarih, setTarih] = React.useState(taslak.tarih ?? bugunISO());
   const [hesap, setHesap] = React.useState(taslak.hesap ?? MERKEZ);
   const [hedef, setHedef] = React.useState(taslak.hedef ?? hesaplar.find((h) => h !== (taslak.hesap ?? MERKEZ)) ?? "");
   const [kategori, setKategori] = React.useState(taslak.kategori ?? "");

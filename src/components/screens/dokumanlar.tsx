@@ -10,6 +10,7 @@ import {
   AlertTriangle, Camera, Check, CheckCircle2, ChevronRight, Clock, ExternalLink, FileImage, FileSpreadsheet, FileText, FolderOpen, Layers,
   ListChecks, Loader2, MessageCircle, RefreshCw, Ruler, Search, Share2, Trash2, Upload, X,
 } from "lucide-react";
+import { TUM_TARIHLER, TarihFiltresi, tarihUygun, type TarihAraligi } from "@/components/tarih-filtresi";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -94,6 +95,7 @@ export function DokumanlarEkrani() {
   const [pencereNo, setPencereNo] = React.useState(0);
   const [bildirim, setBildirim] = React.useState<string | null>(null);
 
+  const [tarihF, setTarihF] = React.useState<TarihAraligi>(TUM_TARIHLER);
   const izinli = rol === "sef" ? SEF_KATEGORILERI : KATEGORILER;
   const santiyeId = rol === "sef" ? sefSantiye : santiye === "hepsi" ? undefined : santiye;
   const kapsam = tum.filter((d) => (!santiyeId || d.santiyeId === santiyeId) && izinli.includes(d.kategori));
@@ -102,6 +104,7 @@ export function DokumanlarEkrani() {
   const eskiSayisi = kapsam.filter((d) => eskiRevizyon(d, tum)).length;
   const liste = kapsam.filter((d) =>
     (kategori === "hepsi" || d.kategori === kategori) &&
+    tarihUygun(d.tarih, tarihF, bugun) &&
     (eskiler || !!q || !eskiRevizyon(d, tum)) &&
     (!q || [d.ad, d.dosyaAdi, d.sayi, d.not, d.yukleyen, santiyeBul(d.santiyeId)?.ad].some((x) => x && trKucuk(x).includes(q))),
   );
@@ -184,6 +187,7 @@ export function DokumanlarEkrani() {
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={ara} onChange={(e) => setAra(e.target.value)} placeholder="Belge adı, sayı, dosya adı…" aria-label="Belgelerde ara" className="pl-9" />
         </div>
+        <TarihFiltresi deger={tarihF} onDegis={setTarihF} etiket="Yükleme tarihi" />
         {rol !== "sef" && (
           <NativeSelect value={santiye} onChange={(e) => setSantiye(e.target.value)} aria-label="Şantiye" className="h-11 w-auto">
             <option value="hepsi">Tüm şantiyeler</option>

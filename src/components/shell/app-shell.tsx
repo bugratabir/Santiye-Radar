@@ -6,7 +6,8 @@ import {
 import { cn } from "@/lib/utils";
 import { AppLink, EKRAN_YETKI, useDurum, useNav, type Ekran } from "@/lib/uygulama";
 import { useDepo } from "@/lib/depo";
-import { BILDIRIMLER, DEMO_SEF_ID, ROL_ADLARI, sirketDeposu, kullaniciBul, santiyeBul, type Rol } from "@/lib/ornek-veri";
+import { useOkunmamisSayisi } from "@/lib/bildirim";
+import { DEMO_SEF_ID, ROL_ADLARI, sirketDeposu, kullaniciBul, santiyeBul, type Rol } from "@/lib/ornek-veri";
 import { Button } from "@/components/ui/button";
 import { MENU, TUM_OGELER, type MenuKategorisi, type MenuOgesi } from "./menu";
 import { CevrimdisiSeridi, CevrimdisiYonetici } from "@/components/cevrimdisi";
@@ -102,7 +103,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { rol } = useDurum();
   const { ekran } = useNav();
   const alt: Oge[] = [...ALT_MENU[rol].map((e) => MODULLER.find((m) => m.ekran === e)!), { ekran: "menu", ad: "Menü", ikon: MenuIkon }];
-  const okunmamis = BILDIRIMLER.filter((b) => !b.okundu && b.rol.includes(rol)).length;
+  const okunmamis = useOkunmamisSayisi(rol);
   const yetkili = EKRAN_YETKI[ekran]?.includes(rol) ?? true;
   const sirket = useDepo(sirketDeposu);
 

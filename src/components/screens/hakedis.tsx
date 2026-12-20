@@ -7,6 +7,7 @@
  */
 import * as React from "react";
 import { Ban, CheckCircle2, FileText, Handshake, MessageCircle, Plus, Printer, RotateCcw, Send, Trash2, X } from "lucide-react";
+import { TUM_TARIHLER, TarihFiltresi, tarihUygun, type TarihAraligi } from "@/components/tarih-filtresi";
 import { EkranBasligi } from "@/components/shell/app-shell";
 import { CsvButonu } from "@/components/csv-butonu";
 import { csvTL } from "@/lib/csv";
@@ -72,7 +73,16 @@ export function HakedisEkrani() {
   const alinacak = acik.filter((x) => x.s.taraf === "isveren");
   const teminat = sozlesmeler.filter((s) => s.taraf === "taseron").reduce((a, s) => a + toplamTeminatKurus(s, hakedisler, ekIsler), 0);
   const bekleyenEk = ekIsler.filter((e) => e.durum === "teklif").length;
-  const liste = sozlesmeler.filter((s) => s.taraf === sekme && (santiye === "hepsi" || s.santiyeId === santiye));
+  const [durumF, setDurumF] = React.useState<"hepsi" | "acik" | "kapali">("hepsi");
+  const [donemF, setDonemF] = React.useState<TarihAraligi>(TUM_TARIHLER);
+  const liste = sozlesmeler.filter((s) => {
+    if (s.taraf !== sekme || (santiye !== "hepsi" && s.santiyeId !== santiye)) return false;
+    const hk = hakedisler.filter((h) => h.sozlesmeId === s.id);
+    if (donemF.secim !== "hepsi" && !hk.some((h) => tarihUygun(h.donem.length === 7 ? h.donem + "-15" : h.donem, donemF, bugun))) return false;
+    if (durumF === "acik") return hk.some((h) => h.durum !== "odendi");
+    if (durumF === "kapali") return hk.length > 0 && hk.every((h) => h.durum === "odendi");
+    return true;
+  });
 
   const yeniHakedis = (s: Sozlesme) => {
     const l = hakedisler.filter((h) => h.sozlesmeId === s.id).sort((a, b) => a.no - b.no);
@@ -122,6 +132,12 @@ export function HakedisEkrani() {
             </button>
           ))}
         </div>
+        <NativeSelect value={durumF} onChange={(e) => setDurumF(e.target.value as typeof durumF)} aria-label="Hakediş durumu" className="h-11 w-auto">
+          <option value="hepsi">Tüm sözleşmeler</option>
+          <option value="acik">Açık hakedişi olan</option>
+          <option value="kapali">Hakedişlerinin tamamı kapanmış</option>
+        </NativeSelect>
+        <TarihFiltresi deger={donemF} onDegis={setDonemF} etiket="Hakediş dönemi" secenekler={["hepsi", "buay", "gecenay", "ozel"]} />
         <NativeSelect value={santiye} onChange={(e) => setSantiye(e.target.value)} aria-label="Şantiye" className="h-11 w-auto">
           <option value="hepsi">Tüm şantiyeler</option>
           {santiyeListesi().map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
