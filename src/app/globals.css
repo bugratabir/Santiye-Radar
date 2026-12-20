@@ -274,20 +274,19 @@
   body:has([data-yazdir]) [data-yazdir] input { border: 0; box-shadow: none; padding: 0; }
 }
 
-/* Modül başlık bandı: vurgu renginden türeyen koyu geçiş, içindeki düğmeler banda uyar */
+/* Modül başlık bandı: vurgu renginin açık tonunda yumuşak geçiş, içindeki düğmeler banda uyar */
 .ekran-bandi {
   background: linear-gradient(120deg,
-    color-mix(in srgb, var(--primary) 92%, #fff),
-    color-mix(in srgb, var(--primary) 62%, #000) 60%,
-    color-mix(in srgb, var(--primary) 28%, #000));
-  box-shadow: 0 10px 30px -14px color-mix(in srgb, var(--primary) 60%, transparent);
+    color-mix(in srgb, var(--primary) 72%, #fff),
+    color-mix(in srgb, var(--primary) 88%, #fff));
+  box-shadow: 0 8px 24px -16px color-mix(in srgb, var(--primary) 50%, transparent);
 }
 .ekran-bandi-sag [data-slot="button"] {
-  border-color: rgb(255 255 255 / .3);
-  background: rgb(255 255 255 / .12);
+  border-color: rgb(255 255 255 / .4);
+  background: rgb(255 255 255 / .15);
   color: #fff;
 }
-.ekran-bandi-sag [data-slot="button"]:hover { background: rgb(255 255 255 / .2); }
+.ekran-bandi-sag [data-slot="button"]:hover { background: rgb(255 255 255 / .25); }
 .ekran-bandi-sag [data-slot="button"].bg-accent {
   border-color: transparent;
   background: #fff;
