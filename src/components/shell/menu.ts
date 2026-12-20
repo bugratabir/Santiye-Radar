@@ -6,7 +6,7 @@
 import {
   Banknote, Bell, Boxes, Building2, CalendarRange, ChartGantt, ClipboardList, FileSpreadsheet, FolderOpen, Handshake, HardHat, Home,
   Landmark, LayoutDashboard, ListChecks, Ruler, Settings, Share2, ShieldCheck, ShoppingCart, SquarePen, Tractor, UserCheck, Wallet, PlayCircle,
-  Coins, Package, Users,
+  ClipboardCheck, Coins, IdCard, Package, PenLine, Sheet, Users,
 } from "lucide-react";
 import type { Ekran } from "@/lib/uygulama";
 
@@ -31,10 +31,20 @@ export const MENU: MenuKategorisi[] = [
     ogeler: [
       { ekran: "rapor", ad: "Rapor Gir", ikon: SquarePen },
       { ekran: "raporlar", ad: "Saha Raporları", kisa: "Raporlar", ikon: ClipboardList },
-      { ekran: "puantaj", ad: "Puantaj", ikon: UserCheck },
       { ekran: "gorevler", ad: "Görevler ve Eksikler", kisa: "Görevler", ikon: ListChecks },
       { ekran: "isg", ad: "İSG ve Kalite", kisa: "İSG", ikon: ShieldCheck },
       { ekran: "makineler", ad: "Makine ve Araçlar", kisa: "Makineler", ikon: Tractor },
+    ],
+  },
+  {
+    id: "puantaj",
+    ad: "Puantaj",
+    ikon: UserCheck,
+    ogeler: [
+      { ekran: "puantajlistesi", ad: "Puantaj Listesi", kisa: "Puantaj", ikon: Sheet, yeni: true },
+      { ekran: "puantajkayit", ad: "Yeni Puantaj", ikon: PenLine, yeni: true },
+      { ekran: "puantaj", ad: "Yoklama Al", kisa: "Yoklama", ikon: ClipboardCheck },
+      { ekran: "personel", ad: "Personel", ikon: IdCard, yeni: true },
     ],
   },
   {

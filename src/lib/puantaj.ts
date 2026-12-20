@@ -1,154 +1,126 @@
 /**
- * Puantaj: şantiye bazında işçi listesi ve gün gün yoklama (geldi / yarım gün / gelmedi).
- *
- * Her yoklama bir güne bağlıdır (`santiyeId|YYYY-MM-DD`). Geçmiş bir gün seçilip görülebilir ve düzeltilebilir;
- * ileri tarihe yoklama girilmez. Aylık özet ve kişi kişi gün çizelgesi kayıtlardan hesaplanır (saf JavaScript).
- * Veriler cihaza kaydedilir (lib/kalici.ts); Aşama 2'de Supabase `puantaj` tablosuna taşınacak.
+ * Puantaj kayıtları: kişi + gün başına bir kayıt.
+ * Yoklama ekranı tüm ekibi tek seferde yazar; "Yeni puantaj" tek kişiye saat, mesai, izin, rapor girer.
+ * Puantaj listesi bu kayıtlardan aylık çizelgeyi ve ücret toplamını çıkarır.
+ * Aşama 2'de Supabase'te `puantaj` tablosu olur (personel_id + tarih tekil).
  */
 import { depoOlustur } from "./depo";
 import { DEMO_BUGUN, bugunISO, gunEkle, gunFarki } from "./ornek-veri";
+import { ORNEK_PERSONEL, type Personel } from "./personel";
 
-export type Isci = {
+export type PuantajDurumu = "geldi" | "yarim" | "gelmedi" | "izinli" | "hastalik" | "tatil";
+
+export type PuantajKaydi = {
   id: string;
-  ad: string;
-  is: string;
-  telefon?: string;
-  /** Kişiye özel günlük yevmiye (TL). Boşsa fiyat kartındaki ortalama / usta yevmiyesi kullanılır. */
-  yevmiye?: number;
-  /** Puantaja girdiği gün; daha önceki günlerde listede görünmez */
-  baslangic: string;
-  /** İşten ayrıldığı gün; bu günden itibaren listede görünmez */
-  ayrilis?: string;
-};
-export type Yoklama = "tam" | "yarim" | "yok";
-export type GunKaydi = { durum: Record<string, Yoklama>; kayit: string; kaydeden: string; duzeltme?: string };
-
-export const YOKLAMA_ADI: Record<Yoklama, string> = { tam: "Geldi", yarim: "Yarım gün", yok: "Gelmedi" };
-export const YOKLAMA_KATSAYI: Record<Yoklama, number> = { tam: 1, yarim: 0.5, yok: 0 };
-
-export const MESLEKLER = ["Düz işçi", "Kalıpçı", "Kalıpçı ustası", "Demirci", "Demirci ustası", "Duvarcı", "Sıvacı", "Şapçı", "Boyacı", "Operatör", "Elektrikçi", "Tesisatçı"];
-
-const ILK = "2026-11-02";
-const ORNEK_ISCILER: Record<string, Isci[]> = {
-  s1: [
-    { id: "i1", ad: "Mehmet Öztürk", is: "Kalıpçı ustası", baslangic: ILK },
-    { id: "i2", ad: "Ali Çelik", is: "Kalıpçı", baslangic: ILK },
-    { id: "i3", ad: "Hüseyin Koç", is: "Demirci ustası", baslangic: ILK },
-    { id: "i4", ad: "İbrahim Kurt", is: "Demirci", baslangic: ILK },
-    { id: "i5", ad: "Mustafa Şimşek", is: "Duvarcı", baslangic: ILK },
-    { id: "i6", ad: "Ramazan Polat", is: "Düz işçi", baslangic: ILK },
-    { id: "i7", ad: "Yusuf Erdoğan", is: "Düz işçi", baslangic: ILK },
-    { id: "i8", ad: "Osman Aksoy", is: "Operatör", baslangic: ILK, yevmiye: 3200 },
-  ],
-  s2: [
-    { id: "i1", ad: "Cem Arslan", is: "Duvarcı ustası", baslangic: ILK },
-    { id: "i2", ad: "Kadir Yıldırım", is: "Duvarcı", baslangic: ILK },
-    { id: "i3", ad: "Selim Tekin", is: "Sıvacı", baslangic: ILK },
-    { id: "i4", ad: "Burak Güneş", is: "Düz işçi", baslangic: ILK },
-  ],
-  s3: [
-    { id: "i1", ad: "Erkan Doğan", is: "Kalıpçı ustası", baslangic: ILK },
-    { id: "i2", ad: "Volkan Şen", is: "Demirci", baslangic: ILK },
-    { id: "i3", ad: "Tuncay Kılıç", is: "Operatör", baslangic: ILK, yevmiye: 3200 },
-  ],
-  s4: [
-    { id: "i1", ad: "Fatih Keskin", is: "Boyacı", baslangic: ILK },
-    { id: "i2", ad: "Halil Uçar", is: "Şapçı", baslangic: ILK },
-  ],
+  personelId: string;
+  santiyeId: string;
+  tarih: string;
+  durum: PuantajDurumu;
+  baslangic?: string;
+  bitis?: string;
+  /** dakika */
+  mola?: number;
+  /** Normal çalışma saati */
+  saat: number;
+  /** Fazla mesai saati */
+  mesai: number;
+  not?: string;
 };
 
-export const gunAnahtari = (santiyeId: string, tarih: string) => `${santiyeId}|${tarih}`;
-const pazarMi = (iso: string) => { const [y, m, g] = iso.split("-").map(Number); return new Date(y, m - 1, g).getDay() === 0; };
+export const DURUM_ADI: Record<PuantajDurumu, string> = {
+  geldi: "Geldi",
+  yarim: "Yarım gün",
+  gelmedi: "Gelmedi",
+  izinli: "İzinli",
+  hastalik: "Hastalık",
+  tatil: "Tatil",
+};
+/** Çizelgede hücreye yazılan tek harf */
+export const DURUM_HARF: Record<PuantajDurumu, string> = { geldi: "✓", yarim: "½", gelmedi: "X", izinli: "İ", hastalik: "R", tatil: "T" };
+export const DURUM_SIRASI: PuantajDurumu[] = ["geldi", "yarim", "gelmedi", "izinli", "hastalik", "tatil"];
 
-/** Örnek geçmiş: ILK'ten dünkü güne kadar pazar hariç her gün kayıtlı; arada birkaç gelmeyen ve yarım gün */
-function ornekYoklamalar(bugun: string, ilk: string): Record<string, GunKaydi> {
-  const k: Record<string, GunKaydi> = {};
-  for (const [sid, liste] of Object.entries(ORNEK_ISCILER)) {
-    for (let t = ilk, n = 0; t < bugun; t = gunEkle(t, 1), n++) {
-      if (pazarMi(t)) continue;
-      // Şantiye-M'deki gibi şef birkaç gün geç kalmış olsun: son 3 günün biri boş
-      if (sid === "s4" && gunFarki(t, bugun) === 2) continue;
-      const durum: Record<string, Yoklama> = {};
-      liste.forEach((w, i) => {
-        const r = (n * 7 + i * 13 + sid.charCodeAt(1)) % 23;
-        durum[w.id] = r === 0 || r === 11 ? "yok" : r === 5 ? "yarim" : "tam";
+export const GUNLUK_SAAT = 8;
+/** İş Kanunu md. 41: fazla mesai saat ücreti %50 zamlı */
+export const MESAI_CARPANI = 1.5;
+
+/** Kaydın kaç günlük yevmiyeye denk geldiği */
+export const gunDegeri = (d: PuantajDurumu) => (d === "geldi" ? 1 : d === "yarim" ? 0.5 : 0);
+
+/** "08:00" - "18:00", 60 dk mola → 9 saat; 8'i normal, 1'i mesai */
+export function saatHesapla(baslangic: string, bitis: string, molaDk: number) {
+  const dk = (s: string) => { const [h, m] = s.split(":").map(Number); return h * 60 + m; };
+  let fark = dk(bitis) - dk(baslangic);
+  if (fark < 0) fark += 24 * 60; // gece vardiyası
+  const toplam = Math.max(0, (fark - molaDk) / 60);
+  return { saat: Math.min(toplam, GUNLUK_SAAT), mesai: +Math.max(0, toplam - GUNLUK_SAAT).toFixed(2) };
+}
+
+export function kayitTutari(k: PuantajKaydi, p?: Personel) {
+  if (!p || p.ucretTipi !== "gunluk" || p.grup === "taseron") return 0;
+  return p.ucret * gunDegeri(k.durum) + (p.ucret / GUNLUK_SAAT) * MESAI_CARPANI * k.mesai;
+}
+
+// ---------- Örnek veri: ayın başından bugüne, pazarları tatil ----------
+function ornekUret(bugun: string): PuantajKaydi[] {
+  const l: PuantajKaydi[] = [];
+  const ayBasi = bugun.slice(0, 8) + "01";
+  const gunSayisi = gunFarki(ayBasi, bugun); // bugün hariç: bugünü yoklama ekranı yazar
+  // Personel işe giriş tarihleri de bugüne kaydırıldığı için aynı kaymayla karşılaştırılır
+  const kayma = gunFarki(DEMO_BUGUN, bugun);
+  const saha = ORNEK_PERSONEL.filter((p) => p.aktif && p.grup === "saha" && p.santiyeId);
+  saha.forEach((p, pi) => {
+    for (let g = 0; g < gunSayisi; g++) {
+      const tarih = gunEkle(ayBasi, g);
+      if (tarih < gunEkle(p.iseGiris, kayma)) continue;
+      const [y, m, d] = tarih.split("-").map(Number);
+      const pazar = new Date(y, m - 1, d).getDay() === 0;
+      const r = (pi * 7 + g * 13) % 29;
+      const durum: PuantajDurumu = pazar ? "tatil" : r === 3 ? "gelmedi" : r === 11 ? "izinli" : r === 19 && pi % 3 === 0 ? "hastalik" : r === 7 ? "yarim" : "geldi";
+      const mesai = durum === "geldi" && (g + pi) % 5 === 0 ? 2 : 0;
+      l.push({
+        id: `pk-${p.id}-${tarih}`, personelId: p.id, santiyeId: p.santiyeId!, tarih, durum,
+        saat: durum === "geldi" ? GUNLUK_SAAT : durum === "yarim" ? 4 : 0, mesai,
+        ...(mesai ? { baslangic: "08:00", bitis: "19:00", mola: 60, not: "Beton dökümü nedeniyle mesai" } : {}),
+        ...(durum === "hastalik" ? { not: "Sağlık raporu getirdi" } : {}),
       });
-      k[gunAnahtari(sid, t)] = { durum, kayit: `${t}T18:${String(10 + (n % 40)).padStart(2, "0")}:00`, kaydeden: "Şantiye şefi" };
     }
-  }
-  return k;
-}
-
-export const isciDeposu = depoOlustur<Record<string, Isci[]>>(ORNEK_ISCILER, (ilk) => {
-  // Örnek işçiler bugünden ~5 hafta önce başlamış olsun
-  const k = gunFarki(DEMO_BUGUN, bugunISO());
-  return k ? Object.fromEntries(Object.entries(ilk).map(([s, l]) => [s, l.map((w) => ({ ...w, baslangic: gunEkle(w.baslangic, k) }))])) : ilk;
-}, "sr-isciler");
-
-export const yoklamaDeposu = depoOlustur<Record<string, GunKaydi>>({}, () => {
-  // Örnek geçmiş bugüne göre üretilir (pazar günleri doğru gün düşsün diye kaydırılmaz)
-  const bugun = bugunISO();
-  return ornekYoklamalar(bugun, gunEkle(ILK, gunFarki(DEMO_BUGUN, bugun)));
-}, "sr-puantaj");
-
-/** O gün listede olan işçiler */
-export const gunIscileri = (liste: Isci[], tarih: string) => liste.filter((w) => w.baslangic <= tarih && (!w.ayrilis || w.ayrilis > tarih));
-
-/** İşçinin günlük ücreti: kişiye özel yevmiye, yoksa usta / ortalama yevmiye */
-export function isciYevmiyesi(w: Isci, ortalama: number, usta: number) {
-  if (w.yevmiye) return w.yevmiye;
-  return /usta|operatör/i.test(w.is) ? usta : ortalama;
-}
-
-export function ayGunleri(ay: string) {
-  const [y, m] = ay.split("-").map(Number);
-  const son = new Date(y, m, 0).getDate();
-  return Array.from({ length: son }, (_, i) => `${ay}-${String(i + 1).padStart(2, "0")}`);
-}
-
-export type AyOzeti = {
-  kayitliGun: number;
-  adamGun: number;
-  ortalamaIsci: number;
-  /** Bugüne kadarki pazar dışı günlerden kaydı olmayanlar */
-  eksikGunler: string[];
-  /** Kişi kişi: gün gün durum, toplam gün, ücret (TL) */
-  kisiler: { isci: Isci; gunler: Record<string, Yoklama | undefined>; toplam: number; tutar: number }[];
-  tutar: number;
-};
-
-export function ayOzeti(santiyeId: string, ay: string, liste: Isci[], kayitlar: Record<string, GunKaydi>, bugun: string, ortalama: number, usta: number): AyOzeti {
-  const gunler = ayGunleri(ay);
-  const kayitliGunler = gunler.filter((t) => kayitlar[gunAnahtari(santiyeId, t)]);
-  const ayIscileri = liste.filter((w) => w.baslangic <= gunler[gunler.length - 1] && (!w.ayrilis || w.ayrilis > gunler[0]));
-  const kisiler = ayIscileri.map((w) => {
-    const g: Record<string, Yoklama | undefined> = {};
-    let toplam = 0;
-    for (const t of kayitliGunler) {
-      const d = kayitlar[gunAnahtari(santiyeId, t)].durum[w.id];
-      g[t] = d;
-      if (d) toplam += YOKLAMA_KATSAYI[d];
-    }
-    return { isci: w, gunler: g, toplam, tutar: toplam * isciYevmiyesi(w, ortalama, usta) };
   });
-  const adamGun = kisiler.reduce((a, k) => a + k.toplam, 0);
-  const geldi = kayitliGunler.map((t) => Object.values(kayitlar[gunAnahtari(santiyeId, t)].durum).filter((d) => d !== "yok").length);
-  const ilkGun = liste.reduce((m, w) => (w.baslangic < m ? w.baslangic : m), "9999-12-31");
-  return {
-    kayitliGun: kayitliGunler.length,
-    adamGun,
-    ortalamaIsci: geldi.length ? Math.round(geldi.reduce((a, b) => a + b, 0) / geldi.length) : 0,
-    eksikGunler: gunler.filter((t) => t < bugun && t >= ilkGun && !pazarMi(t) && !kayitlar[gunAnahtari(santiyeId, t)]),
-    kisiler,
-    tutar: kisiler.reduce((a, k) => a + k.tutar, 0),
-  };
+  return l;
 }
 
-/** O gün sahada olan kişi sayısı (kayıt yoksa undefined) */
-export function gunSahada(santiyeId: string, tarih: string, kayitlar: Record<string, GunKaydi>) {
-  const k = kayitlar[gunAnahtari(santiyeId, tarih)];
-  if (!k) return undefined;
-  return Object.values(k.durum).filter((d) => d !== "yok").length;
+// Tarayıcıda ayın başından bugüne yeniden üretilir; böylece çizelge hangi gün açılırsa açılsın dolu görünür
+// İlk açılışta ayın başından bugüne örnek üretilir; sonra cihaza kaydedilir (lib/kalici.ts)
+export const puantajDeposu = depoOlustur<PuantajKaydi[]>(ornekUret(DEMO_BUGUN), () => ornekUret(bugunISO()), "sr-puantaj-kayit");
+
+/** Aynı kişi + gün için tek kayıt: varsa üzerine yazar */
+export function puantajKaydet(kayitlar: Omit<PuantajKaydi, "id">[]) {
+  puantajDeposu.ayarla((l) => {
+    const anahtar = (k: { personelId: string; tarih: string }) => k.personelId + "|" + k.tarih;
+    const yeni = new Map(kayitlar.map((k) => [anahtar(k), { ...k, id: `pk-${k.personelId}-${k.tarih}` }]));
+    return [...l.filter((x) => !yeni.has(anahtar(x))), ...yeni.values()];
+  });
 }
 
-export { pazarMi };
+export const kayitBul = (l: PuantajKaydi[], personelId: string, tarih: string) => l.find((x) => x.personelId === personelId && x.tarih === tarih);
+
+/** Ayın günleri (YYYY-MM-DD), ay = "YYYY-MM" */
+export function ayinGunleri(ay: string) {
+  const [y, m] = ay.split("-").map(Number);
+  const n = new Date(y, m, 0).getDate();
+  return Array.from({ length: n }, (_, i) => `${ay}-${String(i + 1).padStart(2, "0")}`);
+}
+
+/** O gün şantiyede sahada olan kişi sayısı (o gün için kayıt yoksa undefined) */
+export function gunSahada(santiyeId: string, tarih: string, kayitlar: PuantajKaydi[]) {
+  const l = kayitlar.filter((k) => k.santiyeId === santiyeId && k.tarih === tarih);
+  if (!l.length) return undefined;
+  return l.filter((k) => k.durum === "geldi" || k.durum === "yarim").length;
+}
+
+const pazarMi = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d).getDay() === 0; };
+
+/** Bu ay, bugünden önceki pazar dışı günlerden şantiye için hiç puantaj girilmemiş olanlar */
+export function eksikPuantajGunleri(santiyeId: string, bugun: string, kayitlar: PuantajKaydi[], ilkGun?: string) {
+  const girilen = new Set(kayitlar.filter((k) => k.santiyeId === santiyeId).map((k) => k.tarih));
+  return ayinGunleri(bugun.slice(0, 7)).filter((t) => t < bugun && (!ilkGun || t >= ilkGun) && !pazarMi(t) && !girilen.has(t));
+}

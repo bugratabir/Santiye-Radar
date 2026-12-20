@@ -18,7 +18,7 @@ import { HAVA_IKON } from "./ortak";
 import { SantiyeMAktarPenceresi } from "./santiye-m";
 import { useDepo } from "@/lib/depo";
 import { baglantiDeposu, cevrimiciMi, kaydiGonder } from "@/lib/cevrimdisi";
-import { gunSahada, yoklamaDeposu } from "@/lib/puantaj";
+import { gunSahada, puantajDeposu } from "@/lib/puantaj";
 
 type Foto = { id: string; url: string; blob: Blob; once: number; sonra: number };
 
@@ -78,7 +78,7 @@ export function RaporEkrani() {
   const bugun = useBugun();
   const baglanti = useDepo(baglantiDeposu);
   const [kuyrukta, setKuyrukta] = React.useState(false);
-  const yoklamalar = useDepo(yoklamaDeposu);
+  const yoklamalar = useDepo(puantajDeposu);
   const puantajSayisi = gunSahada(santiyeId, tarih || bugun, yoklamalar);
   const [taslakGeldi, setTaslakGeldi] = React.useState(false);
 

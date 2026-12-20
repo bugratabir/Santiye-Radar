@@ -11,7 +11,8 @@ import { depoOlustur, useDepo } from "./depo";
 import { useBugun, useDurum } from "./uygulama";
 import { DEMO_SEF_ID, gunEkle, gunFarki, kullaniciBul, type Rol } from "./ornek-veri";
 import { santiyeIlerlemesi, bedelTL } from "./is-programi";
-import { yoklamaDeposu, ayOzeti, isciDeposu } from "./puantaj";
+import { eksikPuantajGunleri, puantajDeposu } from "./puantaj";
+import { personelDeposu, puantajListesi } from "./personel";
 import { planAl, planDeposu, TAHMIN_AY_ANAHTARLARI } from "./plan";
 import { kasaDeposu, ORNEK_YAKLASAN } from "./kasa";
 import { useKesinOdemeler } from "./odemeler";
@@ -27,8 +28,8 @@ const goreli = (t: string, bugun: string) => (t === bugun ? "Bugün" : t === gun
 export function useBildirimler(rol: Rol): UretilenBildirim[] {
   const { raporlar, santiyeler, programlar, gorevler } = useDurum();
   const bugun = useBugun();
-  const yoklamalar = useDepo(yoklamaDeposu);
-  const isciler = useDepo(isciDeposu);
+  const yoklamalar = useDepo(puantajDeposu);
+  const personel = useDepo(personelDeposu);
   const planlar = useDepo(planDeposu);
   const kasa = useDepo(kasaDeposu);
   const kesin = useKesinOdemeler();
@@ -78,15 +79,17 @@ export function useBildirimler(rol: Rol): UretilenBildirim[] {
         }
         const sm = raporlar.filter((r) => r.santiyeId === s.id && r.santiyeM && !r.santiyeM.girildi && gunFarki(r.tarih, bugun) <= 7);
         if (sm.length && acik("santiyem")) l.push({ id: `sm-${s.id}-${sm.map((r) => r.id).join("")}`, tur: "hatirlatma", baslik: "Şantiye-M’e girilmemiş rapor", metin: `${s.ad}: ${sm.length} rapor Şantiye-M’e girilmedi. Bakanlık 7 günden eski kayıt kabul etmiyor.`, zaman: "Bugün", hedef: "raporlar", sira: `${bugun}T09:00` });
-        const oz = ayOzeti(s.id, bugun.slice(0, 7), isciler[s.id] ?? [], yoklamalar, bugun, 0, 0);
-        if (oz.eksikGunler.length && acik("puantaj")) l.push({ id: `pt-${s.id}-${oz.eksikGunler.join("")}`, tur: "hatirlatma", baslik: "Puantajı girilmemiş gün", metin: `${s.ad}: bu ay ${oz.eksikGunler.length} iş gününün puantajı girilmedi.`, zaman: "Bugün", hedef: "puantaj", sira: `${bugun}T08:30` });
+        const ekip = puantajListesi(personel, s.id);
+        const ilk = ekip.reduce((m, x) => (x.iseGiris < m ? x.iseGiris : m), "9999-12-31");
+        const eksik = ekip.length ? eksikPuantajGunleri(s.id, bugun, yoklamalar, ilk) : [];
+        if (eksik.length && acik("puantaj")) l.push({ id: `pt-${s.id}-${eksik.join("")}`, tur: "hatirlatma", baslik: "Puantajı girilmemiş gün", metin: `${s.ad}: bu ay ${eksik.length} iş gününün puantajı girilmedi.`, zaman: "Bugün", hedef: "puantaj", sira: `${bugun}T08:30` });
         const geciken = gorevler.filter((g) => g.santiyeId === s.id && g.durum !== "kapandi" && g.sonTarih < bugun);
         if (geciken.length && acik("gorev")) l.push({ id: `gorev-${s.id}-${geciken.map((g) => g.id).join("")}`, tur: "hatirlatma", baslik: "Geciken görev / eksik", metin: `${s.ad}: ${geciken.length} işin son tarihi geçti (${geciken.slice(0, 2).map((g) => g.baslik).join(", ")}${geciken.length > 2 ? "…" : ""}).`, zaman: "Bugün", hedef: "gorevler", sira: `${bugun}T08:00` });
       }
     }
     return l.sort((a, b) => b.sira.localeCompare(a.sira));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rol, raporlar, santiyeler, programlar, gorevler, bugun, yoklamalar, isciler, planlar, kasa, kesin, ayar]);
+  }, [rol, raporlar, santiyeler, programlar, gorevler, bugun, yoklamalar, personel, planlar, kasa, kesin, ayar]);
 }
 
 export function useOkunmamisSayisi(rol: Rol) {
