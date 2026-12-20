@@ -14,10 +14,9 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { sayiOku, useDepo } from "@/lib/depo";
-import { fmtTL } from "@/lib/hesap";
 import { DEMO_SEF_ID, kullaniciBul } from "@/lib/ornek-veri";
 import { personelDeposu, puantajListesi } from "@/lib/personel";
-import { DURUM_ADI, DURUM_SIRASI, GUNLUK_SAAT, kayitBul, kayitTutari, puantajDeposu, puantajKaydet, saatHesapla, type PuantajDurumu } from "@/lib/puantaj";
+import { DURUM_ADI, DURUM_SIRASI, GUNLUK_SAAT, kayitBul, puantajDeposu, puantajKaydet, saatHesapla, type PuantajDurumu } from "@/lib/puantaj";
 import { AppLink, useBugun, useDurum } from "@/lib/uygulama";
 import { cn } from "@/lib/utils";
 
@@ -29,7 +28,6 @@ const DURUM_RENK: Record<PuantajDurumu, string> = {
   hastalik: "border-warning bg-warning-surface text-warning",
   tatil: "border-border bg-secondary text-foreground",
 };
-const virgul = (n: number) => String(+n.toFixed(2)).replace(".", ",");
 
 export function PuantajKayitEkrani() {
   return (
@@ -87,7 +85,6 @@ export function TekPuantajFormu({ varsayilan, onBitti, sikistir }: {
   };
 
   const kisiler = santiyeId ? puantajListesi(personel, santiyeId) : [];
-  const kisi = personel.find((p) => p.id === personelId);
   const mevcut = personelId ? kayitBul(kayitlar, personelId, tarih) : undefined;
   const calisiyor = durum === "geldi" || durum === "yarim";
 
@@ -106,7 +103,6 @@ export function TekPuantajFormu({ varsayilan, onBitti, sikistir }: {
   };
 
   const taslak = { personelId, santiyeId, tarih, durum, saat: calisiyor ? sayiOku(saat) : 0, mesai: calisiyor ? sayiOku(mesai) : 0 };
-  const tutar = kisi ? kayitTutari({ id: "", ...taslak }, kisi) : 0;
   const tamam = !!santiyeId && !!personelId && !!tarih && tarih <= bugun;
 
   const kaydet = () => {
@@ -204,13 +200,6 @@ export function TekPuantajFormu({ varsayilan, onBitti, sikistir }: {
       })}
 
       <div className={cn("flex flex-wrap items-center gap-3", !sikistir && "rounded-xl border border-border bg-card p-4")}>
-        {kisi && rol !== "sef" && kisi.ucretTipi === "gunluk" && (
-          <div className="flex-1 text-sm">
-            <span className="text-muted-foreground">Bu günün ücreti: </span>
-            <b className="tabular">{fmtTL(Math.round(tutar))}</b>
-            {taslak.mesai > 0 && <span className="text-muted-foreground"> (mesai {virgul(taslak.mesai)} saat dahil)</span>}
-          </div>
-        )}
         <Button size="xl" className={cn(sikistir ? "w-full" : "min-w-56 flex-1 sm:flex-none")} disabled={!tamam} onClick={kaydet}>
           <Check />{kaydedildi ? "Kaydedildi" : "Puantajı kaydet"}
         </Button>

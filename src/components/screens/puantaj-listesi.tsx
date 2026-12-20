@@ -2,7 +2,8 @@
 /**
  * Puantaj listesi: aylık puantaj çizelgesi (kişi × gün), ay sonu gün, mesai ve ücret toplamı.
  * Yeni personel buradan eklenir. Hücreye dokununca o günün tek kişilik kaydı açılır.
- * Şef yalnızca kendi şantiyesini görür, ücretleri göremez.
+ * Çizelgede ücret yoktur (telefon sahada elden ele geçebilir). Yevmiye ve tutarlar yalnızca
+ * patron ve muhasebenin gördüğü "Ücretler" sekmesindedir. Şef yalnızca kendi şantiyesini görür.
  */
 import * as React from "react";
 import { ClipboardCheck, IdCard, PenLine, Search, UserPlus } from "lucide-react";
@@ -76,6 +77,8 @@ export function PuantajListesiEkrani() {
   const [hucre, setHucre] = React.useState<{ personelId: string; tarih: string } | null>(null);
   const [ekleNo, setEkleNo] = React.useState(0);
   const [ekleAcik, setEkleAcik] = React.useState(false);
+  const [sekmeSecim, setSekme] = React.useState<"cizelge" | "ucret">("cizelge");
+  const sekme = finans ? sekmeSecim : "cizelge";
 
   const gunler = ayinGunleri(ay);
   const ekip = puantajListesi(personel, santiyeId)
@@ -107,12 +110,18 @@ export function PuantajListesiEkrani() {
             <Button size="lg" onClick={() => { setEkleNo((n) => n + 1); setEkleAcik(true); }}><UserPlus />Personel ekle</Button>
             <Button asChild variant="koyu" size="lg"><AppLink to="puantaj"><ClipboardCheck />Yoklama al</AppLink></Button>
             <Button asChild variant="outline" size="lg"><AppLink to="puantajkayit"><PenLine />Yeni puantaj</AppLink></Button>
-            <CsvButonu className="h-12" dosyaAdi={`puantaj-${santiyeId}-${ay}`}
-              basliklar={["Ad soyad", "Görev", ...gunler.map((g) => String(Number(g.slice(8)))), "Gün", "Mesai saati", "İzin/rapor", ...(finans ? ["Tutar (TL)"] : [])]}
-              satirlar={() => ekip.map((p) => {
-                const o = ozetler.get(p.id)!;
-                return [p.ad, p.gorev, ...gunler.map((g) => { const k = harita.get(p.id + "|" + g); return k ? DURUM_HARF[k.durum] : ""; }), o.gun, o.mesai, o.izin, ...(finans ? [Math.round(o.tutar)] : [])];
-              })} />
+            {sekme === "ucret" ? (
+              <CsvButonu className="h-12" dosyaAdi={`ucretler-${santiyeId}-${ay}`}
+                basliklar={["Ad soyad", "Görev", "Yevmiye (TL)", "Gün", "Mesai saati", "Tutar (TL)"]}
+                satirlar={() => ekip.map((p) => { const o = ozetler.get(p.id)!; return [p.ad, p.gorev, p.ucretTipi === "gunluk" ? p.ucret : "", o.gun, o.mesai, Math.round(o.tutar)]; })} />
+            ) : (
+              <CsvButonu className="h-12" dosyaAdi={`puantaj-${santiyeId}-${ay}`}
+                basliklar={["Ad soyad", "Görev", ...gunler.map((g) => String(Number(g.slice(8)))), "Gün", "Mesai saati", "İzin/rapor"]}
+                satirlar={() => ekip.map((p) => {
+                  const o = ozetler.get(p.id)!;
+                  return [p.ad, p.gorev, ...gunler.map((g) => { const k = harita.get(p.id + "|" + g); return k ? DURUM_HARF[k.durum] : ""; }), o.gun, o.mesai, o.izin];
+                })} />
+            )}
           </div>
         }
       />
@@ -140,10 +149,21 @@ export function PuantajListesiEkrani() {
         <OzetKart etiket="Toplam adam-gün" deger={virgul(toplam.gun)} />
         <OzetKart etiket="Fazla mesai" deger={`${virgul(toplam.mesai)} saat`} />
         <OzetKart etiket="İzinli / raporlu gün" deger={String(toplam.izin)} />
-        {finans
+        {sekme === "ucret"
           ? <OzetKart etiket={`${ayAdi(ay).split(" ")[0]} işçilik tutarı`} deger={fmtTL(Math.round(toplam.tutar))} />
           : <OzetKart etiket="Bugün girilmemiş" deger={String(bugunEksik)} ton={bugunEksik ? "dikkat" : undefined} />}
       </div>
+
+      {finans && (
+        <div role="tablist" aria-label="Görünüm" className="mt-4 inline-grid grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1">
+          {([["cizelge", "Puantaj çizelgesi"], ["ucret", "Ücretler"]] as const).map(([k, ad]) => (
+            <button key={k} role="tab" aria-selected={sekme === k} onClick={() => setSekme(k)}
+              className={cn("h-10 rounded-lg px-4 text-sm font-semibold text-muted-foreground", sekme === k && "bg-primary text-primary-foreground")}>
+              {ad}
+            </button>
+          ))}
+        </div>
+      )}
 
       {bugunEksik > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-warning/30 bg-warning-surface px-4 py-3 text-sm">
@@ -154,7 +174,9 @@ export function PuantajListesiEkrani() {
 
       <Card className="mt-4 border-border bg-card py-0">
         <CardContent className="px-0">
-          {ekip.length === 0 ? (
+          {ekip.length > 0 && sekme === "ucret" ? (
+            <UcretTablosu ekip={ekip} ozetler={ozetler} toplam={toplam} />
+          ) : ekip.length === 0 ? (
             <div className="px-5 py-10 text-center">
               <p className="font-semibold">{ara ? "Aramaya uyan kişi yok" : "Bu şantiyede kayıtlı usta veya işçi yok"}</p>
               {!ara && <Button className="mt-3" onClick={() => { setEkleNo((n) => n + 1); setEkleAcik(true); }}><UserPlus />İlk personeli ekle</Button>}
@@ -172,7 +194,6 @@ export function PuantajListesiEkrani() {
                     ))}
                     <th className="border-b border-l border-border px-3 py-2 text-right font-semibold">Gün</th>
                     <th className="border-b border-border px-3 py-2 text-right font-semibold">Mesai</th>
-                    {finans && <th className="border-b border-border px-3 py-2 text-right font-semibold">Tutar</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -205,7 +226,6 @@ export function PuantajListesiEkrani() {
                         })}
                         <td className="border-b border-l border-turuncu-cizgi px-3 py-2 text-right font-semibold tabular">{virgul(o.gun)}</td>
                         <td className="border-b border-turuncu-cizgi px-3 py-2 text-right tabular">{o.mesai ? virgul(o.mesai) + " sa" : "–"}</td>
-                        {finans && <td className="border-b border-turuncu-cizgi px-3 py-2 text-right font-semibold whitespace-nowrap tabular">{fmtTL(Math.round(o.tutar))}</td>}
                       </tr>
                     );
                   })}
@@ -216,14 +236,16 @@ export function PuantajListesiEkrani() {
         </CardContent>
       </Card>
 
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
+      {sekme === "cizelge" && <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
         {DURUM_SIRASI.map((d) => (
           <span key={d} className="flex items-center gap-1.5"><span className={cn("grid size-5 place-items-center rounded font-bold", HUCRE[d])}>{DURUM_HARF[d]}</span>{DURUM_ADI[d]}</span>
         ))}
         <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-primary" />Fazla mesai var</span>
-      </div>
+      </div>}
       <p className="mt-3 text-xs text-muted-foreground">
-        <IdCard className="mr-1 inline size-4 align-text-bottom" />Ücret, belge ve SGK bilgileri <AppLink to="personel" className="font-semibold text-foreground underline">Personel</AppLink> ekranında. Tutar: yevmiye × gün + mesai saati × saat ücreti × 1,5.
+        <IdCard className="mr-1 inline size-4 align-text-bottom" />{sekme === "ucret"
+          ? <>Bu sekmeyi yalnızca patron ve muhasebe görür. Tutar: yevmiye × gün + mesai saati × saat ücreti × 1,5. Yevmiyeler <AppLink to="personel" className="font-semibold text-foreground underline">Personel</AppLink> ekranından değişir.</>
+          : <>Belge ve SGK bilgileri <AppLink to="personel" className="font-semibold text-foreground underline">Personel</AppLink> ekranında.{finans ? " Ücretler saha ekibine gösterilmez, yukarıdaki Ücretler sekmesinde." : ""}</>}
       </p>
       <OrnekVeriNotu className="mt-4" />
 
@@ -252,6 +274,47 @@ export function PuantajListesiEkrani() {
         onEkle={(x) => { personelEkle(x); if (x.santiyeId) setSantiyeId(x.santiyeId); setEkleAcik(false); }}
       />
     </>
+  );
+}
+
+function UcretTablosu({ ekip, ozetler, toplam }: { ekip: Personel[]; ozetler: Map<string, Ozet>; toplam: Ozet }) {
+  const th = "border-b border-border px-3 py-2 font-semibold";
+  const td = "border-b border-turuncu-cizgi px-3 py-2";
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[36rem] border-separate border-spacing-0 text-sm">
+        <thead>
+          <tr className="text-xs text-muted-foreground">
+            <th className={cn(th, "text-left")}>Personel</th>
+            <th className={cn(th, "text-right")}>Yevmiye</th>
+            <th className={cn(th, "text-right")}>Gün</th>
+            <th className={cn(th, "text-right")}>Mesai</th>
+            <th className={cn(th, "text-right")}>Tutar</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ekip.map((p) => {
+            const o = ozetler.get(p.id)!;
+            return (
+              <tr key={p.id}>
+                <td className={td}><div className="font-medium">{p.ad}</div><div className="text-xs text-muted-foreground">{p.gorev}</div></td>
+                <td className={cn(td, "text-right whitespace-nowrap tabular")}>{p.ucretTipi === "gunluk" ? fmtTL(p.ucret) : "Maaşlı"}</td>
+                <td className={cn(td, "text-right tabular")}>{virgul(o.gun)}</td>
+                <td className={cn(td, "text-right tabular")}>{o.mesai ? virgul(o.mesai) + " sa" : "–"}</td>
+                <td className={cn(td, "text-right font-semibold whitespace-nowrap tabular")}>{fmtTL(Math.round(o.tutar))}</td>
+              </tr>
+            );
+          })}
+          <tr className="font-semibold">
+            <td className="px-3 py-3">Toplam</td>
+            <td />
+            <td className="px-3 py-3 text-right tabular">{virgul(toplam.gun)}</td>
+            <td className="px-3 py-3 text-right tabular">{toplam.mesai ? virgul(toplam.mesai) + " sa" : "–"}</td>
+            <td className="px-3 py-3 text-right whitespace-nowrap tabular">{fmtTL(Math.round(toplam.tutar))}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   );
 }
 
