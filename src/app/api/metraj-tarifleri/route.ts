@@ -3,7 +3,7 @@
  * Yazma yetkisi: .env.local'daki TARIF_YONETICI_SIFRESI istek başlığıyla (x-yonetici-sifresi) eşleşmeli.
  * Şifre tanımlı değilse yalnızca geliştirme ortamında (npm run dev) yazılabilir.
  */
-import { tarifleriOku, tarifleriYaz } from "@/lib/cizim/tarif-deposu";
+import { tarifleriOku, tarifleriYaz, TarifYazilamadi } from "@/lib/cizim/tarif-deposu";
 import { VARSAYILAN_TARIFLER, type MetrajTarifi } from "@/lib/cizim/tarifler";
 
 export const runtime = "nodejs";
@@ -33,6 +33,15 @@ export async function PUT(istek: Request) {
       tarif: String(t.tarif ?? "").slice(0, 4000),
       aktif: t.aktif !== false,
     }));
-  await tarifleriYaz(tarifler);
+  try {
+    await tarifleriYaz(tarifler);
+  } catch (e) {
+    if (e instanceof TarifYazilamadi)
+      return Response.json(
+        { hata: "Canlı sunucuda tarifler henüz kaydedilemiyor (veritabanına taşınacak). Şimdilik tarifleri kendi bilgisayarınızda düzenleyip projeye ekleyin." },
+        { status: 503 },
+      );
+    throw e;
+  }
   return Response.json({ tarifler });
 }
