@@ -5,7 +5,7 @@
  */
 import * as React from "react";
 import type { User } from "@supabase/supabase-js";
-import { supabase, supabaseHazir } from "./supabase";
+import { supabase, supabaseHazir, apiIstek } from "./supabase";
 import { useDurum, useNav } from "./uygulama";
 import { sirketDeposu, type Rol } from "./ornek-veri";
 import { SifreDegistirEkrani } from "@/components/screens/sifre-degistir";
@@ -33,8 +33,18 @@ export function useOturum() {
 async function profilYukle(u: User): Promise<Profil | null> {
   if (!supabase) return null;
   // Hesaplar yalnızca sunucuda (yönetici panelinden) açılır; profili yoksa bu kullanıcı bir şirkete bağlı değildir.
-  const { data, error } = await supabase.from("profiller").select("id, sirket_id, rol, ad_soyad, giris_kimligi, sifre_degistir").eq("id", u.id).maybeSingle();
+  const oku = () => supabase!.from("profiller").select("id, sirket_id, rol, ad_soyad, giris_kimligi, sifre_degistir").eq("id", u.id).maybeSingle();
+  let { data, error } = await oku();
   if (error) throw error;
+  if (!data) {
+    // Kendi kayıt olan ve e-postasını onaylayan kişinin şirketi ilk girişte sunucuda kurulur (kendisi Yönetici olur)
+    const meta = (u.user_metadata ?? {}) as Record<string, unknown>;
+    if (u.email_confirmed_at && typeof meta.sirket_adi === "string" && meta.sirket_adi.trim()) {
+      await apiIstek("/api/kayit/tamamla", "POST", {});
+      ({ data, error } = await oku());
+      if (error) throw error;
+    }
+  }
   if (!data) return null;
   const [sirket, atamalar] = await Promise.all([
     supabase.from("sirketler").select("ad, kisa_ad").eq("id", data.sirket_id).maybeSingle(),
@@ -111,7 +121,7 @@ export function OturumKorumasi({ children }: { children: React.ReactNode }) {
       <div className="grid min-h-dvh place-items-center px-6 text-center text-sm">
         <div className="max-w-sm space-y-3">
           <p className="font-semibold">Hesabınız bir şirkete bağlanamadı.</p>
-          <p className="text-muted-foreground">Hesaplar yönetici tarafından açılır. Şirketinizin yöneticisiyle görüşün. Veritabanı kurulumu (SQL dosyaları 0001-0004) tamamlanmamış da olabilir.</p>
+          <p className="text-muted-foreground">Ekip üyesiyseniz hesabınızı şirketinizin yöneticisi açar; onunla görüşün. Şirket kuracaksanız kayıt ekranını kullanın. Veritabanı kurulumu (SQL dosyaları 0001-0004) tamamlanmamış da olabilir.</p>
           <CikisDugmesi />
         </div>
       </div>

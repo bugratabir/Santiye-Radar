@@ -48,8 +48,8 @@ export function GirisEkrani() {
           )}
 
           <p className="mt-6 text-center text-sm text-muted-foreground">
-            {bagli ? "Hesabınız yok mu?" : "Firmanız henüz kayıtlı değil mi?"}{" "}
-            <AppLink to="kurulum" className="font-semibold text-primary">{bagli ? "Hesap nasıl açılır?" : "Şirketinizi kurun"}</AppLink>
+            Firmanız henüz kayıtlı değil mi?{" "}
+            <AppLink to="kurulum" className="font-semibold text-primary">Şirketinizi kurun</AppLink>
           </p>
 
           {!bagli && <div className="mt-8 rounded-xl border border-dashed p-4">
@@ -135,6 +135,26 @@ function GercekGiris() {
       </div>
       {hata && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{hata}</p>}
       <Button type="submit" size="xl" className="w-full" disabled={bekle}>{bekle ? "Giriş yapılıyor…" : "Giriş yap"}</Button>
+      <SifremiUnuttum eposta={eposta} />
     </form>
+  );
+}
+
+function SifremiUnuttum({ eposta }: { eposta: string }) {
+  const [durum, setDurum] = React.useState<"" | "bekle" | "gitti" | string>("");
+  const gonder = async () => {
+    if (!supabase) return;
+    const k = girisEpostasi(eposta);
+    if (!k || k.tur !== "eposta") return setDurum("Yukarıya e-posta adresinizi yazın. Telefon veya kullanıcı adıyla giriş yapıyorsanız yöneticinizden yeni şifre isteyin.");
+    setDurum("bekle");
+    const { error } = await supabase.auth.resetPasswordForEmail(k.eposta, { redirectTo: window.location.origin + "/sifre-yenile" });
+    setDurum(error ? hataMetni(error) : "gitti");
+  };
+  return (
+    <div className="text-center text-sm">
+      <button type="button" className="font-semibold text-primary" onClick={() => void gonder()} disabled={durum === "bekle"}>Şifremi unuttum</button>
+      {durum === "gitti" && <p role="status" className="mt-2 text-muted-foreground">Bu e-posta kayıtlıysa şifre yenileme bağlantısı gönderildi. Gelen kutunuzu ve spam klasörünü kontrol edin.</p>}
+      {durum && durum !== "gitti" && durum !== "bekle" && <p role="alert" className="mt-2 text-destructive">{durum}</p>}
+    </div>
   );
 }

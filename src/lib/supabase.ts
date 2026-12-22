@@ -23,6 +23,7 @@ export function hataMetni(e: unknown): string {
   if (m.includes("not confirmed")) return "E-postanızı henüz onaylamadınız. Gelen kutunuzdaki onay bağlantısına tıklayın.";
   if (m.includes("already registered") || m.includes("already been registered")) return "Bu e-posta ile daha önce kayıt olunmuş. Giriş yapmayı deneyin.";
   if (m.includes("password should be") || m.includes("weak password")) return "Şifre en az 8 karakter olmalı.";
+  if (m.includes("not authorized")) return "Bu adrese şu an onay e-postası gönderilemiyor: e-posta servisi henüz ayarlanmamış. ŞantiyeRadar ekibiyle görüşün.";
   if (m.includes("rate limit") || m.includes("too many")) return "Çok fazla deneme yapıldı. Birkaç dakika sonra tekrar deneyin.";
   if (m.includes("invalid email") || m.includes("unable to validate email")) return "E-posta adresi geçerli görünmüyor.";
   if (m.includes("şirket adı gerekli")) return "Şirket adını yazın. (Patronunuz sizi davet ettiyse, davet edilen e-posta adresiyle kayıt olun.)";
