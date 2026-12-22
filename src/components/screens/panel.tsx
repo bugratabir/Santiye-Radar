@@ -22,6 +22,7 @@ import { NakitOzetKarti } from "./nakit";
 import { donemAdi, sonrakiDonem } from "@/lib/hakedis";
 import { useDepo } from "@/lib/depo";
 import { dokumanDeposu, takipListesi } from "@/lib/dokuman";
+import { Blok, DuzenDugmesi, PanelIzgara, usePanelDuzeni } from "./panel-duzen";
 
 const kasimToplam = (() => {
   const k = AYLIK_HARCAMA[AYLIK_HARCAMA.length - 1];
@@ -38,6 +39,7 @@ export function PanelEkrani() {
   const projeDurumlari = santiyeler.map((s) => ({ s, d: santiyeIlerlemesi(s, programlar, bugun) }));
   const toplamHarcama = projeDurumlari.reduce((a, { d }) => a + d.harcanan, 0);
   const ortalama = projeDurumlari.length ? Math.round(projeDurumlari.reduce((a, { d }) => a + d.ilerleme, 0) / projeDurumlari.length) : 0;
+  const duzeni = usePanelDuzeni();
   const [grafikTuru, setGrafikTuru] = React.useState<"sutun" | "cizgi">("sutun");
   const harcamaTrend = AYLIK_HARCAMA.map((a) => ({ ay: a.ay, toplam: Math.round((a.beton + a.demir + a.iscilik + a.diger) * 100) / 100 }));
   const metrikler = [
@@ -52,9 +54,12 @@ export function PanelEkrani() {
       <EkranBasligi
         baslik="Genel bakış"
         aciklama="Harcamalarınızı, şantiyelerinizi ve dikkat gerektiren işleri takip edin."
-        sag={<Button asChild><AppLink to="plan">Gelecek ay planı <ArrowRight /></AppLink></Button>}
+        sag={<div className="flex flex-wrap gap-2"><DuzenDugmesi duzeni={duzeni} /><Button asChild><AppLink to="plan">Gelecek ay planı <ArrowRight /></AppLink></Button></div>}
       />
 
+      <div className="mt-5" />
+      <PanelIzgara duzeni={duzeni}>
+      <Blok id="metrik" ad="Özet kartları" span={12}>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {metrikler.map(({ ad, deger, not, ikon: Ikon }) => (
           <Card key={ad} className="gap-0 py-4">
@@ -69,8 +74,9 @@ export function PanelEkrani() {
           </Card>
         ))}
       </div>
+      </Blok>
 
-      <div className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+      <Blok id="trend" ad="Aylık harcama trendi" span={7}>
         <Card>
           <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
             <div>
@@ -121,6 +127,8 @@ export function PanelEkrani() {
             </div>
           </CardContent>
         </Card>
+      </Blok>
+      <Blok id="ilerleme" ad="Projelerin ilerleme durumu" span={5}>
         <Card>
           <CardHeader className="flex-row items-start justify-between gap-2">
             <div><CardTitle>Projelerin ilerleme durumu</CardTitle><CardDescription>Harcama / sözleşme veya keşif bedeli</CardDescription></div>
@@ -140,9 +148,9 @@ export function PanelEkrani() {
             </ul>
           </CardContent>
         </Card>
-      </div>
+      </Blok>
 
-      <div className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+      <Blok id="nakit3" ad="Gelecek 3 ay nakit ihtiyacı" span={7}>
         <Card>
           <CardHeader>
             <CardTitle>Gelecek 3 ay nakit ihtiyacı</CardTitle>
@@ -186,8 +194,9 @@ export function PanelEkrani() {
             </div>
           </CardContent>
         </Card>
+      </Blok>
 
-        <div className="space-y-4">
+      <Blok id="ai" ad="AI maliyet uyarıları" span={5}>
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><Sparkles className="size-5 text-primary" />AI maliyet uyarıları</CardTitle>
@@ -219,12 +228,12 @@ export function PanelEkrani() {
             </ul>
           </CardContent>
         </Card>
-        <NakitOzetKarti />
-        <KesinOdemelerKarti />
-        </div>
-      </div>
+      </Blok>
+      <Blok id="nakitozet" ad="Nakit özeti" span={5}><NakitOzetKarti /></Blok>
+      <Blok id="kesin" ad="Kesinleşen ödemeler" span={5}><KesinOdemelerKarti /></Blok>
 
-      <h2 className="mt-8 mb-3 text-xl font-semibold">Aktif şantiyeler</h2>
+      <Blok id="santiyeler" ad="Aktif şantiyeler" span={12}>
+      <h2 className="mb-3 text-xl font-semibold">Aktif şantiyeler</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         {projeDurumlari.map(({ s, d }) => {
           const bedel = s.sozlesmeBedeli * (s.paraBirimi === "TRY" ? 1 : (s.kur ?? 0));
@@ -252,8 +261,9 @@ export function PanelEkrani() {
           );
         })}
       </div>
+      </Blok>
 
-      <div className="mt-8 grid gap-4 lg:grid-cols-2">
+      <Blok id="dagilim" ad="Aylık harcama dağılımı" span={6}>
         <Card>
           <CardHeader>
             <CardTitle>Aylık harcama dağılımı</CardTitle>
@@ -277,7 +287,9 @@ export function PanelEkrani() {
             </div>
           </CardContent>
         </Card>
+      </Blok>
 
+      <Blok id="raporlar" ad="Son saha raporları" span={6}>
         <Card>
           <CardHeader className="flex-row items-center justify-between">
             <div>
@@ -308,7 +320,8 @@ export function PanelEkrani() {
             </ul>
           </CardContent>
         </Card>
-      </div>
+      </Blok>
+      </PanelIzgara>
       <OrnekVeriNotu className="mt-6" />
     </>
   );
