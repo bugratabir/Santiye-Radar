@@ -7,11 +7,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AppLink, useDurum, useNav } from "@/lib/uygulama";
 import type { Rol } from "@/lib/ornek-veri";
+import { useOturum } from "@/lib/oturum";
+import { supabase, hataMetni, apiIstek } from "@/lib/supabase";
+import { girisEpostasi } from "@/lib/giris-kimligi";
 
 export function GirisEkrani() {
   const { setRol } = useDurum();
   const { git } = useNav();
   const gir = (r: Rol) => { setRol(r); git(ROL_ANA_EKRAN[r]); };
+  const { bagli, profil } = useOturum();
+  // Zaten giriş yapılmışsa doğrudan ana ekrana
+  React.useEffect(() => { if (bagli && profil) git(ROL_ANA_EKRAN[profil.rol]); }, [bagli, profil, git]);
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
@@ -24,6 +30,7 @@ export function GirisEkrani() {
           <h1 className="mt-8 text-[32px] leading-[1.05] font-bold text-balance">Gelecek ay ne kadar nakit lazım, bugünden bilin.</h1>
           <p className="mt-3 text-muted-foreground">Şantiye şefi 60 saniyede raporunu girer, patron tüm şantiyelerin tahminini tek ekranda görür.</p>
 
+          {bagli ? <GercekGiris /> : (
           <form className="mt-8 space-y-4" onSubmit={(e) => { e.preventDefault(); gir("patron"); }}>
             <div className="space-y-2">
               <Label htmlFor="eposta">E-posta</Label>
@@ -38,20 +45,21 @@ export function GirisEkrani() {
             </div>
             <Button type="submit" size="xl" className="w-full">Giriş yap</Button>
           </form>
+          )}
 
           <p className="mt-6 text-center text-sm text-muted-foreground">
-            Firmanız henüz kayıtlı değil mi?{" "}
-            <AppLink to="kurulum" className="font-semibold text-primary">Şirketinizi kurun</AppLink>
+            {bagli ? "Hesabınız yok mu?" : "Firmanız henüz kayıtlı değil mi?"}{" "}
+            <AppLink to="kurulum" className="font-semibold text-primary">{bagli ? "Hesap nasıl açılır?" : "Şirketinizi kurun"}</AppLink>
           </p>
 
-          <div className="mt-8 rounded-xl border border-dashed p-4">
+          {!bagli && <div className="mt-8 rounded-xl border border-dashed p-4">
             <div className="text-sm font-semibold">Prototip: rolle hızlı giriş</div>
             <div className="mt-3 grid grid-cols-3 gap-2">
               <Button variant="outline" className="h-auto flex-col py-3" onClick={() => gir("patron")}><Wallet />Patron</Button>
               <Button variant="outline" className="h-auto flex-col py-3" onClick={() => gir("muhasebe")}><Calculator />Muhasebe</Button>
               <Button variant="outline" className="h-auto flex-col py-3" onClick={() => gir("sef")}><HardHat />Şef</Button>
             </div>
-          </div>
+          </div>}
         </div>
       </div>
       <div className="relative hidden overflow-hidden bg-primary lg:block">
@@ -86,5 +94,47 @@ function GirisResmi() {
       <rect x="0" y="700" width="600" height="100" fill="#000" opacity=".22" />
       <text x="40" y="760" fill="#fff" fontFamily="Barlow, sans-serif" fontSize="26" fontWeight="700">4 şantiye · Ocak tahmini hazır</text>
     </svg>
+  );
+}
+
+function GercekGiris() {
+  const [eposta, setEposta] = React.useState("");
+  const [sifre, setSifre] = React.useState("");
+  const [hata, setHata] = React.useState<string | null>(null);
+  const [bekle, setBekle] = React.useState(false);
+  const { hazir, kullanici, profil } = useOturum();
+  // Giriş başarılı ama şirket profili bulunamadıysa (SQL kurulumu eksik) kullanıcıya söyle
+  React.useEffect(() => {
+    if (!(bekle && hazir && kullanici && !profil)) return;
+    // Profili olmayan kullanıcı ürün yöneticisi olabilir: şirket açma sayfasına gönder
+    void apiIstek<{ yonetici: boolean }>("/api/yonetim/ben", "GET").then((r) => {
+      if (r.ok && r.veri.yonetici) { window.location.assign("/yonetim/sirketler"); return; }
+      setBekle(false);
+      setHata("Giriş yapıldı ama hesabınız bir şirkete bağlı değil. Şirketinizin yöneticisiyle görüşün.");
+    });
+  }, [bekle, hazir, kullanici, profil]);
+  const gonder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!supabase) return;
+    setHata(null); setBekle(true);
+    const k = girisEpostasi(eposta);
+    if (!k) { setBekle(false); setHata("E-posta, telefon numarası (05xx…) veya kullanıcı adınızı kontrol edin."); return; }
+    const { error } = await supabase.auth.signInWithPassword({ email: k.eposta, password: sifre });
+    if (error) { setBekle(false); setHata(hataMetni(error)); }
+    // Başarılıysa bekle açık kalır: OturumSaglayici profili yükler, ekran kullanıcıyı rolüne göre yönlendirir.
+  };
+  return (
+    <form className="mt-8 space-y-4" onSubmit={gonder}>
+      <div className="space-y-2">
+        <Label htmlFor="eposta">E-posta, telefon veya kullanıcı adı</Label>
+        <Input id="eposta" type="text" inputMode="email" autoCapitalize="none" autoCorrect="off" autoComplete="username" required value={eposta} onChange={(e) => setEposta(e.target.value)} />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="sifre">Şifre</Label>
+        <Input id="sifre" type="password" autoComplete="current-password" required value={sifre} onChange={(e) => setSifre(e.target.value)} />
+      </div>
+      {hata && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{hata}</p>}
+      <Button type="submit" size="xl" className="w-full" disabled={bekle}>{bekle ? "Giriş yapılıyor…" : "Giriş yap"}</Button>
+    </form>
   );
 }

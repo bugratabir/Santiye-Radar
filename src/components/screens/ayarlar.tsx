@@ -13,6 +13,8 @@ import { useDurum } from "@/lib/uygulama";
 import { fmtTL, type BirimFiyat } from "@/lib/hesap";
 import { BIRIM_FIYATLAR, ROL_ADLARI, bugunISO, kullaniciDeposu, santiyeBul, sirketDeposu, type Kullanici, type Rol } from "@/lib/ornek-veri";
 import { useDepo } from "@/lib/depo";
+import { useOturum } from "@/lib/oturum";
+import { EkipYonetimi } from "./ekip-yonetimi";
 
 function gunFarki(iso: string) {
   const [y, m, g] = iso.split("-").map(Number);
@@ -154,6 +156,11 @@ function YeniKalem({ kategori, onEkle }: { kategori: "malzeme" | "iscilik"; onEk
 }
 
 function Ekip() {
+  const { bagli } = useOturum();
+  return bagli ? <EkipYonetimi /> : <DemoEkip />;
+}
+
+function DemoEkip() {
   const { santiyeler } = useDurum();
   const ekip = useDepo(kullaniciDeposu);
   const [ad, setAd] = React.useState("");

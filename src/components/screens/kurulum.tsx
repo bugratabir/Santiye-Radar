@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
 import { AppLink, useDurum, useNav } from "@/lib/uygulama";
+import { useOturum } from "@/lib/oturum";
 import { cn } from "@/lib/utils";
 
 const ADIMLAR = [
@@ -16,6 +17,11 @@ const ADIMLAR = [
 ];
 
 export function KurulumEkrani() {
+  const { bagli } = useOturum();
+  return bagli ? <HesapBilgisi /> : <PrototipKurulum />;
+}
+
+function PrototipKurulum() {
   const [adim, setAdim] = React.useState(0);
   const { setRol } = useDurum();
   const { git } = useNav();
@@ -103,6 +109,26 @@ function Alan({ id, etiket, deger, tip = "text", mod }: { id: string; etiket: st
     <div className="space-y-2">
       <Label htmlFor={id}>{etiket}</Label>
       <Input id={id} type={tip} inputMode={mod} defaultValue={deger} />
+    </div>
+  );
+}
+
+/** Gerçek hesapta herkese açık kayıt yoktur: şirketi ürün yöneticisi açar, ekibi şirket yöneticisi ekler. */
+function HesapBilgisi() {
+  return (
+    <div className="min-h-dvh px-4 py-8">
+      <div className="mx-auto max-w-lg">
+        <AppLink to="giris" className="flex items-center gap-2.5">
+          <Logo />
+          <span className="font-display text-xl font-bold">ŞantiyeRadar</span>
+        </AppLink>
+        <h1 className="mt-8 text-[30px] leading-tight font-bold">Hesabınızı nasıl açarsınız?</h1>
+        <ol className="mt-6 space-y-3 rounded-xl border bg-card p-5 text-sm">
+          <li><b>Şirketiniz için:</b> ŞantiyeRadar ekibi şirketinizi açar ve belirleyeceğiniz bir yöneticiye giriş bilgilerini iletir.</li>
+          <li><b>Ekip arkadaşlarınız için:</b> şirketinizin yöneticisi sizi Ayarlar &gt; Ekip bölümünden ekler. Size e-posta, telefon veya kullanıcı adı ile geçici bir şifre iletir; ilk girişte kendi şifrenizi belirlersiniz.</li>
+        </ol>
+        <AppLink to="giris" className="mt-6 inline-block font-semibold text-primary">Giriş ekranına dön</AppLink>
+      </div>
     </div>
   );
 }
