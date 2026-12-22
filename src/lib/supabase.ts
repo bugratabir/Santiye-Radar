@@ -29,3 +29,19 @@ export function hataMetni(e: unknown): string {
   if (m.includes("failed to fetch") || m.includes("network")) return "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.";
   return "Bir sorun oluştu. Biraz sonra tekrar deneyin.";
 }
+
+/** Sunucu API'sine oturum anahtarıyla istek atar (kullanıcı oluşturma gibi service key gerektiren işler sunucuda yapılır). */
+export async function apiIstek<T = Record<string, unknown>>(yol: string, yontem: "GET" | "POST" | "PATCH", govde?: unknown): Promise<{ ok: true; veri: T } | { ok: false; hata: string }> {
+  if (!supabase) return { ok: false, hata: "Supabase bağlı değil." };
+  const { data } = await supabase.auth.getSession();
+  const jeton = data.session?.access_token;
+  if (!jeton) return { ok: false, hata: "Oturumunuz kapanmış. Tekrar giriş yapın." };
+  try {
+    const c = await fetch(yol, { method: yontem, headers: { Authorization: `Bearer ${jeton}`, ...(govde ? { "Content-Type": "application/json" } : {}) }, body: govde ? JSON.stringify(govde) : undefined });
+    const j = (await c.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!c.ok) return { ok: false, hata: typeof j.hata === "string" ? j.hata : "İşlem tamamlanamadı." };
+    return { ok: true, veri: j as T };
+  } catch {
+    return { ok: false, hata: "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin." };
+  }
+}

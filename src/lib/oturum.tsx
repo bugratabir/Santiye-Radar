@@ -8,8 +8,9 @@ import type { User } from "@supabase/supabase-js";
 import { supabase, supabaseHazir } from "./supabase";
 import { useDurum, useNav } from "./uygulama";
 import { sirketDeposu, type Rol } from "./ornek-veri";
+import { SifreDegistirEkrani } from "@/components/screens/sifre-degistir";
 
-export type Profil = { id: string; sirketId: string; sirketAd: string; rol: Rol; adSoyad: string; santiyeIdleri: string[] };
+export type Profil = { id: string; sirketId: string; sirketAd: string; rol: Rol; adSoyad: string; santiyeIdleri: string[]; girisKimligi: string | null; sifreDegistir: boolean };
 
 type OturumDegeri = {
   /** Supabase anahtarları tanımlı mı? false ise prototip (örnek veri) modu */
@@ -29,28 +30,11 @@ export function useOturum() {
   return React.useContext(OturumCtx);
 }
 
-/** Kayıt sonrası ilk girişte şirketi kurar (veya davete katar). Zaten profil varsa bir şey yapmaz. */
-export async function hesabiHazirla(u: User) {
-  if (!supabase) return;
-  const meta = (u.user_metadata ?? {}) as Record<string, unknown>;
-  const { error } = await supabase.rpc("hesabi_hazirla", {
-    p_sirket_adi: typeof meta.sirket_adi === "string" ? meta.sirket_adi : null,
-    p_ad_soyad: typeof meta.ad_soyad === "string" ? meta.ad_soyad : null,
-    p_telefon: typeof meta.telefon === "string" ? meta.telefon : null,
-  });
-  if (error) throw error;
-}
-
 async function profilYukle(u: User): Promise<Profil | null> {
   if (!supabase) return null;
-  const oku = () => supabase!.from("profiller").select("id, sirket_id, rol, ad_soyad").eq("id", u.id).maybeSingle();
-  let { data, error } = await oku();
+  // Hesaplar yalnızca sunucuda (yönetici panelinden) açılır; profili yoksa bu kullanıcı bir şirkete bağlı değildir.
+  const { data, error } = await supabase.from("profiller").select("id, sirket_id, rol, ad_soyad, giris_kimligi, sifre_degistir").eq("id", u.id).maybeSingle();
   if (error) throw error;
-  if (!data) {
-    await hesabiHazirla(u);
-    ({ data, error } = await oku());
-    if (error) throw error;
-  }
   if (!data) return null;
   const [sirket, atamalar] = await Promise.all([
     supabase.from("sirketler").select("ad, kisa_ad").eq("id", data.sirket_id).maybeSingle(),
@@ -62,6 +46,8 @@ async function profilYukle(u: User): Promise<Profil | null> {
     sirketAd: sirket.data?.ad ?? "",
     rol: data.rol as Rol,
     adSoyad: data.ad_soyad,
+    girisKimligi: data.giris_kimligi ?? null,
+    sifreDegistir: Boolean(data.sifre_degistir),
     santiyeIdleri: (atamalar.data ?? []).map((a) => a.santiye_id as string),
   };
 }
@@ -125,12 +111,13 @@ export function OturumKorumasi({ children }: { children: React.ReactNode }) {
       <div className="grid min-h-dvh place-items-center px-6 text-center text-sm">
         <div className="max-w-sm space-y-3">
           <p className="font-semibold">Hesabınız bir şirkete bağlanamadı.</p>
-          <p className="text-muted-foreground">Veritabanı kurulumu (SQL dosyaları) tamamlanmamış olabilir. Kurulumu bitirip çıkış yapın ve tekrar giriş yapın.</p>
+          <p className="text-muted-foreground">Hesaplar yönetici tarafından açılır. Şirketinizin yöneticisiyle görüşün. Veritabanı kurulumu (SQL dosyaları 0001-0004) tamamlanmamış da olabilir.</p>
           <CikisDugmesi />
         </div>
       </div>
     );
   }
+  if (profil.sifreDegistir) return <SifreDegistirEkrani zorunlu />;
   return <>{children}</>;
 }
 

@@ -8,7 +8,8 @@ import { Label } from "@/components/ui/label";
 import { AppLink, useDurum, useNav } from "@/lib/uygulama";
 import type { Rol } from "@/lib/ornek-veri";
 import { useOturum } from "@/lib/oturum";
-import { supabase, hataMetni } from "@/lib/supabase";
+import { supabase, hataMetni, apiIstek } from "@/lib/supabase";
+import { girisEpostasi } from "@/lib/giris-kimligi";
 
 export function GirisEkrani() {
   const { setRol } = useDurum();
@@ -47,8 +48,8 @@ export function GirisEkrani() {
           )}
 
           <p className="mt-6 text-center text-sm text-muted-foreground">
-            Firmanız henüz kayıtlı değil mi?{" "}
-            <AppLink to="kurulum" className="font-semibold text-primary">Şirketinizi kurun</AppLink>
+            {bagli ? "Hesabınız yok mu?" : "Firmanız henüz kayıtlı değil mi?"}{" "}
+            <AppLink to="kurulum" className="font-semibold text-primary">{bagli ? "Hesap nasıl açılır?" : "Şirketinizi kurun"}</AppLink>
           </p>
 
           {!bagli && <div className="mt-8 rounded-xl border border-dashed p-4">
@@ -104,21 +105,29 @@ function GercekGiris() {
   const { hazir, kullanici, profil } = useOturum();
   // Giriş başarılı ama şirket profili bulunamadıysa (SQL kurulumu eksik) kullanıcıya söyle
   React.useEffect(() => {
-    if (bekle && hazir && kullanici && !profil) { setBekle(false); setHata("Giriş yapıldı ama hesabınız bir şirkete bağlanamadı. Veritabanı kurulumunun (SQL dosyaları) tamamlandığından emin olun."); }
+    if (!(bekle && hazir && kullanici && !profil)) return;
+    // Profili olmayan kullanıcı ürün yöneticisi olabilir: şirket açma sayfasına gönder
+    void apiIstek<{ yonetici: boolean }>("/api/yonetim/ben", "GET").then((r) => {
+      if (r.ok && r.veri.yonetici) { window.location.assign("/yonetim/sirketler"); return; }
+      setBekle(false);
+      setHata("Giriş yapıldı ama hesabınız bir şirkete bağlı değil. Şirketinizin yöneticisiyle görüşün.");
+    });
   }, [bekle, hazir, kullanici, profil]);
   const gonder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!supabase) return;
     setHata(null); setBekle(true);
-    const { error } = await supabase.auth.signInWithPassword({ email: eposta.trim(), password: sifre });
+    const k = girisEpostasi(eposta);
+    if (!k) { setBekle(false); setHata("E-posta, telefon numarası (05xx…) veya kullanıcı adınızı kontrol edin."); return; }
+    const { error } = await supabase.auth.signInWithPassword({ email: k.eposta, password: sifre });
     if (error) { setBekle(false); setHata(hataMetni(error)); }
     // Başarılıysa bekle açık kalır: OturumSaglayici profili yükler, ekran kullanıcıyı rolüne göre yönlendirir.
   };
   return (
     <form className="mt-8 space-y-4" onSubmit={gonder}>
       <div className="space-y-2">
-        <Label htmlFor="eposta">E-posta</Label>
-        <Input id="eposta" type="email" autoComplete="email" required value={eposta} onChange={(e) => setEposta(e.target.value)} />
+        <Label htmlFor="eposta">E-posta, telefon veya kullanıcı adı</Label>
+        <Input id="eposta" type="text" inputMode="email" autoCapitalize="none" autoCorrect="off" autoComplete="username" required value={eposta} onChange={(e) => setEposta(e.target.value)} />
       </div>
       <div className="space-y-2">
         <Label htmlFor="sifre">Şifre</Label>

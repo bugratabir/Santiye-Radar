@@ -1,6 +1,6 @@
 # Supabase kurulumu (ücretsiz plan) — adım adım
 
-Bu rehber teknik bilgi gerektirmez. Toplam süre yaklaşık 15 dakikadır. Kod yazmanız gerekmez; yalnızca bir hesap açacak, iki bilgiyi kopyalayacak ve üç SQL dosyasını yapıştıracaksınız.
+Bu rehber teknik bilgi gerektirmez. Toplam süre yaklaşık 15 dakikadır. Kod yazmanız gerekmez; yalnızca bir hesap açacak, iki bilgiyi kopyalayacak ve dört SQL dosyasını yapıştıracaksınız.
 
 > Anahtarları (URL, şifre, key) sohbete, e-postaya veya GitHub'a yazmayın. Yalnızca kendi bilgisayarınızdaki `.env.local` dosyasına ve (yayına çıkarken) Vercel'in "Environment Variables" ekranına yazılır.
 
@@ -25,47 +25,56 @@ Proje açıldığında sol menüden **Project Settings** (dişli simgesi) → **
 
 Aynı sayfada **secret** (eski adıyla *service_role*) anahtarı da görürsünüz. **Onu kopyalamayın ve hiçbir yere yazmayın.** Bizim işimize yaramaz ve sızarsa herkes verilerinize ulaşır.
 
-## 3. Veritabanını kurun (3 SQL dosyası)
+## 3. Veritabanını kurun (4 SQL dosyası)
 
 1. Sol menüden **SQL Editor**'ü açın → **New query**.
 2. GitHub'daki `supabase/migrations` klasöründen **0001_tablolar.sql** dosyasını açın, içindekilerin hepsini kopyalayıp SQL Editor'e yapıştırın, **Run**'a basın. Altta "Success. No rows returned" yazmalı.
-3. Aynısını sırayla **0002_islevler.sql** ve **0003_rls.sql** için yapın (her seferinde yeni bir "New query" açın).
+3. Aynısını sırayla **0002_islevler.sql**, **0003_rls.sql** ve **0004_hesap_akisi.sql** için yapın (her seferinde yeni bir "New query" açın).
 
 Bu dosyalar tabloları ve şirket bazlı güvenlik kurallarını (RLS) kurar: bir şirket başka bir şirketin verisini göremez, Şantiye Şefi yalnızca atandığı şantiyeyi görür ve şirket kasasını/fiyatları göremez. Dosyaları aynı sırayla yeniden çalıştırmak güvenlidir.
 
-## 4. E-posta onayı ayarı (başlangıç için)
+## 4. Kimlik doğrulama ayarları
 
-**Authentication → Sign In / Providers → Email** bölümünde **Confirm email** seçeneği açıktır. Bu iyidir; kayıt olanlar e-postalarına gelen bağlantıya tıklar. Denemeleri hızlandırmak istiyorsanız geçici olarak kapatabilirsiniz; **yayına çıkmadan önce tekrar açın.**
+Herkese açık kayıt yoktur: şirketleri siz, ekibi her şirketin yöneticisi açar. Bu yüzden **Authentication → Sign In / Providers** bölümünde **Allow new users to sign up** seçeneğini **kapatın** (hesapları sunucu açmaya devam eder). E-posta onayı gerekmez, hesaplar onaylı açılır.
 
-Ücretsiz planda Supabase'in kendi e-posta servisi saatte birkaç e-postayla sınırlıdır. Yoğun deneme yaparsanız "Çok fazla deneme" uyarısı görebilirsiniz; bir süre bekleyin.
+## 5. Kendi (ürün yöneticisi) hesabınızı açın
 
-Ayrıca **Authentication → URL Configuration** bölümünde **Site URL** alanına uygulamanın adresini yazın (şimdilik `http://localhost:3000`, yayına çıkınca Vercel adresi).
+1. Supabase'de **Authentication → Users → Add user → Create new user**: kendi e-postanızı ve bir şifre yazın, **Auto Confirm User** kutusunu işaretleyin.
+2. **SQL Editor**'de şunu çalıştırın (e-postayı kendinizinkiyle değiştirin):
 
-## 5. Bilgisayarınızda anahtarları tanıtın
+```sql
+insert into public.platform_yoneticileri (kullanici_id)
+select id from auth.users where email = 'sizin@epostaniz.com';
+```
 
-Proje klasöründe `.env.example` dosyasının bir kopyasını `.env.local` adıyla oluşturun ve ilk iki satırı doldurun:
+## 6. Bilgisayarınızda anahtarları tanıtın
+
+`.env.example` dosyasının bir kopyasını `.env.local` adıyla oluşturun ve doldurun:
 
 ```
 NEXT_PUBLIC_SUPABASE_URL=https://xxxxxxxx.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_...
+SUPABASE_SERVICE_ROLE_KEY=sb_secret_...
 ```
 
-Sonra uygulamayı yeniden başlatın (`npm run dev`). `.env.local` dosyası `.gitignore` içindedir, GitHub'a gitmez.
+Üçüncü satır, 2. adımda "kopyalamayın" dediğimiz **secret** anahtardır: kullanıcı oluşturmak için sunucunun ihtiyacı vardır. `NEXT_PUBLIC_` ile başlamadığı için tarayıcıya gönderilmez; `.env.local` GitHub'a gitmez. Yayına çıkarken aynı üç değeri Vercel'de **Environment Variables**'a ekleyin. Sonra uygulamayı yeniden başlatın (`npm run dev`).
 
-## 6. Deneyin
+## 7. Müşteri şirketi açma akışı
 
-1. <http://localhost:3000/kurulum> adresinde şirket adı, adınız, e-posta ve şifreyle kayıt olun. Şirketiniz kurulur ve **Patron** olarak girersiniz.
-2. **Ayarlar → Ekip ve roller** bölümünden şefin e-postasını ve rolünü girip davet edin. Şef, `/kurulum` adresinde **aynı e-postayla** kayıt olunca (şirket adı boş) sizin şirketinize **Şantiye Şefi** olarak katılır.
-3. Supabase'de **Table Editor** → `sirketler` ve `profiller` tablolarında kayıtların oluştuğunu görebilirsiniz.
+1. Kendi hesabınızla `/giris` adresinden girin; sizi **`/yonetim/sirketler`** sayfasına götürür.
+2. **Şirket unvanı**, **başlangıç yöneticisinin adı** ve e-postası (veya telefonu / kullanıcı adı) yazıp **Şirketi aç**'a basın. Ekranda **geçici şifre** çıkar (yalnızca bir kez). **WhatsApp ile gönder** veya **Kopyala** ile yöneticiye iletin.
+3. Yönetici girer, ilk girişte kendi şifresini belirler ve tüm yetkilerle şirketin panelini görür.
+4. Yönetici **Ayarlar → Ekip ve roller** bölümünden kullanıcı ekler (şantiye şefi, mühendis, muhasebe). E-postası olmayanlar için **telefon numarası** veya **kullanıcı adı** yazar. Sistem her biri için geçici şifre üretir; yönetici WhatsApp ile iletir. Kişi ilk girişte şifresini değiştirir. Şifresini unutan için yönetici anahtar simgesiyle yeni geçici şifre üretir.
+5. Giriş ekranında e-posta, telefon (05xx…) veya kullanıcı adı yazılabilir.
 
-Anahtarlar girilmezse uygulama eskisi gibi örnek veriyle, girişsiz çalışır.
+**SMS neden yok?** SMS gönderimi ücretlidir (operatöre göre mesaj başına birkaç kuruş, ayrıca sağlayıcı sözleşmesi gerekir). Şimdilik geçici şifre ekranda gösterilir. İleride SMS eklemek için `src/lib/sunucu/sms.ts` içindeki sağlayıcı arayüzü hazırdır; çağıran kod değişmez.
 
 ## Sık karşılaşılan durumlar
 
-- **"Hesabınız bir şirkete bağlanamadı":** 3 SQL dosyasından biri çalışmamış olabilir. SQL Editor'de sırayla tekrar çalıştırın.
-- **Kayıttan sonra e-posta gelmedi:** Spam klasörüne bakın; ücretsiz plan sınırı için birkaç dakika bekleyin.
-- **Şifremi unuttum:** Bu adımda henüz yok; sonraki adımlarda eklenecek. Şimdilik Supabase panelinde **Authentication → Users** bölümünden şifre sıfırlama e-postası gönderebilirsiniz.
+- **"Hesabınız bir şirkete bağlı değil":** Hesap yönetici panelinden açılmamıştır veya 4 SQL dosyasından biri çalışmamıştır.
+- **"SUPABASE_SERVICE_ROLE_KEY tanımlı değil":** 6. adımdaki üçüncü satırı `.env.local`'e ekleyip uygulamayı yeniden başlatın.
+- **Şifremi unuttum:** Yönetici, ekip listesinde kişinin yanındaki anahtar simgesiyle yeni geçici şifre üretir. Yöneticinin kendisi için siz `/yonetim/sirketler` değil, Supabase panelinde **Authentication → Users** üzerinden şifre sıfırlayabilirsiniz.
 
 ## Geliştiriciler için: RLS sınaması
 
-`supabase/test-rls.sql`, boş bir Postgres'te (auth taklidiyle) şirketler arası izolasyonu ve rol yetkilerini sınar. Bu adımda 23 kontrolün tümü geçmektedir.
+`supabase/test-rls.sql`, boş bir Postgres'te (auth taklidiyle) şirketler arası izolasyonu ve rol yetkilerini sınar. Tüm kontroller geçmektedir.

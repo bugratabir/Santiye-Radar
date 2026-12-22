@@ -66,7 +66,7 @@ function Kullanici() {
         </div>
         <div className="min-w-0 leading-tight">
           <div className="truncate text-sm font-semibold">{profil.adSoyad}</div>
-          <div className="truncate text-xs text-muted-foreground">{ROL_ADLARI[rol]}</div>
+          <div className="truncate text-xs text-muted-foreground">{rol === "patron" ? "Yönetici" : ROL_ADLARI[rol]}</div>
         </div>
       </div>
     );
