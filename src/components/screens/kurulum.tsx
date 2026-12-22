@@ -119,6 +119,7 @@ function Alan({ id, etiket, deger, tip = "text", mod }: { id: string; etiket: st
 function KayitEkrani() {
   const { profil } = useOturum();
   const { git } = useNav();
+  const [tur, setTur] = React.useState<"sirket" | "davet">("sirket");
   const [f, setF] = React.useState({ sirket: "", ad: "", telefon: "", eposta: "", sifre: "" });
   const [hata, setHata] = React.useState<string | null>(null);
   const [bekle, setBekle] = React.useState(false);
@@ -130,11 +131,17 @@ function KayitEkrani() {
     e.preventDefault();
     if (!supabase) return;
     if (f.sifre.length < 8) { setHata("Şifre en az 8 karakter olmalı."); return; }
+    if (tur === "sirket" && f.sirket.trim().length < 2) { setHata("Şirket unvanını yazın."); return; }
     setHata(null); setBekle(true);
+    // Davetle katılıyorsa e-postaya gerçekten davet verilmiş olmalı; ekip üyesi kendi başına şirket kuramaz.
+    if (tur === "davet") {
+      const { data: var_ } = await supabase.rpc("davet_var_mi", { p_eposta: f.eposta.trim() });
+      if (!var_) { setBekle(false); setHata("Bu e-posta adresine bir davet bulunamadı. Patronunuzdan, sizi Ayarlar > Ekip bölümünden bu e-postayla davet etmesini isteyin."); return; }
+    }
     const { data, error } = await supabase.auth.signUp({
       email: f.eposta.trim(),
       password: f.sifre,
-      options: { data: { sirket_adi: f.sirket.trim(), ad_soyad: f.ad.trim(), telefon: f.telefon.trim() }, emailRedirectTo: window.location.origin + "/giris" },
+      options: { data: { sirket_adi: tur === "sirket" ? f.sirket.trim() : "", ad_soyad: f.ad.trim(), telefon: f.telefon.trim() }, emailRedirectTo: window.location.origin + "/giris" },
     });
     if (error) { setBekle(false); setHata(hataMetni(error)); return; }
     // E-posta onayı açıksa oturum hemen gelmez: kullanıcı bağlantıya tıklayıp giriş yapınca şirket kurulur.
@@ -160,11 +167,24 @@ function KayitEkrani() {
           </div>
         ) : (
           <form onSubmit={gonder} className="mt-6 space-y-4 rounded-xl border bg-card p-5">
-            <div className="space-y-2">
-              <Label htmlFor="ksirket">Şirket unvanı</Label>
-              <Input id="ksirket" value={f.sirket} onChange={ayarla("sirket")} autoComplete="organization" placeholder="Örn: Yıldız Yapı İnşaat Ltd. Şti." />
-              <p className="text-xs text-muted-foreground">Patronunuz sizi davet ettiyse bu alanı boş bırakın ve davet edilen e-posta adresiyle kayıt olun.</p>
+            <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Kayıt türü">
+              {([["sirket", "Müteahhit / şirket sahibiyim", "Şirketimi kuracağım"], ["davet", "Ekibe davet edildim", "Şef veya muhasebeciyim"]] as const).map(([k, b, a]) => (
+                <button key={k} type="button" role="radio" aria-checked={tur === k} onClick={() => { setTur(k); setHata(null); }}
+                  className={cn("rounded-lg border p-3 text-left", tur === k ? "border-primary bg-accent" : "bg-card")}>
+                  <div className="text-sm font-semibold">{b}</div>
+                  <div className="text-xs text-muted-foreground">{a}</div>
+                </button>
+              ))}
             </div>
+            {tur === "sirket" ? (
+              <div className="space-y-2">
+                <Label htmlFor="ksirket">Şirket unvanı</Label>
+                <Input id="ksirket" value={f.sirket} onChange={ayarla("sirket")} autoComplete="organization" placeholder="Örn: Yıldız Yapı İnşaat Ltd. Şti." />
+                <p className="text-xs text-muted-foreground">Şirketi kuran kişi Patron olur. Ekibinizi sonra davet edersiniz.</p>
+              </div>
+            ) : (
+              <p className="rounded-lg bg-secondary p-3 text-sm text-muted-foreground">Patronunuzun sizi davet ettiği e-posta adresiyle kayıt olun. Rolünüz (Şantiye Şefi, Muhasebe…) davetten gelir; şirket kurulmaz.</p>
+            )}
             <div className="space-y-2">
               <Label htmlFor="kad">Adınız soyadınız</Label>
               <Input id="kad" required value={f.ad} onChange={ayarla("ad")} autoComplete="name" />
@@ -182,7 +202,7 @@ function KayitEkrani() {
               <Input id="ksifre" type="password" required minLength={8} value={f.sifre} onChange={ayarla("sifre")} autoComplete="new-password" />
             </div>
             {hata && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{hata}</p>}
-            <Button type="submit" size="xl" className="w-full" disabled={bekle}>{bekle ? "Kuruluyor…" : "Kayıt ol ve şirketi kur"}</Button>
+            <Button type="submit" size="xl" className="w-full" disabled={bekle}>{bekle ? "Kaydediliyor…" : tur === "sirket" ? "Kayıt ol ve şirketi kur" : "Kayıt ol ve ekibe katıl"}</Button>
             <p className="text-center text-sm text-muted-foreground">Zaten hesabınız var mı? <AppLink to="giris" className="font-semibold text-primary">Giriş yapın</AppLink></p>
           </form>
         )}

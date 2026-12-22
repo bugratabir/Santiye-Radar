@@ -75,6 +75,11 @@ begin
   return jsonb_build_object('sirket_id', yeni_sirket, 'rol', 'patron');
 end $$;
 
+-- Kayıt ekranı için: bu e-postaya bekleyen bir davet var mı? (yalnızca evet/hayır döner, başka bilgi vermez)
+create or replace function public.davet_var_mi(p_eposta text) returns boolean
+language sql stable security definer set search_path = ''
+as $$ select exists (select 1 from public.davetler where lower(eposta) = lower(btrim(p_eposta)) and durum = 'bekliyor') $$;
+
 -- Çağırma izinleri: yalnızca giriş yapmış kullanıcılar
 revoke all on function public.sirket_id_getir() from public, anon;
 revoke all on function public.rol_getir() from public, anon;
@@ -86,3 +91,5 @@ grant execute on function public.rol_getir() to authenticated;
 grant execute on function public.finans_yetkili() to authenticated;
 grant execute on function public.santiyeye_erisebilir(uuid) to authenticated;
 grant execute on function public.hesabi_hazirla(text, text, text) to authenticated;
+revoke all on function public.davet_var_mi(text) from public;
+grant execute on function public.davet_var_mi(text) to anon, authenticated;

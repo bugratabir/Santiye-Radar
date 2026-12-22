@@ -180,9 +180,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <LogOut className="size-5" />
             </AppLink>
           </div>
-          <div className="px-4 pb-2.5">
-            <RolDegistirici />
-          </div>
+          {!bagli && <div className="px-4 pb-2.5"><RolDegistirici /></div>}
         </header>
 
         <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 pt-5 pb-28 sm:px-6 lg:px-7 lg:pt-7 lg:pb-12">
