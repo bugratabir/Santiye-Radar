@@ -2,8 +2,9 @@
 import * as React from "react";
 import { HardHat, Wallet, Calculator } from "lucide-react";
 import { Logo, ROL_ANA_EKRAN } from "@/components/shell/app-shell";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SifreInput } from "@/components/ui/sifre-input";
 import { Label } from "@/components/ui/label";
 import { AppLink, useDurum, useNav } from "@/lib/uygulama";
 import type { Rol } from "@/lib/ornek-veri";
@@ -41,16 +42,16 @@ export function GirisEkrani() {
                 <Label htmlFor="sifre">Şifre</Label>
                 <button type="button" className="text-sm font-semibold text-primary">Şifremi unuttum</button>
               </div>
-              <Input id="sifre" type="password" autoComplete="current-password" defaultValue="••••••••" />
+              <SifreInput id="sifre" autoComplete="current-password" defaultValue="••••••••" />
             </div>
             <Button type="submit" size="xl" className="w-full">Giriş yap</Button>
           </form>
           )}
 
-          <p className="mt-6 text-center text-sm text-muted-foreground">
-            {bagli ? "Hesabınız yok mu?" : "Firmanız henüz kayıtlı değil mi?"}{" "}
-            <AppLink to="kurulum" className="font-semibold text-primary">{bagli ? "Hesap nasıl açılır?" : "Şirketinizi kurun"}</AppLink>
-          </p>
+          <div className="mt-6 border-t pt-6 text-center">
+            <p className="mb-3 text-sm text-muted-foreground">Firmanız henüz kayıtlı değil mi?</p>
+            <AppLink to="kurulum" className={buttonVariants({ variant: "outline", size: "xl" }) + " w-full"}>Kayıt ol</AppLink>
+          </div>
 
           {!bagli && <div className="mt-8 rounded-xl border border-dashed p-4">
             <div className="text-sm font-semibold">Prototip: rolle hızlı giriş</div>
@@ -131,10 +132,30 @@ function GercekGiris() {
       </div>
       <div className="space-y-2">
         <Label htmlFor="sifre">Şifre</Label>
-        <Input id="sifre" type="password" autoComplete="current-password" required value={sifre} onChange={(e) => setSifre(e.target.value)} />
+        <SifreInput id="sifre" autoComplete="current-password" required value={sifre} onChange={(e) => setSifre(e.target.value)} />
       </div>
       {hata && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{hata}</p>}
       <Button type="submit" size="xl" className="w-full" disabled={bekle}>{bekle ? "Giriş yapılıyor…" : "Giriş yap"}</Button>
+      <SifremiUnuttum eposta={eposta} />
     </form>
+  );
+}
+
+function SifremiUnuttum({ eposta }: { eposta: string }) {
+  const [durum, setDurum] = React.useState<"" | "bekle" | "gitti" | string>("");
+  const gonder = async () => {
+    if (!supabase) return;
+    const k = girisEpostasi(eposta);
+    if (!k || k.tur !== "eposta") return setDurum("Yukarıya e-posta adresinizi yazın. Telefon veya kullanıcı adıyla giriş yapıyorsanız yöneticinizden yeni şifre isteyin.");
+    setDurum("bekle");
+    const { error } = await supabase.auth.resetPasswordForEmail(k.eposta, { redirectTo: window.location.origin + "/sifre-yenile" });
+    setDurum(error ? hataMetni(error) : "gitti");
+  };
+  return (
+    <div className="text-center text-sm">
+      <button type="button" className="font-semibold text-primary" onClick={() => void gonder()} disabled={durum === "bekle"}>Şifremi unuttum</button>
+      {durum === "gitti" && <p role="status" className="mt-2 text-muted-foreground">Bu e-posta kayıtlıysa şifre yenileme bağlantısı gönderildi. Gelen kutunuzu ve spam klasörünü kontrol edin.</p>}
+      {durum && durum !== "gitti" && durum !== "bekle" && <p role="alert" className="mt-2 text-destructive">{durum}</p>}
+    </div>
   );
 }

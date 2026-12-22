@@ -35,7 +35,32 @@ Bu dosyalar tabloları ve şirket bazlı güvenlik kurallarını (RLS) kurar: bi
 
 ## 4. Kimlik doğrulama ayarları
 
-Herkese açık kayıt yoktur: şirketleri siz, ekibi her şirketin yöneticisi açar. Bu yüzden **Authentication → Sign In / Providers** bölümünde **Allow new users to sign up** seçeneğini **kapatın** (hesapları sunucu açmaya devam eder). E-posta onayı gerekmez, hesaplar onaylı açılır.
+İki yol var ve ikisi de açık: **(a)** biri `/kurulum` adresinden kendi kayıt olur, şirketi kurar ve otomatik **Yönetici** olur; **(b)** siz `/yonetim/sirketler` sayfasından müşteri adına şirket açarsınız. Ekip üyeleri hiçbir zaman kendi kayıt olmaz; yönetici onları ekler.
+
+**Authentication → Sign In / Providers → Email** bölümünde:
+- **Allow new users to sign up**: açık.
+- **Confirm email**: **açık kalmalı.** Kendi kayıt olan kişi e-postasını onaylamadan şirket kuramaz; sahte e-postayla şirket açılmasını bu engeller.
+
+**Authentication → URL Configuration**: **Site URL** alanına canlı adresinizi (`https://santiye-radar.vercel.app`), **Redirect URLs** listesine `https://santiye-radar.vercel.app/**` ve denemek için `http://localhost:3000/**` ekleyin. Onay ve şifre yenileme e-postalarındaki bağlantılar buraya döner.
+
+**Authentication → Rate Limits / Attack Protection:** Supabase kayıt, giriş ve e-posta isteklerini kendisi sınırlar (IP başına). Bot saldırısı endişesi olursa **Attack Protection** bölümünden ücretsiz **CAPTCHA** (Cloudflare Turnstile) açılabilir; bu, kodda ek bir adım gerektirir. Kayıt formunda ayrıca gizli bir bot tuzağı ve çok hızlı gönderimi engelleyen bir kontrol vardır.
+
+### Önemli: Supabase'in kendi e-postasının sınırları
+
+Onay ve "şifremi unuttum" e-postalarını Supabase gönderir. Ek ayar yapmazsanız Supabase'in **yerleşik e-posta servisi** kullanılır ve [belgesine göre](https://supabase.com/docs/guides/auth/auth-smtp):
+- **Yalnızca Supabase ekibinizdeki (organizasyonunuzdaki) adreslere** e-posta gönderir; başka birine gönderim "Email address not authorized" hatasıyla başarısız olur,
+- **saatte yalnızca 2 e-posta** gönderebilir,
+- canlı kullanım için önerilmez.
+
+Yani gerçek müşteriler kendi kayıt olmak istediğinde onay e-postası **ulaşmaz**. Canlıya açmadan önce kendi e-posta sağlayıcınızı bağlamanız gerekir (7. adımdaki Resend hesabını burada da kullanırsınız):
+
+1. Resend'de alan adınızı doğrulayıp bir API anahtarı oluşturun (7. adım).
+2. Supabase'de **Authentication → Emails → SMTP Settings → Enable Custom SMTP**:
+   - Host: `smtp.resend.com` · Port: `465` · Username: `resend` · Password: Resend API anahtarınız (`re_...`)
+   - Sender email: `giris@alanadiniz.com` · Sender name: `ŞantiyeRadar`
+3. Kaydedin. Artık onay ve şifre yenileme e-postaları herkese gider ve saatlik sınır çok yükselir.
+
+Alan adı alana kadar: kendi kayıt yolu yalnızca sizin (ekip üyesi olarak eklediğiniz) adreslerle denenebilir. Müşteri şirketlerini ise 8. adımdaki yoldan (siz açıp geçici şifreyi WhatsApp ile iletirsiniz) sorunsuz açabilirsiniz; bu yol Supabase e-postasına ihtiyaç duymaz.
 
 ## 5. Kendi (ürün yöneticisi) hesabınızı açın
 
@@ -91,7 +116,8 @@ Telefon veya kullanıcı adıyla eklenen kişilere e-posta gitmez; onlara **What
 
 - **"Hesabınız bir şirkete bağlı değil":** Hesap yönetici panelinden açılmamıştır veya 4 SQL dosyasından biri çalışmamıştır.
 - **"SUPABASE_SERVICE_ROLE_KEY tanımlı değil":** 6. adımdaki üçüncü satırı `.env.local`'e ekleyip uygulamayı yeniden başlatın.
-- **Şifremi unuttum:** Yönetici, ekip listesinde kişinin yanındaki anahtar simgesiyle yeni geçici şifre üretir. Yöneticinin kendisi için siz `/yonetim/sirketler` değil, Supabase panelinde **Authentication → Users** üzerinden şifre sıfırlayabilirsiniz.
+- **Şifremi unuttum (e-postayla kayıtlı):** Giriş ekranından e-postanızı yazıp "Şifremi unuttum"a basın; gelen bağlantıdan yeni şifre belirlenir (yukarıdaki e-posta sınırlarına tabidir).
+- **Şifremi unuttum (telefon/kullanıcı adıyla girenler):** Yönetici, ekip listesinde kişinin yanındaki anahtar simgesiyle yeni geçici şifre üretir. Yöneticinin kendisi için siz `/yonetim/sirketler` değil, Supabase panelinde **Authentication → Users** üzerinden şifre sıfırlayabilirsiniz.
 
 ## Geliştiriciler için: RLS sınaması
 

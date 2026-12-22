@@ -1,6 +1,6 @@
 /** POST /api/ekip/sifre-sifirla — yönetici, ekip üyesine yeni geçici şifre üretir (ilk girişte değiştirmesi istenir). */
 import { hesapEpostasiGonder, siteAdresi } from "@/lib/sunucu/eposta";
-import { cagiran, gecicSifre, sirketYoneticisi } from "@/lib/sunucu/yonetici-supabase";
+import { cagiran, gecicSifre, sifreCalisiyorMu, sirketYoneticisi } from "@/lib/sunucu/yonetici-supabase";
 
 export const runtime = "nodejs";
 
@@ -16,6 +16,8 @@ export async function POST(istek: Request) {
   const sifre = gecicSifre();
   const { error } = await c.db.auth.admin.updateUserById(id, { password: sifre });
   if (error) return Response.json({ hata: "Şifre yenilenemedi." }, { status: 500 });
+  const { data: kul } = await c.db.auth.admin.getUserById(id);
+  if (kul.user?.email && !(await sifreCalisiyorMu(kul.user.email, sifre))) return Response.json({ hata: "Yeni geçici şifre doğrulanamadı. Tekrar deneyin." }, { status: 500 });
   await c.db.from("profiller").update({ sifre_degistir: true }).eq("id", id);
   let eposta: { gitti: boolean; hata?: string } | undefined;
   if (hedef.eposta) {

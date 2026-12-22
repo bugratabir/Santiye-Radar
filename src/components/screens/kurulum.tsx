@@ -4,10 +4,13 @@ import { Check, Building, MapPin, UserPlus } from "lucide-react";
 import { Logo } from "@/components/shell/app-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SifreInput } from "@/components/ui/sifre-input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
 import { AppLink, useDurum, useNav } from "@/lib/uygulama";
 import { useOturum } from "@/lib/oturum";
+import { supabase, hataMetni } from "@/lib/supabase";
+import { ROL_ANA_EKRAN } from "@/components/shell/app-shell";
 import { cn } from "@/lib/utils";
 
 const ADIMLAR = [
@@ -18,7 +21,7 @@ const ADIMLAR = [
 
 export function KurulumEkrani() {
   const { bagli } = useOturum();
-  return bagli ? <HesapBilgisi /> : <PrototipKurulum />;
+  return bagli ? <KayitEkrani /> : <PrototipKurulum />;
 }
 
 function PrototipKurulum() {
@@ -113,8 +116,38 @@ function Alan({ id, etiket, deger, tip = "text", mod }: { id: string; etiket: st
   );
 }
 
-/** Gerçek hesapta herkese açık kayıt yoktur: şirketi ürün yöneticisi açar, ekibi şirket yöneticisi ekler. */
-function HesapBilgisi() {
+/** Gerçek kayıt: e-posta + şifre + şirket adı. E-posta onaylanınca şirket kurulur ve kişi Yönetici olur. Ekip üyeleri kayıt olmaz, yönetici ekler. */
+function KayitEkrani() {
+  const { profil } = useOturum();
+  const { git } = useNav();
+  const [f, setF] = React.useState({ sirket: "", ad: "", telefon: "", eposta: "", sifre: "", website: "" });
+  const [hata, setHata] = React.useState<string | null>(null);
+  const [bekle, setBekle] = React.useState(false);
+  const [onayBekliyor, setOnayBekliyor] = React.useState(false);
+  const acilis = React.useRef(Date.now());
+  const ayarla = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
+  React.useEffect(() => { if (profil) git(ROL_ANA_EKRAN[profil.rol]); }, [profil, git]);
+
+  const gonder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!supabase) return;
+    // Bot önlemi: gizli alan dolu ya da form 2 saniyeden kısa sürede gönderildiyse sessizce yoksay
+    if (f.website || Date.now() - acilis.current < 2000) return;
+    if (f.sirket.trim().length < 2) return setHata("Şirket unvanını yazın.");
+    if (f.sifre.length < 8) return setHata("Şifre en az 8 karakter olmalı.");
+    setHata(null); setBekle(true);
+    const { data, error } = await supabase.auth.signUp({
+      email: f.eposta.trim().toLowerCase(),
+      password: f.sifre,
+      options: { data: { sirket_adi: f.sirket.trim(), ad_soyad: f.ad.trim(), telefon: f.telefon.trim() }, emailRedirectTo: window.location.origin + "/giris" },
+    });
+    if (error) { setBekle(false); return setHata(hataMetni(error)); }
+    // Supabase, kayıtlı bir e-posta için de hata vermeden boş kimlik listesi döndürür
+    if (data.user && data.user.identities && data.user.identities.length === 0) { setBekle(false); return setHata("Bu e-posta ile daha önce kayıt olunmuş. Giriş yapmayı deneyin."); }
+    setBekle(false);
+    if (!data.session) setOnayBekliyor(true); // e-posta onayı açık: bağlantıya tıklayınca şirket kurulur
+  };
+
   return (
     <div className="min-h-dvh px-4 py-8">
       <div className="mx-auto max-w-lg">
@@ -122,12 +155,30 @@ function HesapBilgisi() {
           <Logo />
           <span className="font-display text-xl font-bold">ŞantiyeRadar</span>
         </AppLink>
-        <h1 className="mt-8 text-[30px] leading-tight font-bold">Hesabınızı nasıl açarsınız?</h1>
-        <ol className="mt-6 space-y-3 rounded-xl border bg-card p-5 text-sm">
-          <li><b>Şirketiniz için:</b> ŞantiyeRadar ekibi şirketinizi açar ve belirleyeceğiniz bir yöneticiye giriş bilgilerini iletir.</li>
-          <li><b>Ekip arkadaşlarınız için:</b> şirketinizin yöneticisi sizi Ayarlar &gt; Ekip bölümünden ekler. Size e-posta, telefon veya kullanıcı adı ile geçici bir şifre iletir; ilk girişte kendi şifrenizi belirlersiniz.</li>
-        </ol>
-        <AppLink to="giris" className="mt-6 inline-block font-semibold text-primary">Giriş ekranına dön</AppLink>
+        <h1 className="mt-8 text-[30px] leading-tight font-bold">Şirketinizi kurun</h1>
+        <p className="mt-1 text-muted-foreground">Kayıt olan kişi şirketin <b>Yöneticisi</b> olur ve tüm yetkilere sahip olur. Verileriniz yalnızca sizin şirketinize görünür.</p>
+
+        {onayBekliyor ? (
+          <div role="status" className="mt-6 space-y-3 rounded-xl border bg-card p-5">
+            <p className="font-semibold">E-postanızı kontrol edin</p>
+            <p className="text-sm text-muted-foreground"><b>{f.eposta}</b> adresine bir onay bağlantısı gönderdik. Bağlantıya tıklayınca şirketiniz kurulur ve giriş yapılır. Gelmezse spam klasörüne bakın.</p>
+            <AppLink to="giris" className="inline-block font-semibold text-primary">Giriş ekranına git</AppLink>
+          </div>
+        ) : (
+          <form onSubmit={gonder} className="mt-6 space-y-4 rounded-xl border bg-card p-5">
+            <div className="space-y-2"><Label htmlFor="ksirket">Şirket unvanı</Label><Input id="ksirket" required value={f.sirket} onChange={ayarla("sirket")} autoComplete="organization" placeholder="Örn: Yıldız Yapı İnşaat Ltd. Şti." /></div>
+            <div className="space-y-2"><Label htmlFor="kad">Adınız soyadınız</Label><Input id="kad" required value={f.ad} onChange={ayarla("ad")} autoComplete="name" /></div>
+            <div className="space-y-2"><Label htmlFor="ktel">Cep telefonu (isteğe bağlı)</Label><Input id="ktel" type="tel" inputMode="tel" value={f.telefon} onChange={ayarla("telefon")} autoComplete="tel" /></div>
+            <div className="space-y-2"><Label htmlFor="keposta">E-posta</Label><Input id="keposta" type="email" required value={f.eposta} onChange={ayarla("eposta")} autoComplete="email" /></div>
+            <div className="space-y-2"><Label htmlFor="ksifre">Şifre (en az 8 karakter)</Label><SifreInput id="ksifre" required minLength={8} value={f.sifre} onChange={ayarla("sifre")} autoComplete="new-password" /></div>
+            {/* Bot tuzağı: insanlar görmez */}
+            <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden"><label>Web sitesi<input tabIndex={-1} autoComplete="off" value={f.website} onChange={ayarla("website")} /></label></div>
+            {hata && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{hata}</p>}
+            <Button type="submit" size="xl" className="w-full" disabled={bekle}>{bekle ? "Kaydediliyor…" : "Kayıt ol ve şirketi kur"}</Button>
+            <p className="text-center text-sm text-muted-foreground">Zaten hesabınız var mı? <AppLink to="giris" className="font-semibold text-primary">Giriş yapın</AppLink></p>
+            <p className="text-center text-xs text-muted-foreground">Bir şirketin ekibindeyseniz kayıt olmayın: yöneticiniz sizi ekler ve giriş bilgilerinizi iletir.</p>
+          </form>
+        )}
       </div>
     </div>
   );

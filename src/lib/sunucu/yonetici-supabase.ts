@@ -55,7 +55,11 @@ export async function uyeOlustur(db: SupabaseClient, g: YeniUyeGirdisi): Promise
   const { data, error } = await db.auth.admin.createUser({ email: g.eposta, password: sifre, email_confirm: true, user_metadata: { ad_soyad: g.adSoyad } });
   if (error || !data.user) {
     const m = (error?.message ?? "").toLowerCase();
-    return { hata: m.includes("already") || m.includes("registered") ? "Bu e-posta, telefon veya kullanıcı adı zaten kayıtlı." : "Kullanıcı oluşturulamadı. Biraz sonra tekrar deneyin." };
+    return { hata: m.includes("already") || m.includes("registered") ? "Bu e-posta, telefon veya kullanıcı adı zaten kayıtlı. Mevcut bir kullanıcıyı yeni şirkete bağlamak güvenli olmadığı için yapılmaz: önce Supabase > Authentication > Users bölümünden o kullanıcıyı silin ya da başka bir adres kullanın." : "Kullanıcı oluşturulamadı. Biraz sonra tekrar deneyin." };
+  }
+  if (!(await sifreCalisiyorMu(g.eposta, sifre))) {
+    await db.auth.admin.deleteUser(data.user.id);
+    return { hata: "Geçici şifre doğrulanamadı, kullanıcı oluşturulmadı. Tekrar deneyin; sürerse Supabase'de Authentication ayarlarındaki şifre kurallarını kontrol edin." };
   }
   const { error: pe } = await db.from("profiller").insert({
     id: data.user.id, sirket_id: g.sirketId, rol: g.rol, ad_soyad: g.adSoyad, telefon: g.telefon, eposta: g.gercekEposta, giris_kimligi: g.kimlik, sifre_degistir: true,
@@ -65,6 +69,18 @@ export async function uyeOlustur(db: SupabaseClient, g: YeniUyeGirdisi): Promise
     return { hata: "Kullanıcı profili kaydedilemedi. SQL dosyalarının (0001-0004) çalıştırıldığından emin olun." };
   }
   return { id: data.user.id, sifre };
+}
+
+/**
+ * Üretilen geçici şifrenin gerçekten çalıştığını doğrular: yönetici ekranda gösterilen şifreyle giriş yapılabileceğinden emin olur.
+ * (Herkese açık anahtarla, oturum saklamadan, tek seferlik giriş denemesi.)
+ */
+export async function sifreCalisiyorMu(eposta: string, sifre: string): Promise<boolean> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const anahtar = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)?.trim();
+  if (!url || !anahtar) return true; // doğrulanamıyor; engelleme
+  const { data, error } = await createClient(url, anahtar, { auth: { persistSession: false, autoRefreshToken: false } }).auth.signInWithPassword({ email: eposta, password: sifre });
+  return !error && Boolean(data.session);
 }
 
 export const ROLLER: Rol[] = ["patron", "muhasebe", "sef"];

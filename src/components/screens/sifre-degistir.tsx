@@ -3,6 +3,7 @@ import * as React from "react";
 import { Logo } from "@/components/shell/app-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SifreInput } from "@/components/ui/sifre-input";
 import { Label } from "@/components/ui/label";
 import { useOturum } from "@/lib/oturum";
 import { supabase, hataMetni } from "@/lib/supabase";
@@ -20,11 +21,11 @@ export function SifreDegistirEkrani({ zorunlu = false, onTamam }: { zorunlu?: bo
     if (!supabase || !kullanici?.email) return;
     if (f.yeni.length < 8) return setHata("Yeni şifre en az 8 karakter olmalı.");
     if (f.yeni !== f.tekrar) return setHata("Yeni şifre ve tekrarı aynı değil.");
-    if (f.yeni === f.mevcut) return setHata("Yeni şifre mevcut şifrenizden farklı olmalı.");
     setHata(null); setBekle(true);
-    // Mevcut şifreyi doğrula, sonra yenisini kaydet
+    // Önce eski (geçici) şifreyi doğrula: yanlışsa bunu söyle. Sonra yeni şifrenin farklı olduğuna bak.
     const dogrula = await supabase.auth.signInWithPassword({ email: kullanici.email, password: f.mevcut });
-    if (dogrula.error) { setBekle(false); return setHata("Mevcut şifre hatalı."); }
+    if (dogrula.error) { setBekle(false); return setHata(zorunlu ? "Geçici şifre hatalı. Bu alana size iletilen geçici şifreyi yazın (tarayıcınızın kayıtlı şifresini değil)." : "Mevcut şifre hatalı."); }
+    if (f.yeni === f.mevcut) { setBekle(false); return setHata(zorunlu ? "Yeni şifre, size verilen geçici şifreyle aynı olamaz. Kendinize farklı bir şifre belirleyin." : "Yeni şifre mevcut şifrenizden farklı olmalı."); }
     const { error } = await supabase.auth.updateUser({ password: f.yeni });
     if (error) { setBekle(false); return setHata(hataMetni(error)); }
     await supabase.rpc("sifre_degistirildi");
@@ -47,15 +48,17 @@ export function SifreDegistirEkrani({ zorunlu = false, onTamam }: { zorunlu?: bo
         <form onSubmit={gonder} className="mt-6 space-y-4 rounded-xl border bg-card p-5">
           <div className="space-y-2">
             <Label htmlFor="smevcut">{zorunlu ? "Geçici şifre" : "Mevcut şifre"}</Label>
-            <Input id="smevcut" type="password" required autoComplete="current-password" value={f.mevcut} onChange={ayarla("mevcut")} />
+            {/* Zorunlu ekranda tarayıcının kayıtlı şifresi bu alana dolmasın (one-time-code), kullanıcı iletilen geçici şifreyi yazsın */}
+            <SifreInput id="smevcut" required autoComplete={zorunlu ? "one-time-code" : "current-password"} value={f.mevcut} onChange={ayarla("mevcut")} />
+            {zorunlu && <p className="text-xs text-muted-foreground">Size WhatsApp veya e-postayla iletilen geçici şifre. Tarayıcı başka bir şifre doldurduysa silip geçici şifreyi yazın.</p>}
           </div>
           <div className="space-y-2">
             <Label htmlFor="syeni">Yeni şifre (en az 8 karakter)</Label>
-            <Input id="syeni" type="password" required minLength={8} autoComplete="new-password" value={f.yeni} onChange={ayarla("yeni")} />
+            <SifreInput id="syeni" required minLength={8} autoComplete="new-password" name="yeni-sifre" value={f.yeni} onChange={ayarla("yeni")} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="stekrar">Yeni şifre (tekrar)</Label>
-            <Input id="stekrar" type="password" required minLength={8} autoComplete="new-password" value={f.tekrar} onChange={ayarla("tekrar")} />
+            <SifreInput id="stekrar" required minLength={8} autoComplete="new-password" value={f.tekrar} onChange={ayarla("tekrar")} />
           </div>
           {hata && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{hata}</p>}
           <Button type="submit" size="xl" className="w-full" disabled={bekle}>{bekle ? "Kaydediliyor…" : "Şifreyi değiştir"}</Button>
