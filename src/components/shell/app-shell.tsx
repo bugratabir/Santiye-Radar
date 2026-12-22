@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { AppLink, EKRAN_YETKI, useDurum, useNav, type Ekran } from "@/lib/uygulama";
 import { useDepo } from "@/lib/depo";
 import { useOkunmamisSayisi } from "@/lib/bildirim";
+import { useOturum } from "@/lib/oturum";
 import { DEMO_SEF_ID, ROL_ADLARI, sirketDeposu, kullaniciBul, santiyeBul, type Rol } from "@/lib/ornek-veri";
 import { Button } from "@/components/ui/button";
 import { MENU, TUM_OGELER, type MenuKategorisi, type MenuOgesi } from "./menu";
@@ -32,6 +33,8 @@ export const ROL_ANA_EKRAN: Record<Rol, Ekran> = { patron: "panel", muhasebe: "p
 function RolDegistirici({ className }: { className?: string }) {
   const { rol, setRol } = useDurum();
   const { git } = useNav();
+  const { bagli } = useOturum();
+  if (bagli) return null; // Gerçek hesapta rol sunucudan gelir, değiştirilemez
   return (
     <div className={cn("flex items-center gap-1 rounded-lg bg-secondary p-1", className)} role="radiogroup" aria-label="Rol (prototip)">
       {(Object.keys(ROL_ADLARI) as Rol[]).map((r) => (
@@ -54,6 +57,20 @@ function RolDegistirici({ className }: { className?: string }) {
 
 function Kullanici() {
   const { rol } = useDurum();
+  const { bagli, profil } = useOturum();
+  if (bagli && profil) {
+    return (
+      <div className="flex items-center gap-3">
+        <div className="grid size-10 shrink-0 place-items-center rounded-full bg-accent font-semibold text-accent-foreground">
+          {profil.adSoyad.split(" ").map((p) => p[0]).join("").slice(0, 2).toLocaleUpperCase("tr-TR")}
+        </div>
+        <div className="min-w-0 leading-tight">
+          <div className="truncate text-sm font-semibold">{profil.adSoyad}</div>
+          <div className="truncate text-xs text-muted-foreground">{ROL_ADLARI[rol]}</div>
+        </div>
+      </div>
+    );
+  }
   const k = rol === "sef" ? kullaniciBul(DEMO_SEF_ID) : rol === "muhasebe" ? kullaniciBul("u2") : kullaniciBul("u1");
   const s = rol === "sef" ? santiyeBul(k?.santiyeId) : undefined;
   return (
@@ -86,6 +103,9 @@ export function useTema() {
   return v;
 }
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const { bagli, cikisYap } = useOturum();
+  // Çıkış: gerçek hesapta oturum kapanır (bağlantı sonra giriş ekranına götürür); prototipte yalnızca giriş ekranına gidilir
+  const cikis = () => { if (bagli) void cikisYap(); };
   const [tema, setTema] = React.useState<Tema>("orange");
   React.useEffect(() => {
     try {
@@ -126,11 +146,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ))}
         </nav>
         <div className="space-y-3 border-t p-4">
-          <div className="text-xs font-medium text-muted-foreground">Prototip: rol değiştir</div>
+          {!bagli && <div className="text-xs font-medium text-muted-foreground">Prototip: rol değiştir</div>}
           <RolDegistirici />
           <div className="flex items-center justify-between gap-2">
             <Kullanici />
-            <AppLink to="giris" className="grid size-10 place-items-center rounded-lg text-muted-foreground hover:bg-muted" aria-label="Çıkış yap">
+            <AppLink to="giris" className="grid size-10 place-items-center rounded-lg text-muted-foreground hover:bg-muted" onClick={cikis} aria-label="Çıkış yap">
               <LogOut className="size-5" />
             </AppLink>
           </div>
@@ -156,7 +176,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Bell className="size-5" />
               {okunmamis > 0 && <span className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">{okunmamis}</span>}
             </AppLink>
-            <AppLink to="giris" className="grid size-11 place-items-center rounded-lg text-muted-foreground hover:bg-muted" aria-label="Çıkış yap">
+            <AppLink to="giris" className="grid size-11 place-items-center rounded-lg text-muted-foreground hover:bg-muted" onClick={cikis} aria-label="Çıkış yap">
               <LogOut className="size-5" />
             </AppLink>
           </div>

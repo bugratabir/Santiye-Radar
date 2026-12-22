@@ -13,6 +13,8 @@ import { useDurum } from "@/lib/uygulama";
 import { fmtTL, type BirimFiyat } from "@/lib/hesap";
 import { BIRIM_FIYATLAR, ROL_ADLARI, bugunISO, kullaniciDeposu, santiyeBul, sirketDeposu, type Kullanici, type Rol } from "@/lib/ornek-veri";
 import { useDepo } from "@/lib/depo";
+import { useOturum } from "@/lib/oturum";
+import { supabase, hataMetni } from "@/lib/supabase";
 
 function gunFarki(iso: string) {
   const [y, m, g] = iso.split("-").map(Number);
@@ -162,8 +164,20 @@ function Ekip() {
   const [santiyeId, setSantiyeId] = React.useState(santiyeler[0]?.id ?? "");
   const [mesaj, setMesaj] = React.useState<string | null>(null);
   const guncelle = (id: string, d: Partial<Kullanici>) => kullaniciDeposu.ayarla((l) => l.map((k) => (k.id === id ? { ...k, ...d } : k)));
-  const ekle = () => {
+  const { bagli, profil } = useOturum();
+  const ekle = async () => {
     const eposta = iletisim.includes("@") ? iletisim.trim() : "";
+    if (bagli && supabase && profil) {
+      // Gerçek hesapta davet veritabanına yazılır: davet edilen e-postayla kayıt olan kişi şirkete otomatik katılır.
+      if (!eposta) { setMesaj("Davet için e-posta adresi gerekli."); return; }
+      // Şantiye atamasını veritabanındaki gerçek şantiye numarasıyla yapabilmek için şantiyeler bağlanınca açılır; örnek şantiye numarası gönderilmez.
+      const gercekSantiye = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(santiyeId) ? santiyeId : null;
+      const { error } = await supabase.from("davetler").insert({ sirket_id: profil.sirketId, eposta, ad_soyad: ad.trim() || null, rol, santiye_id: rol === "sef" ? gercekSantiye : null });
+      if (error) { setMesaj(error.code === "23505" ? "Bu e-posta için bekleyen bir davet zaten var." : hataMetni(error)); return; }
+      setMesaj(`${eposta} için davet hazır. Bu kişi ${window.location.origin}/kurulum adresinden aynı e-postayla kayıt olunca ekibinize katılır.`);
+      setAd(""); setIletisim("");
+      return;
+    }
     kullaniciDeposu.ayarla((l) => [...l, { id: "u" + Date.now().toString(36), ad: ad.trim(), eposta, telefon: eposta ? "" : iletisim.trim(), rol, ...(rol === "sef" ? { santiyeId } : {}), aktif: false }]);
     setMesaj(`${ad.trim()} ekibe eklendi. Giriş bağlantısı sunucu bağlantısıyla (Aşama 2) gönderilecek.`);
     setAd(""); setIletisim("");
@@ -201,7 +215,7 @@ function Ekip() {
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><UserPlus className="size-5" />Kişi ekle</CardTitle></CardHeader>
           <CardContent>
-            <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (ad.trim().length >= 3 && iletisim.trim()) ekle(); }}>
+            <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (ad.trim().length >= 3 && iletisim.trim()) void ekle(); }}>
               <div className="space-y-2"><Label htmlFor="dad">Ad soyad</Label><Input id="dad" value={ad} onChange={(e) => setAd(e.target.value)} placeholder="Örn: Kemal Arslan" /></div>
               <div className="space-y-2"><Label htmlFor="dep">E-posta veya telefon</Label><Input id="dep" value={iletisim} onChange={(e) => setIletisim(e.target.value)} placeholder="kemal@firma.com" /></div>
               <div className="grid grid-cols-2 gap-3">

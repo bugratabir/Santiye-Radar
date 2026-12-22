@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { DurumSaglayici, NextNavSaglayici } from "@/lib/uygulama";
 import { PwaKayit } from "@/components/pwa-kayit";
+import { OturumSaglayici } from "@/lib/oturum";
 import { KaliciKapi } from "@/components/kalici-kapi";
 
 export const metadata: Metadata = {
@@ -24,7 +25,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <KaliciKapi>
           <DurumSaglayici>
-            <NextNavSaglayici>{children}</NextNavSaglayici>
+            <NextNavSaglayici><OturumSaglayici>{children}</OturumSaglayici></NextNavSaglayici>
           </DurumSaglayici>
         </KaliciKapi>
         <PwaKayit />

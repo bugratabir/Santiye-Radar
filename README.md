@@ -163,7 +163,7 @@ Roller: Patron (her şey), Muhasebe (finans ve tahmin, ekip yönetimi yok), Şan
 
 ## Sonraki aşamalar
 
-1. Supabase: Auth, `company_id` ile çok kiracılı tablolar ve RLS
+1. Supabase: Auth, `company_id` ile çok kiracılı tablolar ve RLS — **giriş, kayıt, şirket kurulumu, roller ve SQL/RLS dosyaları hazır** ([kurulum rehberi](docs/supabase-kurulum.md)); ekranların veritabanına bağlanması sürüyor. `NEXT_PUBLIC_SUPABASE_URL` ve `NEXT_PUBLIC_SUPABASE_ANON_KEY` boşsa uygulama örnek veriyle, girişsiz çalışır.
 2. Şantiye ve günlük rapor kayıtları, fotoğrafların Storage'a yüklenmesi
 3. AI: metin/Excel/XML ayrıştırma, risk yorumu, yönetici özeti, PDF
 4. Sesli giriş, push bildirimleri

@@ -7,6 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
 import { AppLink, useDurum, useNav } from "@/lib/uygulama";
+import { useOturum } from "@/lib/oturum";
+import { supabase, hataMetni } from "@/lib/supabase";
+import { ROL_ANA_EKRAN } from "@/components/shell/app-shell";
 import { cn } from "@/lib/utils";
 
 const ADIMLAR = [
@@ -16,6 +19,11 @@ const ADIMLAR = [
 ];
 
 export function KurulumEkrani() {
+  const { bagli } = useOturum();
+  return bagli ? <KayitEkrani /> : <PrototipKurulum />;
+}
+
+function PrototipKurulum() {
   const [adim, setAdim] = React.useState(0);
   const { setRol } = useDurum();
   const { git } = useNav();
@@ -103,6 +111,82 @@ function Alan({ id, etiket, deger, tip = "text", mod }: { id: string; etiket: st
     <div className="space-y-2">
       <Label htmlFor={id}>{etiket}</Label>
       <Input id={id} type={tip} inputMode={mod} defaultValue={deger} />
+    </div>
+  );
+}
+
+/** Gerçek kayıt: e-posta + şifre ile hesap açar, şirketi kurar (veya davetle mevcut şirkete katılır). */
+function KayitEkrani() {
+  const { profil } = useOturum();
+  const { git } = useNav();
+  const [f, setF] = React.useState({ sirket: "", ad: "", telefon: "", eposta: "", sifre: "" });
+  const [hata, setHata] = React.useState<string | null>(null);
+  const [bekle, setBekle] = React.useState(false);
+  const [onayBekliyor, setOnayBekliyor] = React.useState(false);
+  const ayarla = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
+  React.useEffect(() => { if (profil) git(ROL_ANA_EKRAN[profil.rol]); }, [profil, git]);
+
+  const gonder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!supabase) return;
+    if (f.sifre.length < 8) { setHata("Şifre en az 8 karakter olmalı."); return; }
+    setHata(null); setBekle(true);
+    const { data, error } = await supabase.auth.signUp({
+      email: f.eposta.trim(),
+      password: f.sifre,
+      options: { data: { sirket_adi: f.sirket.trim(), ad_soyad: f.ad.trim(), telefon: f.telefon.trim() }, emailRedirectTo: window.location.origin + "/giris" },
+    });
+    if (error) { setBekle(false); setHata(hataMetni(error)); return; }
+    // E-posta onayı açıksa oturum hemen gelmez: kullanıcı bağlantıya tıklayıp giriş yapınca şirket kurulur.
+    if (!data.session) { setBekle(false); setOnayBekliyor(true); }
+    // Oturum geldiyse OturumSaglayici şirketi kurar ve ekran yönlenir.
+  };
+
+  return (
+    <div className="min-h-dvh px-4 py-8">
+      <div className="mx-auto max-w-lg">
+        <AppLink to="giris" className="flex items-center gap-2.5">
+          <Logo />
+          <span className="font-display text-xl font-bold">ŞantiyeRadar</span>
+        </AppLink>
+        <h1 className="mt-8 text-[30px] leading-tight font-bold">Şirketinizi kurun</h1>
+        <p className="mt-1 text-muted-foreground">Verileriniz yalnızca sizin şirketinize görünür. Başka hiçbir firma erişemez.</p>
+
+        {onayBekliyor ? (
+          <div role="status" className="mt-6 space-y-3 rounded-xl border bg-card p-5">
+            <p className="font-semibold">E-postanızı kontrol edin</p>
+            <p className="text-sm text-muted-foreground"><b>{f.eposta}</b> adresine bir onay bağlantısı gönderdik. Bağlantıya tıkladıktan sonra giriş yapın; şirketiniz o zaman kurulur.</p>
+            <AppLink to="giris" className="inline-block font-semibold text-primary">Giriş ekranına git</AppLink>
+          </div>
+        ) : (
+          <form onSubmit={gonder} className="mt-6 space-y-4 rounded-xl border bg-card p-5">
+            <div className="space-y-2">
+              <Label htmlFor="ksirket">Şirket unvanı</Label>
+              <Input id="ksirket" value={f.sirket} onChange={ayarla("sirket")} autoComplete="organization" placeholder="Örn: Yıldız Yapı İnşaat Ltd. Şti." />
+              <p className="text-xs text-muted-foreground">Patronunuz sizi davet ettiyse bu alanı boş bırakın ve davet edilen e-posta adresiyle kayıt olun.</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="kad">Adınız soyadınız</Label>
+              <Input id="kad" required value={f.ad} onChange={ayarla("ad")} autoComplete="name" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="ktel">Cep telefonu (isteğe bağlı)</Label>
+              <Input id="ktel" type="tel" inputMode="tel" value={f.telefon} onChange={ayarla("telefon")} autoComplete="tel" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="keposta">E-posta</Label>
+              <Input id="keposta" type="email" required value={f.eposta} onChange={ayarla("eposta")} autoComplete="email" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="ksifre">Şifre (en az 8 karakter)</Label>
+              <Input id="ksifre" type="password" required minLength={8} value={f.sifre} onChange={ayarla("sifre")} autoComplete="new-password" />
+            </div>
+            {hata && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{hata}</p>}
+            <Button type="submit" size="xl" className="w-full" disabled={bekle}>{bekle ? "Kuruluyor…" : "Kayıt ol ve şirketi kur"}</Button>
+            <p className="text-center text-sm text-muted-foreground">Zaten hesabınız var mı? <AppLink to="giris" className="font-semibold text-primary">Giriş yapın</AppLink></p>
+          </form>
+        )}
+      </div>
     </div>
   );
 }
