@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { OrnekVeriNotu } from "./ortak";
 import { GunGunListe, IsListesi } from "./ay-plani";
 import { ProgramYukleyici } from "./is-programi-aktar";
+import { TahminAciklamaButonu } from "./tahmin-aciklama";
 
 
 export function IsProgramiEkrani() {
@@ -114,6 +115,7 @@ export function IsProgramiEkrani() {
             <CardHeader><CardTitle>Program yükle</CardTitle><CardDescription>Dosyadaki işler tarihlerine göre aylara bölünür, fiyat kartınızla eşleştirilip maliyeti hesaplanır ve ödeme vadesiyle nakit akışına düşer. Aynı aya yeni dosya yüklerseniz eskisinin yerine geçer.</CardDescription></CardHeader>
             <CardContent>
               <ProgramYukleyici santiyeId={santiyeId} onAktarildi={(ilkAy) => setSecAy(ilkAy)} />
+              {finans && <TahminAciklamaButonu santiyeId={santiyeId} className="mt-3 w-full" />}
             </CardContent>
           </Card>
 

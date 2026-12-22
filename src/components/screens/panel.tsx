@@ -12,6 +12,7 @@ import { nakitTahmini } from "@/lib/tahmin";
 import { planDeposu } from "@/lib/plan";
 import { fmtMilyon, fmtTL } from "@/lib/hesap";
 import { AI_UYARILARI, AYLIK_HARCAMA, GELECEK_AY, TAHMIN_AYLARI, goreliGun, kullaniciBul, santiyeBul } from "@/lib/ornek-veri";
+import { TahminAciklamaButonu } from "./tahmin-aciklama";
 import { DurumRozeti, HAVA_IKON, OrnekVeriNotu, santiyeRengi, SeviyeIkonu } from "./ortak";
 import { SantiyeMSeridi, useEksikGun } from "./santiye-m";
 import { useGorevOzeti } from "./gorevler";
@@ -33,7 +34,7 @@ export function PanelEkrani() {
   const { fiyatlar, raporlar, santiyeler, programlar } = useDurum();
   const bugun = useBugun();
   const planlar = useDepo(planDeposu);
-  const t = React.useMemo(() => nakitTahmini(fiyatlar, santiyeler, planlar), [fiyatlar, santiyeler, planlar]);
+  const t = React.useMemo(() => nakitTahmini(fiyatlar, santiyeler, planlar, programlar), [fiyatlar, santiyeler, planlar, programlar]);
   const ocak = t.toplam[0];
   const fark = ((ocak - kasimToplam) / kasimToplam) * 100;
   const projeDurumlari = santiyeler.map((s) => ({ s, d: santiyeIlerlemesi(s, programlar, bugun) }));
@@ -154,8 +155,9 @@ export function PanelEkrani() {
         <Card>
           <CardHeader>
             <CardTitle>Gelecek 3 ay nakit ihtiyacı</CardTitle>
-            <CardDescription>İş planı × birim fiyat · KDV hariç</CardDescription>
+            <CardDescription>İş planı ve iş programı × birim fiyat · KDV hariç</CardDescription>
             <p className="mt-1 text-sm text-muted-foreground">{GELECEK_AY} tahmini, Kasım harcamasından %{Math.abs(fark).toFixed(0)} {fark >= 0 ? "fazla" : "az"}.</p>
+            <TahminAciklamaButonu className="mt-2 w-fit" />
           </CardHeader>
           <CardContent>
             <div className="h-64">

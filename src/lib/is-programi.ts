@@ -22,6 +22,10 @@ export type Faaliyet = {
   maliyet?: number; // TL, dosyada varsa ya da fiyat kartından hesaplandıysa
   /** Eşleştirilen fiyat kartı kalemi (nakit tahmininde ödeme vadesini belirler) */
   kalemId?: string;
+  /** Kaynak atamalarından gelen toplam işçi-gün (varsa); işçilik tutarı yevmiye ile hesaplanır */
+  isciGun?: number;
+  /** maliyet dosyadan mı geldi, fiyat kartından mı hesaplandı (fiyat kartından ise fiyat değişince yeniden hesaplanır) */
+  maliyetKaynak?: "dosya" | "fiyat-karti";
 };
 
 /** Bir şantiye için yüklenmiş bir aylık iş programı dosyası */
@@ -73,6 +77,69 @@ export const IS_PROGRAMLARI: AylikProgram[] = [
       { id: "f4", ad: "Villa 3 grobeton", baslangic: "2026-12-12", bitis: "2026-12-13", miktar: 18, birim: "m³", maliyet: 64_000 },
       { id: "f5", ad: "Villa 3 temel kalıp ve demir", baslangic: "2026-12-14", bitis: "2026-12-23", miktar: 420, birim: "m²", maliyet: 586_000 },
       { id: "f6", ad: "Villa 3 temel betonu (C25)", baslangic: "2026-12-28", bitis: "2026-12-29", miktar: 90, birim: "m³", maliyet: 358_200 },
+    ],
+  },
+  // Şubat ve Mart: yalnızca iş (miktar + fiyat kartı kalemi + işçi-gün) var; tutarı tahmin motoru güncel fiyat kartından hesaplar.
+  {
+    id: "ip4", santiyeId: "s1", ay: "2027-02", dosyaAdi: "subat-2027-is-programi.xml", tur: "msproject", yuklenme: "2026-12-05",
+    faaliyetler: [
+      { id: "f1", ad: "8. kat beton dökümü (C30)", baslangic: "2027-02-08", bitis: "2027-02-10", miktar: 620, birim: "m³", kalemId: "beton-c30" },
+      { id: "f2", ad: "8. ve 9. kat demir", baslangic: "2027-02-01", bitis: "2027-02-20", miktar: 70, birim: "ton", kalemId: "demir" },
+      { id: "f3", ad: "8. ve 9. kat kalıp", baslangic: "2027-02-01", bitis: "2027-02-24", miktar: 1900, birim: "m²", kalemId: "kalip-isc" },
+      { id: "f4", ad: "6. ve 7. kat duvar örümü", baslangic: "2027-02-03", bitis: "2027-02-26", miktar: 500, birim: "m²", kalemId: "duvar-isc" },
+      { id: "f5", ad: "Saha genel işçiliği (100 işçi)", baslangic: "2027-02-01", bitis: "2027-02-27", isciGun: 2200 },
+    ],
+  },
+  {
+    id: "ip5", santiyeId: "s1", ay: "2027-03", dosyaAdi: "mart-2027-is-programi.xml", tur: "msproject", yuklenme: "2026-12-05",
+    faaliyetler: [
+      { id: "f1", ad: "9. kat beton dökümü (C30)", baslangic: "2027-03-02", bitis: "2027-03-04", miktar: 640, birim: "m³", kalemId: "beton-c30" },
+      { id: "f2", ad: "Çatı kat demir", baslangic: "2027-03-01", bitis: "2027-03-20", miktar: 75, birim: "ton", kalemId: "demir" },
+      { id: "f3", ad: "Çatı kat kalıbı", baslangic: "2027-03-01", bitis: "2027-03-24", miktar: 2000, birim: "m²", kalemId: "kalip-isc" },
+      { id: "f4", ad: "8. ve 9. kat duvar örümü", baslangic: "2027-03-03", bitis: "2027-03-27", miktar: 520, birim: "m²", kalemId: "duvar-isc" },
+      { id: "f5", ad: "Saha genel işçiliği (105 işçi)", baslangic: "2027-03-01", bitis: "2027-03-27", isciGun: 2300 },
+    ],
+  },
+  {
+    id: "ip6", santiyeId: "s2", ay: "2027-02", dosyaAdi: "subat-2027-is-programi.xlsx", tur: "excel", yuklenme: "2026-12-05",
+    faaliyetler: [
+      { id: "f1", ad: "Blok C iç sıva", baslangic: "2027-02-01", bitis: "2027-02-26", miktar: 2000, birim: "m²", kalemId: "siva-isc" },
+      { id: "f2", ad: "Blok D duvar örümü", baslangic: "2027-02-01", bitis: "2027-02-19", miktar: 1000, birim: "m²", kalemId: "duvar-isc" },
+      { id: "f3", ad: "Çimento (sıva ve harç)", baslangic: "2027-02-01", bitis: "2027-02-26", miktar: 500, birim: "torba", kalemId: "cimento" },
+      { id: "f4", ad: "Saha genel işçiliği (38 işçi)", baslangic: "2027-02-01", bitis: "2027-02-27", isciGun: 840 },
+    ],
+  },
+  {
+    id: "ip7", santiyeId: "s2", ay: "2027-03", dosyaAdi: "mart-2027-is-programi.xlsx", tur: "excel", yuklenme: "2026-12-05",
+    faaliyetler: [
+      { id: "f1", ad: "Blok C ve D iç boya", baslangic: "2027-03-01", bitis: "2027-03-26", miktar: 1500, birim: "m²", kalemId: "boya-isc" },
+      { id: "f2", ad: "Blok D iç sıva", baslangic: "2027-03-01", bitis: "2027-03-19", miktar: 1000, birim: "m²", kalemId: "siva-isc" },
+      { id: "f3", ad: "Saha genel işçiliği (24 işçi)", baslangic: "2027-03-01", bitis: "2027-03-27", isciGun: 560 },
+    ],
+  },
+  {
+    id: "ip8", santiyeId: "s3", ay: "2027-02", dosyaAdi: "subat-2027-villalar.xml", tur: "msproject", yuklenme: "2026-12-05",
+    faaliyetler: [
+      { id: "f1", ad: "Villa 4 ve 5 temel betonu (C25)", baslangic: "2027-02-08", bitis: "2027-02-12", miktar: 410, birim: "m³", kalemId: "beton-c25" },
+      { id: "f2", ad: "Villa 4 ve 5 temel demiri", baslangic: "2027-02-01", bitis: "2027-02-12", miktar: 50, birim: "ton", kalemId: "demir" },
+      { id: "f3", ad: "Villa 4 ve 5 temel kalıbı", baslangic: "2027-02-01", bitis: "2027-02-20", miktar: 1400, birim: "m²", kalemId: "kalip-isc" },
+      { id: "f4", ad: "Saha genel işçiliği (36 işçi)", baslangic: "2027-02-01", bitis: "2027-02-27", isciGun: 800 },
+    ],
+  },
+  {
+    id: "ip9", santiyeId: "s3", ay: "2027-03", dosyaAdi: "mart-2027-villalar.xml", tur: "msproject", yuklenme: "2026-12-05",
+    faaliyetler: [
+      { id: "f1", ad: "Villa 1–3 bodrum perdeleri (C25)", baslangic: "2027-03-02", bitis: "2027-03-12", miktar: 480, birim: "m³", kalemId: "beton-c25" },
+      { id: "f2", ad: "Bodrum perde demiri", baslangic: "2027-03-01", bitis: "2027-03-12", miktar: 55, birim: "ton", kalemId: "demir" },
+      { id: "f3", ad: "Bodrum perde kalıbı", baslangic: "2027-03-01", bitis: "2027-03-20", miktar: 1500, birim: "m²", kalemId: "kalip-isc" },
+      { id: "f4", ad: "Saha genel işçiliği (40 işçi)", baslangic: "2027-03-01", bitis: "2027-03-27", isciGun: 880 },
+    ],
+  },
+  {
+    id: "ip10", santiyeId: "s4", ay: "2027-02", dosyaAdi: "subat-2027-is-programi.xlsx", tur: "excel", yuklenme: "2026-12-05",
+    faaliyetler: [
+      { id: "f1", ad: "Son kat iç sıva", baslangic: "2027-02-01", bitis: "2027-02-12", miktar: 320, birim: "m²", kalemId: "siva-isc" },
+      { id: "f2", ad: "Saha genel işçiliği (10 işçi)", baslangic: "2027-02-01", bitis: "2027-02-12", isciGun: 100 },
     ],
   },
 ];

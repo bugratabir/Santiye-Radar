@@ -7,6 +7,7 @@ import { unzipSync, strFromU8 } from "fflate";
 import type { BirimFiyat } from "./hesap";
 import type { AylikProgram, Faaliyet, ProgramTuru } from "./is-programi";
 import { ayAnahtari, gunFarki, sonrakiAy } from "./is-programi";
+import { faaliyetHesabi } from "./faaliyet-hesabi";
 
 export type OkunanFaaliyet = {
   id: string;
@@ -19,6 +20,8 @@ export type OkunanFaaliyet = {
   birim?: string;
   /** Dosyadaki maliyet (TL), varsa */
   dosyaMaliyeti?: number;
+  /** Dosyadaki kaynak (işçi) atamalarından toplam işçi-gün, varsa */
+  isciGun?: number;
   /** Eşleşen fiyat kartı kalemi */
   kalemId?: string;
   /** Kullanıcı bu satırı hesaba katmak istemiyor (ör. özet satırı, kilometre taşı) */
@@ -43,6 +46,15 @@ const sayiAl = (v?: string | null) => {
   return Number.isFinite(n) ? n : undefined;
 };
 
+/** Makine, araç gibi kaynaklar işçi sayılmaz (yevmiye ile çarpılmaz) */
+const MAKINE = /vinç|vinc|ekskavat|kepçe|kepce|kamyon|pompa|greyder|silindir|loder|makine|iş makinesi|excavator|crane|truck|loader|dozer/i;
+/** "PT16H0M0S" → saat */
+const sureSaat = (v?: string | null) => {
+  const m = v?.trim().match(/^PT(?:(\d+(?:\.\d+)?)H)?(?:(\d+)M)?/);
+  return m ? Number(m[1] ?? 0) + Number(m[2] ?? 0) / 60 : 0;
+};
+const GUNLUK_SAAT = 8;
+
 /** "2. kat duvar örümü (450 m²)" → 450 m² */
 export function addanMiktar(ad: string): { miktar?: number; birim?: string } {
   const m = ad.match(/(\d+(?:[.,]\d+)?)\s*(m³|m3|m²|m2|ton|adet|mt|m)(?![a-zçğıöşü])/i);
@@ -54,6 +66,22 @@ export function addanMiktar(ad: string): { miktar?: number; birim?: string } {
 // ---------------- MS Project (MSPDI XML) ----------------
 function msProjectOku(doc: Document): OkunanFaaliyet[] {
   const sonuc: OkunanFaaliyet[] = [];
+  // Kaynaklar (UID → işçi mi?) ve atamalar (görev → işçi-gün). Tür 1 = iş gücü; 0 = malzeme, 2 = maliyet kaynağı.
+  const iscimi = new Map<string, boolean>();
+  doc.querySelectorAll("Resources > Resource").forEach((r) => {
+    const uid = r.querySelector(":scope > UID")?.textContent?.trim();
+    const ad = r.querySelector(":scope > Name")?.textContent?.trim();
+    const tur = r.querySelector(":scope > Type")?.textContent?.trim();
+    if (uid && ad) iscimi.set(uid, (tur === undefined || tur === "1") && !MAKINE.test(ad));
+  });
+  const isciGunleri = new Map<string, number>();
+  doc.querySelectorAll("Assignments > Assignment").forEach((a) => {
+    const gorev = a.querySelector(":scope > TaskUID")?.textContent?.trim();
+    const kaynak = a.querySelector(":scope > ResourceUID")?.textContent?.trim();
+    if (!gorev || !kaynak || !iscimi.get(kaynak)) return;
+    const saat = sureSaat(a.querySelector(":scope > Work")?.textContent);
+    if (saat > 0) isciGunleri.set(gorev, (isciGunleri.get(gorev) ?? 0) + saat / GUNLUK_SAAT);
+  });
   doc.querySelectorAll("Tasks > Task").forEach((t, i) => {
     const al = (ad: string) => t.querySelector(`:scope > ${ad}`)?.textContent ?? undefined;
     const ad = al("Name")?.trim();
@@ -70,6 +98,7 @@ function msProjectOku(doc: Document): OkunanFaaliyet[] {
       ilerleme: sayiAl(al("PercentComplete")),
       // MSPDI maliyeti kuruş×100 değil, para birimi cinsindendir
       dosyaMaliyeti: maliyet && maliyet > 0 ? maliyet : undefined,
+      isciGun: isciGunleri.get(al("UID") ?? "") || undefined,
       haric: al("Milestone") === "1",
       ...addanMiktar(ad),
     });
@@ -80,6 +109,19 @@ function msProjectOku(doc: Document): OkunanFaaliyet[] {
 // ---------------- Primavera P6 (PMXML) ----------------
 function p6XmlOku(doc: Document): OkunanFaaliyet[] {
   const sonuc: OkunanFaaliyet[] = [];
+  const metin = (e: Element, ad: string) => e.querySelector(`:scope > ${ad}`)?.textContent?.trim();
+  const iscimi = new Map<string, boolean>();
+  doc.querySelectorAll("Resource").forEach((r) => {
+    const id = metin(r, "ObjectId");
+    if (id) iscimi.set(id, /labor/i.test(metin(r, "ResourceType") ?? "") && !/non/i.test(metin(r, "ResourceType") ?? "") && !MAKINE.test(metin(r, "Name") ?? ""));
+  });
+  const isciGunleri = new Map<string, number>();
+  doc.querySelectorAll("ResourceAssignment").forEach((a) => {
+    const faal = metin(a, "ActivityObjectId");
+    const kaynak = metin(a, "ResourceObjectId");
+    const saat = sayiAl(metin(a, "PlannedUnits")) ?? 0;
+    if (faal && kaynak && iscimi.get(kaynak) && saat > 0) isciGunleri.set(faal, (isciGunleri.get(faal) ?? 0) + saat / GUNLUK_SAAT);
+  });
   doc.querySelectorAll("Activity").forEach((a, i) => {
     const al = (...adlar: string[]) => {
       for (const ad of adlar) {
@@ -101,6 +143,7 @@ function p6XmlOku(doc: Document): OkunanFaaliyet[] {
       bitis: bit < bas ? bas : bit,
       ilerleme: sayiAl(al("PercentComplete", "PhysicalPercentComplete")),
       dosyaMaliyeti: maliyet && maliyet > 0 ? maliyet : undefined,
+      isciGun: isciGunleri.get(al("ObjectId") ?? "") || undefined,
       haric: /Milestone|WBS Summary|Level of Effort/i.test(tip),
       ...addanMiktar(ad),
     });
@@ -124,7 +167,12 @@ function xerTablolari(metin: string) {
 function xerOku(metin: string): OkunanFaaliyet[] {
   const t = xerTablolari(metin);
   const maliyet: Record<string, number> = {};
-  for (const r of t.TASKRSRC ?? []) maliyet[r.task_id] = (maliyet[r.task_id] ?? 0) + (sayiAl(r.target_cost) ?? 0);
+  const iscilik = new Set((t.RSRC ?? []).filter((r) => /labor/i.test(r.rsrc_type) && !MAKINE.test(r.rsrc_name ?? "")).map((r) => r.rsrc_id));
+  const isciGunleri: Record<string, number> = {};
+  for (const r of t.TASKRSRC ?? []) {
+    if (iscilik.has(r.rsrc_id)) isciGunleri[r.task_id] = (isciGunleri[r.task_id] ?? 0) + (sayiAl(r.target_qty) ?? 0) / GUNLUK_SAAT;
+    else maliyet[r.task_id] = (maliyet[r.task_id] ?? 0) + (sayiAl(r.target_cost) ?? 0);
+  }
   for (const r of t.PROJCOST ?? []) maliyet[r.task_id] = (maliyet[r.task_id] ?? 0) + (sayiAl(r.target_cost) ?? 0);
   return (t.TASK ?? []).flatMap((r) => {
     const bas = tarihAl(r.target_start_date || r.early_start_date || r.act_start_date);
@@ -137,6 +185,7 @@ function xerOku(metin: string): OkunanFaaliyet[] {
       bitis: bit < bas ? bas : bit,
       ilerleme: sayiAl(r.phys_complete_pct),
       dosyaMaliyeti: maliyet[r.task_id] || undefined,
+      isciGun: isciGunleri[r.task_id] || undefined,
       haric: /TT_Mile|TT_FinMile|TT_WBS|TT_LOE/.test(r.task_type ?? ""),
       ...addanMiktar(r.task_name),
     }];
@@ -237,7 +286,9 @@ export async function programDosyasiOku(dosya: File): Promise<OkumaSonucu> {
   if (!faaliyetler.length) throw new Error("Dosyada tarihli iş bulunamadı. Sütun başlıkları: İş adı, Başlangıç, Bitiş (isteğe bağlı Miktar, Birim, Maliyet).");
   if (faaliyetler.length > 1500) { uyarilar.push(`${faaliyetler.length} iş bulundu; ilk 1500 tanesi alındı.`); faaliyetler = faaliyetler.slice(0, 1500); }
   const maliyetli = faaliyetler.filter((f) => f.dosyaMaliyeti).length;
+  const iscili = faaliyetler.filter((f) => f.isciGun).length;
   if (!maliyetli) uyarilar.push("Dosyada maliyet yok: tutarlar fiyat kartındaki birim fiyatla hesaplanacak. Miktarı olmayan işlere miktar girin.");
+  if (iscili) uyarilar.push(`${iscili} işte işçi ataması bulundu: işçilik, işçi-gün × fiyat kartındaki yevmiye ile hesaplanacak.`);
   return { tur, faaliyetler, uyarilar };
 }
 
@@ -285,12 +336,9 @@ export function kalemOner(ad: string, fiyatlar: BirimFiyat[]): string | undefine
   return fiyatlar.find((f) => k.includes(f.ad.split(/[\s(]/)[0].toLocaleLowerCase("tr")))?.id;
 }
 
-/** Faaliyetin tutarı (TL): dosyada maliyet varsa o, yoksa miktar × birim fiyat × (1 + fire) */
-export function faaliyetTutari(f: Pick<OkunanFaaliyet, "dosyaMaliyeti" | "kalemId" | "miktar">, fiyatlar: BirimFiyat[]) {
-  if (f.dosyaMaliyeti) return f.dosyaMaliyeti;
-  const k = fiyatlar.find((x) => x.id === f.kalemId);
-  if (!k || !f.miktar) return 0;
-  return Math.round(f.miktar * k.fiyat * (100 + k.fireOrani)) / 100;
+/** Faaliyetin tutarı (TL): dosyada maliyet varsa o, yoksa miktar × birim fiyat × (1 + fire) + işçi-gün × yevmiye */
+export function faaliyetTutari(f: Pick<OkunanFaaliyet, "baslangic" | "bitis" | "dosyaMaliyeti" | "kalemId" | "miktar" | "isciGun">, fiyatlar: BirimFiyat[]) {
+  return faaliyetHesabi(f, fiyatlar).toplamKurus / 100;
 }
 
 /**
@@ -322,6 +370,8 @@ export function aylaraBol(okunan: OkunanFaaliyet[], fiyatlar: BirimFiyat[], sant
         miktar: f.miktar ? Math.round(f.miktar * oran * 100) / 100 : undefined,
         birim: f.birim,
         maliyet: tutar ? Math.round(tutar * oran) : undefined,
+        maliyetKaynak: f.dosyaMaliyeti ? "dosya" : "fiyat-karti",
+        isciGun: f.isciGun ? Math.round(f.isciGun * oran * 100) / 100 : undefined,
         kalemId: f.kalemId,
       });
       aylar.set(ay, l);
