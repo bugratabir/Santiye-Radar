@@ -21,6 +21,7 @@ import { ODEME_SEKLI_ADI, odemeBilgisi, satinAlmaDeposu } from "./satin-alma";
 import { cekDeposu, DURUM_ADI } from "./cek";
 import { satisDeposu, talepDeposu, daireAdi, ODEME_ARACI_ADI } from "./satis";
 import { ayAnahtari, sonrakiAy, type AylikProgram } from "./is-programi";
+import { programSatirlari } from "./tahmin-motoru";
 import { useBugun, useDurum } from "./uygulama";
 
 export type NakitYon = "giris" | "cikis";
@@ -176,15 +177,16 @@ export function nakitKalemleriUret(girdi: {
     }
   }
 
-  // 2) İş programı (plan girilmemiş aylar için; geçmiş aylar harcanmış sayılır)
+  // 2) İş programı (plan girilmemiş aylar için; geçmiş aylar harcanmış sayılır).
+  // Tutarlar tahmin motoruyla, güncel fiyat kartından hesaplanır: miktar × birim fiyat, işçi-gün × yevmiye.
   for (const p of programlar) {
     if (p.ay < buAy || planliAylar.has(`${p.santiyeId}|${p.ay}`) || !girdi.santiyeIdleri.includes(p.santiyeId)) continue;
-    for (const f of p.faaliyetler) {
-      if (!f.maliyet || f.bitis < bugun) continue;
+    for (const s of programSatirlari(p, fiyatlar).satirlar) {
+      if (!s.baslangic || !s.bitis || s.bitis < bugun) continue;
       l.push(vadeli({
-        id: `prog-${p.id}-${f.id}`, santiyeId: p.santiyeId, ad: f.ad + (f.miktar ? ` (${f.miktar} ${f.birim ?? ""})` : ""),
-        yon: "cikis", grup: kalemGrubu(f.kalemId, fiyatlar), kaynak: "is-programi", durum: "tahmin",
-        isTarihi: ortaGun(f.baslangic > bugun ? f.baslangic : bugun, f.bitis), tutarKurus: Math.round(f.maliyet * 100),
+        id: s.id, santiyeId: p.santiyeId, ad: s.tur === "iscilik" ? `${s.ad} · işçilik` : s.ad,
+        yon: "cikis", grup: s.tur === "iscilik" ? "iscilik" : kalemGrubu(s.kalemId, fiyatlar), kaynak: "is-programi", durum: "tahmin",
+        isTarihi: ortaGun(s.baslangic > bugun ? s.baslangic : bugun, s.bitis), tutarKurus: s.tutarKurus,
       }));
     }
   }

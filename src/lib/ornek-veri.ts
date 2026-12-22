@@ -150,14 +150,6 @@ export const PLANLAR: Record<string, PlanSatiri[]> = {
   ],
 };
 
-/** Ocak planına göre Şubat ve Mart için kaba ölçek (Aşama 1 örneği). */
-export const SONRAKI_AY_CARPANI: Record<string, [number, number, number]> = {
-  s1: [1, 1.08, 1.15],
-  s2: [1, 0.85, 0.6],
-  s3: [1, 1.3, 1.45],
-  s4: [1, 0.35, 0],
-};
-
 /** Son 6 ayın gerçekleşen harcaması (tüm şantiyeler, milyon TL) */
 export const AYLIK_HARCAMA = [
   { ay: "Haz", beton: 4.4, demir: 3.7, iscilik: 7.1, diger: 1.8 },

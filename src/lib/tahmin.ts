@@ -1,19 +1,22 @@
-import { planHesapla, type BirimFiyat } from "./hesap";
-import { santiyeListesi, SONRAKI_AY_CARPANI, TAHMIN_AYLARI, type Santiye } from "./ornek-veri";
-import { TAHMIN_AY_ANAHTARLARI, planAl, planDeposu } from "./plan";
+import type { BirimFiyat } from "./hesap";
+import type { PlanSatiri } from "./hesap";
+import type { AylikProgram } from "./is-programi";
+import { santiyeListesi, TAHMIN_AYLARI, type Santiye } from "./ornek-veri";
+import { planDeposu } from "./plan";
+import { tahminDokumu } from "./tahmin-motoru";
 
 /**
- * Şantiye bazlı 3 aylık nakit ihtiyacı (TL). O ay için plan girildiyse plan esas alınır;
- * girilmediyse ilk ayın planı örnek ölçekle (yalnızca örnek şantiyelerde) uzatılır.
+ * Şantiye bazlı 3 aylık nakit ihtiyacı (TL). Her ay için o ayın planı ya da yüklenen iş programı
+ * fiyat kartıyla hesaplanır (bkz. tahmin-motoru.ts). Planı ve programı olmayan ay 0 görünür; sabit çarpanla tahmin uydurulmaz.
  */
-export function nakitTahmini(fiyatlar: BirimFiyat[], liste: Santiye[] = santiyeListesi(), planlar = planDeposu.al()) {
-  const santiyeler = liste.map((s) => {
-    const tutar = (ay: string) => planHesapla(planAl(s.id, ay, planlar), fiyatlar).genelToplamKurus / 100;
-    const ilk = tutar(TAHMIN_AY_ANAHTARLARI[0]);
-    const carpan = SONRAKI_AY_CARPANI[s.id] ?? [1, 0, 0];
-    const aylar = TAHMIN_AY_ANAHTARLARI.map((ay, i) => (planAl(s.id, ay, planlar).length ? Math.round(tutar(ay)) : Math.round(ilk * carpan[i])));
-    return { santiye: s, aylar };
-  });
+export function nakitTahmini(
+  fiyatlar: BirimFiyat[],
+  liste: Santiye[] = santiyeListesi(),
+  planlar: Record<string, PlanSatiri[]> = planDeposu.al(),
+  programlar: AylikProgram[] = [],
+) {
+  const dokum = tahminDokumu(fiyatlar, liste, planlar, programlar);
+  const santiyeler = dokum.map((d) => ({ santiye: d.santiye, aylar: d.aylar.map((a) => Math.round(a.toplamKurus / 100)), dokum: d.aylar }));
   const toplam = TAHMIN_AYLARI.map((_, i) => santiyeler.reduce((a, x) => a + x.aylar[i], 0));
   const grafik = TAHMIN_AYLARI.map((ay, i) => {
     const satir: Record<string, number | string> = { ay: ay.split(" ")[0] };

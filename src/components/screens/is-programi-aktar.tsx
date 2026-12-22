@@ -91,13 +91,13 @@ function Inceleme({ okunan, setOkunan, santiyeId, kapat, onAktarildi }: { okunan
         <DialogTitle>{okunan.dosyaAdi}</DialogTitle>
         <DialogDescription>
           {PROGRAM_TURU_ADLARI[okunan.tur]} · {okunan.faaliyetler.length} iş · {aylar.length ? `${ayAdi(aylar[0])} – ${ayAdi(aylar.at(-1)!)}` : ""}.
-          Her işin fiyat kartındaki karşılığını ve miktarını kontrol edin; tutar miktar × birim fiyat (+fire) ile hesaplanır.
+          Her işin fiyat kartındaki karşılığını ve miktarını kontrol edin; tutar miktar × birim fiyat (+fire), işçilik ise işçi-gün × yevmiye ile hesaplanır.
         </DialogDescription>
         {okunan.uyarilar.map((u) => <p key={u} className="mt-3 flex gap-2 rounded-lg bg-warning/10 p-2.5 text-sm"><AlertTriangle className="size-4 shrink-0 text-warning" />{u}</p>)}
         <div className="mt-3 max-h-[52dvh] overflow-auto rounded-xl border">
-          <table className="w-full min-w-[760px] text-sm">
+          <table className="w-full min-w-[860px] text-sm">
             <thead className="sticky top-0 bg-card text-left text-xs text-muted-foreground shadow-[0_1px_0_var(--border)]">
-              <tr><th className="p-2">Al</th><th className="p-2">İş</th><th className="p-2">Tarih</th><th className="p-2">Fiyat kartı kalemi</th><th className="p-2 text-right">Miktar</th><th className="p-2 text-right">Tutar</th></tr>
+              <tr><th className="p-2">Al</th><th className="p-2">İş</th><th className="p-2">Tarih</th><th className="p-2">Fiyat kartı kalemi</th><th className="p-2 text-right">Miktar</th><th className="p-2 text-right">İşçi-gün</th><th className="p-2 text-right">Tutar</th></tr>
             </thead>
             <tbody className="divide-y">
               {okunan.faaliyetler.map((f) => {
@@ -119,6 +119,9 @@ function Inceleme({ okunan, setOkunan, santiyeId, kapat, onAktarildi }: { okunan
                         <Input aria-label="Miktar" inputMode="decimal" value={f.miktar ?? ""} onChange={(e) => guncelle(f.id, { miktar: sayiOku(e.target.value) || undefined })} className="h-10 w-24 text-right tabular" />
                         <span className="w-10 text-xs text-muted-foreground">{k?.birim ?? f.birim ?? ""}</span>
                       </div>
+                    </td>
+                    <td className="p-2">
+                      <Input aria-label="İşçi-gün" inputMode="decimal" value={f.isciGun ? Math.round(f.isciGun * 10) / 10 : ""} onChange={(e) => guncelle(f.id, { isciGun: sayiOku(e.target.value) || undefined })} className="ml-auto h-10 w-20 text-right tabular" />
                     </td>
                     <td className={cn("p-2 text-right font-semibold tabular whitespace-nowrap", !tutar && !f.haric && "text-warning")}>{tutar ? tlMetni(Math.round(tutar * 100)) : "—"}</td>
                   </tr>
@@ -155,6 +158,13 @@ function ornekMsProjectXml(bugun: string) {
     ["Islak hacim su yalıtımı (380 m²)", t(2, 10), t(2, 20)],
     ["Kaba inşaat bitti (kilometre taşı)", t(2, 27), t(2, 27)],
   ];
-  const gorevler = isler.map(([ad, bas, bit], i) => `<Task><UID>${i + 1}</UID><Name>${ad}</Name><Start>${bas}</Start><Finish>${bit}</Finish><PercentComplete>0</PercentComplete><Summary>0</Summary><Milestone>${ad.includes("kilometre") ? 1 : 0}</Milestone></Task>`).join("");
-  return `<?xml version="1.0" encoding="UTF-8"?><Project xmlns="http://schemas.microsoft.com/project"><Name>Kartal B Blok</Name><Tasks><Task><UID>0</UID><Name>Kartal B Blok</Name><Start>${t(0, 18)}</Start><Finish>${t(2, 27)}</Finish><Summary>1</Summary></Task>${gorevler}</Tasks></Project>`;
+  const isler2: typeof isler = [...isler.slice(0, 9), ["Saha genel işçiliği (şantiye ekibi)", t(1, 1), t(1, 27)], ...isler.slice(9)];
+  const gorevler = isler2.map(([ad, bas, bit], i) => `<Task><UID>${i + 1}</UID><Name>${ad}</Name><Start>${bas}</Start><Finish>${bit}</Finish><PercentComplete>0</PercentComplete><Summary>0</Summary><Milestone>${ad.includes("kilometre") ? 1 : 0}</Milestone></Task>`).join("");
+  // Kaynaklar: 1 = iş gücü. Atama süresi (Work) saat olarak yazılır: işçi × gün × 8 saat.
+  const saat = (isci: number, gun: number) => `PT${isci * gun * 8}H0M0S`;
+  const kaynaklar = `<Resources><Resource><UID>1</UID><Name>Şantiye işçi ekibi</Name><Type>1</Type></Resource><Resource><UID>2</UID><Name>Kule vinç</Name><Type>1</Type></Resource></Resources>`;
+  const suGorevi = isler2.findIndex(([ad]) => ad.includes("su yalıtımı")) + 1;
+  const sahaGorevi = isler2.findIndex(([ad]) => ad.includes("Saha genel")) + 1;
+  const atamalar = `<Assignments><Assignment><UID>1</UID><TaskUID>${suGorevi}</TaskUID><ResourceUID>1</ResourceUID><Work>${saat(6, 8)}</Work></Assignment><Assignment><UID>2</UID><TaskUID>${sahaGorevi}</TaskUID><ResourceUID>1</ResourceUID><Work>${saat(40, 22)}</Work></Assignment><Assignment><UID>3</UID><TaskUID>${sahaGorevi}</TaskUID><ResourceUID>2</ResourceUID><Work>${saat(1, 22)}</Work></Assignment></Assignments>`;
+  return `<?xml version="1.0" encoding="UTF-8"?><Project xmlns="http://schemas.microsoft.com/project"><Name>Kartal B Blok</Name><Tasks><Task><UID>0</UID><Name>Kartal B Blok</Name><Start>${t(0, 18)}</Start><Finish>${t(2, 27)}</Finish><Summary>1</Summary></Task>${gorevler}</Tasks>${kaynaklar}${atamalar}</Project>`;
 }
