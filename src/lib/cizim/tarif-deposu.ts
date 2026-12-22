@@ -7,6 +7,9 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { VARSAYILAN_TARIFLER, type MetrajTarifi } from "./tarifler";
 
+/** Sunucu dosya sistemi yazmaya kapalı (örn. Vercel). */
+export class TarifYazilamadi extends Error {}
+
 const DOSYA = path.join(process.cwd(), "veri", "metraj-tarifleri.json");
 
 const ayni = (a: MetrajTarifi, b: MetrajTarifi) => a.baslik === b.baslik && a.tarif.trim() === b.tarif.trim() && a.aktif === b.aktif;
@@ -34,6 +37,11 @@ export async function tarifleriYaz(t: MetrajTarifi[]) {
     const v = VARSAYILAN_TARIFLER.find((d) => d.kalemId === x.kalemId);
     return !v || !ayni(v, x);
   });
-  await fs.mkdir(path.dirname(DOSYA), { recursive: true });
-  await fs.writeFile(DOSYA, JSON.stringify(degisen, null, 2), "utf8");
+  try {
+    await fs.mkdir(path.dirname(DOSYA), { recursive: true });
+    await fs.writeFile(DOSYA, JSON.stringify(degisen, null, 2), "utf8");
+  } catch {
+    // Vercel gibi salt-okunur sunucularda dosyaya yazılamaz (tarifler Supabase'e taşınana kadar).
+    throw new TarifYazilamadi();
+  }
 }
