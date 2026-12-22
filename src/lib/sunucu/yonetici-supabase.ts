@@ -55,7 +55,7 @@ export async function uyeOlustur(db: SupabaseClient, g: YeniUyeGirdisi): Promise
   const { data, error } = await db.auth.admin.createUser({ email: g.eposta, password: sifre, email_confirm: true, user_metadata: { ad_soyad: g.adSoyad } });
   if (error || !data.user) {
     const m = (error?.message ?? "").toLowerCase();
-    return { hata: m.includes("already") || m.includes("registered") ? "Bu e-posta, telefon veya kullanıcı adı zaten kayıtlı." : "Kullanıcı oluşturulamadı. Biraz sonra tekrar deneyin." };
+    return { hata: m.includes("already") || m.includes("registered") ? "Bu e-posta, telefon veya kullanıcı adı zaten kayıtlı. Mevcut bir kullanıcıyı yeni şirkete bağlamak güvenli olmadığı için yapılmaz: önce Supabase > Authentication > Users bölümünden o kullanıcıyı silin ya da başka bir adres kullanın." : "Kullanıcı oluşturulamadı. Biraz sonra tekrar deneyin." };
   }
   const { error: pe } = await db.from("profiller").insert({
     id: data.user.id, sirket_id: g.sirketId, rol: g.rol, ad_soyad: g.adSoyad, telefon: g.telefon, eposta: g.gercekEposta, giris_kimligi: g.kimlik, sifre_degistir: true,
