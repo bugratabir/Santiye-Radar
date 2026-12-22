@@ -3,6 +3,7 @@ import * as React from "react";
 import { Logo } from "@/components/shell/app-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SifreInput } from "@/components/ui/sifre-input";
 import { Label } from "@/components/ui/label";
 import { useOturum } from "@/lib/oturum";
 import { supabase, hataMetni } from "@/lib/supabase";
@@ -48,16 +49,16 @@ export function SifreDegistirEkrani({ zorunlu = false, onTamam }: { zorunlu?: bo
           <div className="space-y-2">
             <Label htmlFor="smevcut">{zorunlu ? "Geçici şifre" : "Mevcut şifre"}</Label>
             {/* Zorunlu ekranda tarayıcının kayıtlı şifresi bu alana dolmasın (one-time-code), kullanıcı iletilen geçici şifreyi yazsın */}
-            <Input id="smevcut" type="password" required autoComplete={zorunlu ? "one-time-code" : "current-password"} value={f.mevcut} onChange={ayarla("mevcut")} />
+            <SifreInput id="smevcut" required autoComplete={zorunlu ? "one-time-code" : "current-password"} value={f.mevcut} onChange={ayarla("mevcut")} />
             {zorunlu && <p className="text-xs text-muted-foreground">Size WhatsApp veya e-postayla iletilen geçici şifre. Tarayıcı başka bir şifre doldurduysa silip geçici şifreyi yazın.</p>}
           </div>
           <div className="space-y-2">
             <Label htmlFor="syeni">Yeni şifre (en az 8 karakter)</Label>
-            <Input id="syeni" type="password" required minLength={8} autoComplete="new-password" name="yeni-sifre" value={f.yeni} onChange={ayarla("yeni")} />
+            <SifreInput id="syeni" required minLength={8} autoComplete="new-password" name="yeni-sifre" value={f.yeni} onChange={ayarla("yeni")} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="stekrar">Yeni şifre (tekrar)</Label>
-            <Input id="stekrar" type="password" required minLength={8} autoComplete="new-password" value={f.tekrar} onChange={ayarla("tekrar")} />
+            <SifreInput id="stekrar" required minLength={8} autoComplete="new-password" value={f.tekrar} onChange={ayarla("tekrar")} />
           </div>
           {hata && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{hata}</p>}
           <Button type="submit" size="xl" className="w-full" disabled={bekle}>{bekle ? "Kaydediliyor…" : "Şifreyi değiştir"}</Button>

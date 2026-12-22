@@ -4,6 +4,7 @@ import { Check, Building, MapPin, UserPlus } from "lucide-react";
 import { Logo } from "@/components/shell/app-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SifreInput } from "@/components/ui/sifre-input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
 import { AppLink, useDurum, useNav } from "@/lib/uygulama";
@@ -169,7 +170,7 @@ function KayitEkrani() {
             <div className="space-y-2"><Label htmlFor="kad">Adınız soyadınız</Label><Input id="kad" required value={f.ad} onChange={ayarla("ad")} autoComplete="name" /></div>
             <div className="space-y-2"><Label htmlFor="ktel">Cep telefonu (isteğe bağlı)</Label><Input id="ktel" type="tel" inputMode="tel" value={f.telefon} onChange={ayarla("telefon")} autoComplete="tel" /></div>
             <div className="space-y-2"><Label htmlFor="keposta">E-posta</Label><Input id="keposta" type="email" required value={f.eposta} onChange={ayarla("eposta")} autoComplete="email" /></div>
-            <div className="space-y-2"><Label htmlFor="ksifre">Şifre (en az 8 karakter)</Label><Input id="ksifre" type="password" required minLength={8} value={f.sifre} onChange={ayarla("sifre")} autoComplete="new-password" /></div>
+            <div className="space-y-2"><Label htmlFor="ksifre">Şifre (en az 8 karakter)</Label><SifreInput id="ksifre" required minLength={8} value={f.sifre} onChange={ayarla("sifre")} autoComplete="new-password" /></div>
             {/* Bot tuzağı: insanlar görmez */}
             <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden"><label>Web sitesi<input tabIndex={-1} autoComplete="off" value={f.website} onChange={ayarla("website")} /></label></div>
             {hata && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{hata}</p>}

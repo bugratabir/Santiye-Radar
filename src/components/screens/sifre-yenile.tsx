@@ -3,6 +3,7 @@ import * as React from "react";
 import { Logo } from "@/components/shell/app-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SifreInput } from "@/components/ui/sifre-input";
 import { Label } from "@/components/ui/label";
 import { AppLink } from "@/lib/uygulama";
 import { useOturum } from "@/lib/oturum";
@@ -45,8 +46,8 @@ export function SifreYenile() {
           <p className="mt-6 text-sm text-muted-foreground">Bu bağlantının süresi dolmuş olabilir. <AppLink to="giris" className="font-semibold text-primary">Giriş ekranından</AppLink> “Şifremi unuttum” ile yeni bağlantı isteyin.</p>
         ) : (
           <form onSubmit={gonder} className="mt-6 space-y-4 rounded-xl border bg-card p-5">
-            <div className="space-y-2"><Label htmlFor="yy">Yeni şifre (en az 8 karakter)</Label><Input id="yy" type="password" required minLength={8} autoComplete="new-password" value={yeni} onChange={(e) => setYeni(e.target.value)} /></div>
-            <div className="space-y-2"><Label htmlFor="yt">Yeni şifre (tekrar)</Label><Input id="yt" type="password" required minLength={8} autoComplete="new-password" value={tekrar} onChange={(e) => setTekrar(e.target.value)} /></div>
+            <div className="space-y-2"><Label htmlFor="yy">Yeni şifre (en az 8 karakter)</Label><SifreInput id="yy" required minLength={8} autoComplete="new-password" value={yeni} onChange={(e) => setYeni(e.target.value)} /></div>
+            <div className="space-y-2"><Label htmlFor="yt">Yeni şifre (tekrar)</Label><SifreInput id="yt" required minLength={8} autoComplete="new-password" value={tekrar} onChange={(e) => setTekrar(e.target.value)} /></div>
             {hata && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{hata}</p>}
             <Button type="submit" size="xl" className="w-full" disabled={bekle}>{bekle ? "Kaydediliyor…" : "Şifreyi kaydet"}</Button>
           </form>
