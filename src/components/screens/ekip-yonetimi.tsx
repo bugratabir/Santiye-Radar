@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import { KeyRound, UserPlus } from "lucide-react";
-import { GeciciSifreKutusu } from "@/components/gecici-sifre-kutusu";
+import { GeciciSifreKutusu, type Eposta } from "@/components/gecici-sifre-kutusu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,7 +24,7 @@ export function EkipYonetimi() {
   const [rol, setRol] = React.useState<Rol>("sef");
   const [hata, setHata] = React.useState<string | null>(null);
   const [bekle, setBekle] = React.useState(false);
-  const [sifre, setSifre] = React.useState<{ ad: string; kimlik: string; sifre: string } | null>(null);
+  const [sifre, setSifre] = React.useState<{ ad: string; kimlik: string; sifre: string; eposta?: Eposta } | null>(null);
 
   const yukle = React.useCallback(async () => {
     if (!supabase) return;
@@ -36,18 +36,18 @@ export function EkipYonetimi() {
   const ekle = async (e: React.FormEvent) => {
     e.preventDefault();
     setHata(null); setBekle(true);
-    const s = await apiIstek<{ kimlik: string; sifre: string }>("/api/ekip", "POST", { adSoyad: ad, kimlik, rol });
+    const s = await apiIstek<{ kimlik: string; sifre: string; eposta?: Eposta }>("/api/ekip", "POST", { adSoyad: ad, kimlik, rol });
     setBekle(false);
     if (!s.ok) return setHata(s.hata);
-    setSifre({ ad: ad.trim(), kimlik: s.veri.kimlik, sifre: s.veri.sifre });
+    setSifre({ ad: ad.trim(), kimlik: s.veri.kimlik, sifre: s.veri.sifre, eposta: s.veri.eposta });
     setAd(""); setKimlik("");
     void yukle();
   };
   const sifirla = async (u: Uye) => {
     if (!window.confirm(`${u.ad_soyad} için yeni bir geçici şifre üretilsin mi? Eski şifresi geçersiz olur.`)) return;
-    const s = await apiIstek<{ kimlik: string; sifre: string }>("/api/ekip/sifre-sifirla", "POST", { id: u.id });
+    const s = await apiIstek<{ kimlik: string; sifre: string; eposta?: Eposta }>("/api/ekip/sifre-sifirla", "POST", { id: u.id });
     if (!s.ok) return setHata(s.hata);
-    setSifre({ ad: u.ad_soyad, kimlik: s.veri.kimlik ?? u.giris_kimligi ?? "", sifre: s.veri.sifre });
+    setSifre({ ad: u.ad_soyad, kimlik: s.veri.kimlik ?? u.giris_kimligi ?? "", sifre: s.veri.sifre, eposta: s.veri.eposta });
     void yukle();
   };
   const degistir = async (u: Uye, d: { rol?: Rol; aktif?: boolean }) => {
@@ -89,14 +89,14 @@ export function EkipYonetimi() {
       <div className="space-y-4">
         {sifre && <GeciciSifreKutusu {...sifre} onKapat={() => setSifre(null)} />}
         <Card>
-          <CardHeader><CardTitle><UserPlus className="mr-2 inline size-5" />Kullanıcı ekle</CardTitle><CardDescription>Şifreyi sistem üretir; siz kişiye iletirsiniz.</CardDescription></CardHeader>
+          <CardHeader><CardTitle><UserPlus className="mr-2 inline size-5" />Kullanıcı ekle</CardTitle><CardDescription>Şifreyi sistem üretir. E-postayla eklenen kişiye giriş bilgisi otomatik e-postayla gider.</CardDescription></CardHeader>
           <CardContent>
             <form className="space-y-3" onSubmit={ekle}>
               <div className="space-y-2"><Label htmlFor="uad">Ad soyad</Label><Input id="uad" required value={ad} onChange={(e) => setAd(e.target.value)} /></div>
               <div className="space-y-2">
                 <Label htmlFor="ukimlik">E-posta, telefon veya kullanıcı adı</Label>
                 <Input id="ukimlik" required value={kimlik} onChange={(e) => setKimlik(e.target.value)} placeholder="murat@firma.com · 0532 123 45 67 · murat.kaya" />
-                <p className="text-xs text-muted-foreground">E-postası olmayan şefler için telefon numarası veya bir kullanıcı adı yazın; o ile giriş yaparlar.</p>
+                <p className="text-xs text-muted-foreground">E-posta tercih edilir. E-postası olmayan şefler için telefon numarası veya kullanıcı adı yazın; bilgiyi WhatsApp ile iletirsiniz.</p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="urol">Rol</Label>

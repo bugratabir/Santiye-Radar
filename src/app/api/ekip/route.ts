@@ -5,6 +5,7 @@
  * Yalnızca kendi şirketinin kullanıcıları üzerinde işlem yapılabilir.
  */
 import { cagiran, sirketYoneticisi, uyeOlustur, ROLLER } from "@/lib/sunucu/yonetici-supabase";
+import { hesapEpostasiGonder, siteAdresi } from "@/lib/sunucu/eposta";
 import { girisEpostasi, telefonNormallestir } from "@/lib/giris-kimligi";
 import type { Rol } from "@/lib/ornek-veri";
 
@@ -35,7 +36,14 @@ export async function POST(istek: Request) {
     const { data: s } = await c.db.from("santiyeler").select("id").eq("id", g.santiyeId).eq("sirket_id", y.sirketId).maybeSingle();
     if (s) await c.db.from("sef_atamalari").insert({ profil_id: sonuc.id, santiye_id: s.id, sirket_id: y.sirketId });
   }
-  return Response.json({ id: sonuc.id, kimlik: k.kimlik, sifre: sonuc.sifre });
+  // E-postayla eklendiyse giriş bilgisi e-postayla da gider (öncelikli yol); telefon/kullanıcı adı için yalnızca ekrandan iletilir
+  let eposta: { gitti: boolean; hata?: string } | undefined;
+  if (k.tur === "eposta") {
+    const { data: sirket } = await c.db.from("sirketler").select("ad").eq("id", y.sirketId).maybeSingle();
+    const r = await hesapEpostasiGonder({ alici: k.kimlik, adSoyad, sirketAdi: (sirket?.ad as string) ?? "şirketiniz", kimlik: k.kimlik, sifre: sonuc.sifre, adres: siteAdresi(istek) });
+    eposta = { gitti: r.ok, hata: r.hata };
+  }
+  return Response.json({ id: sonuc.id, kimlik: k.kimlik, sifre: sonuc.sifre, eposta });
 }
 
 export async function PATCH(istek: Request) {

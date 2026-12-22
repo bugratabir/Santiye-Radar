@@ -3,6 +3,7 @@
  * Yetki: platform_yoneticileri tablosundaki kullanıcılar. Kullanıcı oluşturma service key ile sunucuda yapılır.
  */
 import { cagiran, platformYoneticisiMi, uyeOlustur } from "@/lib/sunucu/yonetici-supabase";
+import { hesapEpostasiGonder, siteAdresi } from "@/lib/sunucu/eposta";
 import { girisEpostasi, telefonNormallestir } from "@/lib/giris-kimligi";
 
 export const runtime = "nodejs";
@@ -45,5 +46,10 @@ export async function POST(istek: Request) {
     await c.db.from("sirketler").delete().eq("id", sirket.id); // yarım kalan şirketi geri al
     return Response.json({ hata: sonuc.hata }, { status: 400 });
   }
-  return Response.json({ sirketId: sirket.id, kimlik: k.kimlik, sifre: sonuc.sifre });
+  let eposta: { gitti: boolean; hata?: string } | undefined;
+  if (k.tur === "eposta") {
+    const r = await hesapEpostasiGonder({ alici: k.kimlik, adSoyad, sirketAdi, kimlik: k.kimlik, sifre: sonuc.sifre, adres: siteAdresi(istek) });
+    eposta = { gitti: r.ok, hata: r.hata };
+  }
+  return Response.json({ sirketId: sirket.id, kimlik: k.kimlik, sifre: sonuc.sifre, eposta });
 }

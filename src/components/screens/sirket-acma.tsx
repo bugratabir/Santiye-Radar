@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import { Building2 } from "lucide-react";
-import { GeciciSifreKutusu } from "@/components/gecici-sifre-kutusu";
+import { GeciciSifreKutusu, type Eposta } from "@/components/gecici-sifre-kutusu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,7 +19,7 @@ export function SirketAcma() {
   const [f, setF] = React.useState({ sirketAdi: "", adSoyad: "", kimlik: "" });
   const [hata, setHata] = React.useState<string | null>(null);
   const [bekle, setBekle] = React.useState(false);
-  const [sifre, setSifre] = React.useState<{ ad: string; kimlik: string; sifre: string } | null>(null);
+  const [sifre, setSifre] = React.useState<{ ad: string; kimlik: string; sifre: string; eposta?: Eposta } | null>(null);
 
   const yukle = React.useCallback(async () => {
     const r = await apiIstek<{ sirketler: Sirket[] }>("/api/yonetim/sirketler", "GET");
@@ -37,10 +37,10 @@ export function SirketAcma() {
   const olustur = async (e: React.FormEvent) => {
     e.preventDefault();
     setHata(null); setBekle(true);
-    const r = await apiIstek<{ kimlik: string; sifre: string }>("/api/yonetim/sirketler", "POST", f);
+    const r = await apiIstek<{ kimlik: string; sifre: string; eposta?: Eposta }>("/api/yonetim/sirketler", "POST", f);
     setBekle(false);
     if (!r.ok) return setHata(r.hata);
-    setSifre({ ad: f.adSoyad.trim(), kimlik: r.veri.kimlik, sifre: r.veri.sifre });
+    setSifre({ ad: f.adSoyad.trim(), kimlik: r.veri.kimlik, sifre: r.veri.sifre, eposta: r.veri.eposta });
     setF({ sirketAdi: "", adSoyad: "", kimlik: "" });
     void yukle();
   };

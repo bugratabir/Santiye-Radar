@@ -59,15 +59,33 @@ SUPABASE_SERVICE_ROLE_KEY=sb_secret_...
 
 Üçüncü satır, 2. adımda "kopyalamayın" dediğimiz **secret** anahtardır: kullanıcı oluşturmak için sunucunun ihtiyacı vardır. `NEXT_PUBLIC_` ile başlamadığı için tarayıcıya gönderilmez; `.env.local` GitHub'a gitmez. Yayına çıkarken aynı üç değeri Vercel'de **Environment Variables**'a ekleyin. Sonra uygulamayı yeniden başlatın (`npm run dev`).
 
-## 7. Müşteri şirketi açma akışı
+## 7. E-posta ile giriş bilgisi gönderme (önerilen)
+
+E-postayla eklenen kişiye giriş bilgileri **otomatik e-postayla** gider. Bunun için ücretsiz bir e-posta servisi olan **Resend** kullanıyoruz (ücretsiz planda ayda yaklaşık 3.000, günde 100 e-posta; başlangıç için fazlasıyla yeter). Bunu yapmazsanız uygulama yine çalışır: geçici şifre yalnızca ekranda gösterilir ve WhatsApp/kopyala ile iletirsiniz.
+
+1. <https://resend.com> adresinde ücretsiz hesap açın.
+2. **Domains → Add Domain**: kendi alan adınızı yazın (örn. `santiyeradar.com`). Resend size birkaç **DNS kaydı** gösterir. Alan adını aldığınız yerde (GoDaddy, Turhost, Cloudflare…) DNS ayarlarına bu kayıtları aynen ekleyin, sonra Resend'de **Verify**'a basın (birkaç dakika–birkaç saat sürebilir). *Alan adı olmadan Resend yalnızca kendi e-postanıza mesaj atabilir; müşterilere göndermek için alan adı şarttır.*
+3. **API Keys → Create API Key** (yetki: *Sending access*). `re_...` ile başlayan anahtarı kopyalayın (bir kez gösterilir).
+4. `.env.local` dosyasına ekleyin (Vercel'de de aynı adlarla):
+
+```
+RESEND_API_KEY=re_...
+EPOSTA_GONDEREN=ŞantiyeRadar <giris@alanadiniz.com>
+```
+
+5. Uygulamayı yeniden başlatın. Artık yöneticinin ve ekip üyelerinin e-postası girildiğinde, ekranda "e-postayla gönderildi" yazar. Gönderilemezse sebebi görünür ve WhatsApp ile iletebilirsiniz.
+
+Telefon veya kullanıcı adıyla eklenen kişilere e-posta gitmez; onlara **WhatsApp ile gönder** veya **Kopyala** kullanılır.
+
+## 8. Müşteri şirketi açma akışı
 
 1. Kendi hesabınızla `/giris` adresinden girin; sizi **`/yonetim/sirketler`** sayfasına götürür.
-2. **Şirket unvanı**, **başlangıç yöneticisinin adı** ve e-postası (veya telefonu / kullanıcı adı) yazıp **Şirketi aç**'a basın. Ekranda **geçici şifre** çıkar (yalnızca bir kez). **WhatsApp ile gönder** veya **Kopyala** ile yöneticiye iletin.
+2. **Şirket unvanı**, **başlangıç yöneticisinin adı** ve e-postası (veya telefonu / kullanıcı adı) yazıp **Şirketi aç**'a basın. Giriş bilgileri yöneticiye **e-postayla** gider (7. adım yapıldıysa). Ekranda ayrıca **geçici şifre** çıkar (yalnızca bir kez); e-posta ulaşmazsa **WhatsApp ile gönder** veya **Kopyala** ile iletirsiniz.
 3. Yönetici girer, ilk girişte kendi şifresini belirler ve tüm yetkilerle şirketin panelini görür.
-4. Yönetici **Ayarlar → Ekip ve roller** bölümünden kullanıcı ekler (şantiye şefi, mühendis, muhasebe). E-postası olmayanlar için **telefon numarası** veya **kullanıcı adı** yazar. Sistem her biri için geçici şifre üretir; yönetici WhatsApp ile iletir. Kişi ilk girişte şifresini değiştirir. Şifresini unutan için yönetici anahtar simgesiyle yeni geçici şifre üretir.
+4. Yönetici **Ayarlar → Ekip ve roller** bölümünden kullanıcı ekler (şantiye şefi, mühendis, muhasebe). E-postası olmayanlar için **telefon numarası** veya **kullanıcı adı** yazar. Sistem her biri için geçici şifre üretir; e-postası olana otomatik e-postayla gider, diğerlerine yönetici WhatsApp ile iletir. Kişi ilk girişte şifresini değiştirir. Şifresini unutan için yönetici anahtar simgesiyle yeni geçici şifre üretir.
 5. Giriş ekranında e-posta, telefon (05xx…) veya kullanıcı adı yazılabilir.
 
-**SMS neden yok?** SMS gönderimi ücretlidir (operatöre göre mesaj başına birkaç kuruş, ayrıca sağlayıcı sözleşmesi gerekir). Şimdilik geçici şifre ekranda gösterilir. İleride SMS eklemek için `src/lib/sunucu/sms.ts` içindeki sağlayıcı arayüzü hazırdır; çağıran kod değişmez.
+**SMS neden yok?** (E-posta ve WhatsApp ücretsiz olduğu için tercih edildi.) SMS gönderimi ücretlidir (operatöre göre mesaj başına birkaç kuruş, ayrıca sağlayıcı sözleşmesi gerekir). Şimdilik geçici şifre ekranda gösterilir. İleride SMS eklemek için `src/lib/sunucu/sms.ts` içindeki sağlayıcı arayüzü hazırdır; çağıran kod değişmez.
 
 ## Sık karşılaşılan durumlar
 
